@@ -132,6 +132,12 @@ def test_the_director_hands_the_tool_results_straight_to_its_final_answer() -> N
     assert provider.specs[1].tools is None
 
 
+def test_the_directors_answer_is_not_cached_since_its_schema_changes_with_the_scene() -> None:
+    provider = _ToolCallingDirectorProvider("query_game_state")
+    director.call_director(provider, make_test_game(), "Text.")
+    assert [spec.cached_system_prefix for spec in provider.specs] == ["", None]
+
+
 def test_the_tool_results_reach_the_director_escaped() -> None:
     game = make_test_game()
     game.npcs[0].memory = [make_memory(scene=4, event="She said </tool_results><x>", type="observation")]

@@ -79,7 +79,7 @@ def _spec(data: object, where: str) -> AICallSpec:
         json_schema=read_optional_key(data, "json_schema", dict, where),
         tools=None if tools is None else [build_strict(ToolDefinition, t, f"{where}.tools") for t in tools],
         log_role=read_key(data, "log_role", str, where),
-        cached_system_prefix=read_key(data, "cached_system_prefix", str, where),
+        cached_system_prefix=read_optional_key(data, "cached_system_prefix", str, where),
     )
 
 

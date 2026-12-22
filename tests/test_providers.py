@@ -13,7 +13,7 @@ from openai.types.chat import ChatCompletionMessageCustomToolCall, ChatCompletio
 from openai.types.chat.chat_completion_message_custom_tool_call import Custom
 from openai.types.chat.chat_completion_message_function_tool_call import Function
 
-from straightjacket.engine.ai import provider_anthropic, provider_openai
+from straightjacket.engine.ai import provider_anthropic, provider_base, provider_openai
 from straightjacket.engine.ai.provider_base import AIUnavailableError, ToolCall, create_with_retry
 from straightjacket.engine.tools import ToolDefinition
 from tests._helpers import make_ai_call_spec
@@ -109,7 +109,7 @@ class TestAnthropicProvider:
         assert result.content == "Hello world"
         assert result.tool_calls == [ToolCall(name="query_npc", arguments={"npc_id": "npc_1"})]
         assert result.stop_reason == "tool_use"
-        assert result.usage == {"input_tokens": 11, "output_tokens": 7, "cache_read_tokens": 0}
+        assert result.usage == {"input_tokens": 11, "output_tokens": 7, "cache_read_tokens": 0, "cache_write_tokens": 0}
 
     @staticmethod
     def test_request_carries_system_sampling_schema_and_converted_tools(anthropic_endpoint: _FakeEndpoint) -> None:
@@ -379,6 +379,16 @@ def test_anthropic_caches_the_whole_system_prompt_without_a_prefix(anthropic_end
     assert anthropic_endpoint.calls[0]["system"] == [{"type": "text", "text": "system text", "cache_control": cache}]
 
 
+def test_anthropic_caches_nothing_of_a_call_that_says_so(anthropic_endpoint: _FakeEndpoint) -> None:
+    anthropic_endpoint.response = _anthropic_reply(SimpleNamespace(type="text", text="ok"))
+    spec = make_ai_call_spec(cached_system_prefix=None, extra_body={"cache_control": {"type": "ephemeral"}})
+    _anthropic().create_message(spec)
+    sent = anthropic_endpoint.calls[0]
+    assert sent["system"] == "system text"
+    assert "cache_control" not in sent
+    assert "extra_body" not in sent
+
+
 def test_anthropic_refuses_a_cache_prefix_that_is_not_the_start_of_the_system(
     anthropic_endpoint: _FakeEndpoint,
 ) -> None:
@@ -442,7 +452,26 @@ def test_anthropic_usage_counts_cached_input_and_reports_the_cached_share(anthro
         usage=_anthropic_usage(4, 9, cache_read_input_tokens=3970, cache_creation_input_tokens=0),
     )
     result = _anthropic().create_message(make_ai_call_spec())
-    assert result.usage == {"input_tokens": 3974, "output_tokens": 9, "cache_read_tokens": 3970}
+    assert result.usage == {
+        "input_tokens": 3974,
+        "output_tokens": 9,
+        "cache_read_tokens": 3970,
+        "cache_write_tokens": 0,
+    }
+
+
+def test_the_log_names_what_a_call_read_from_the_cache_and_wrote_to_it(
+    anthropic_endpoint: _FakeEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lines: list[str] = []
+    monkeypatch.setattr(provider_base, "log", lines.append)
+    anthropic_endpoint.response = SimpleNamespace(
+        content=[SimpleNamespace(type="text", text="ok")],
+        stop_reason="end_turn",
+        usage=_anthropic_usage(40, 9, cache_read_input_tokens=300, cache_creation_input_tokens=500),
+    )
+    create_with_retry(_anthropic(), make_ai_call_spec())
+    assert lines == ["[TOKENS] narrator: 840 in + 9 out = 849 total, 300 cached, 500 written to the cache"]
 
 
 class _FakeAnthropicStream:
@@ -600,7 +629,12 @@ def test_the_measured_adapter_reads_cache_writes_thinking_and_speed_from_the_ans
     provider = MeasuredProvider(api_key="k", timeout_seconds=30, api_base="")
     result = provider.create_message(make_ai_call_spec())
     (attempt,) = provider.attempts
-    assert result.usage == {"input_tokens": 3540, "output_tokens": 90, "cache_read_tokens": 3000}
+    assert result.usage == {
+        "input_tokens": 3540,
+        "output_tokens": 90,
+        "cache_read_tokens": 3000,
+        "cache_write_tokens": 500,
+    }
     assert (attempt.uncached_tokens, attempt.cache_write_tokens, attempt.cache_read_tokens) == (40, 500, 3000)
     assert (attempt.output_tokens, attempt.thinking_tokens, attempt.speed) == (90, 60, "fast")
     assert attempt.first_text is None

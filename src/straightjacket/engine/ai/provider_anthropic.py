@@ -47,7 +47,9 @@ def _routed(adapter: TypeAdapter[_P], extra: dict[str, object], key: str) -> _P:
         raise ValueError(msg) from e
 
 
-def _cached_system(spec: AICallSpec, cache_control: CacheControlEphemeralParam) -> list[TextBlockParam]:
+def _cached_system(spec: AICallSpec, cache_control: CacheControlEphemeralParam) -> str | list[TextBlockParam]:
+    if spec.cached_system_prefix is None:
+        return spec.system
     prefix = spec.cached_system_prefix or spec.system
     if not spec.system.startswith(prefix):
         msg = f"{spec.log_role}: cached_system_prefix is not the start of the system prompt"
@@ -136,6 +138,7 @@ class AnthropicProvider:
             "input_tokens": raw_usage.input_tokens + cache_read + cache_write,
             "output_tokens": raw_usage.output_tokens,
             "cache_read_tokens": cache_read,
+            "cache_write_tokens": cache_write,
         }
 
         return AIResponse(

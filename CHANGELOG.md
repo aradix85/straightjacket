@@ -8,6 +8,12 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.22.3] — 2026-12-22
+
+The Director's answer is no longer written to the prompt cache. Measured per call over three turns on Opus 5.6: the narrator reads its fixed rules back every turn, but the Director's second call wrote 1,000 to 1,500 tokens each time, at twice the input price, and never read them, because its schema, which names the NPCs of the scene, goes before the system prompt. A call now says so with `cached_system_prefix=None`. The Brain read its prefix back on one of two later turns; whether that pays over a whole game is not known yet, so the `[TOKENS]` log line now also names what a call wrote.
+
+Quality gate: 2073 tests, coverage 96.34%, mypy clean on 279 files, on Windows and with `--platform linux`, pylint clean, ruff clean on every rule outside the ignores. What goes out is checked on a fake endpoint; no Elvira run after the change.
+
 ## [2026.12.22.2] — 2026-12-22
 
 The Elvira run on Opus 5.6 (starforged, dialogist, 8 turns) played through: no refusal, no answer that missed its schema, and every list came back whole (three acts, up to four NPCs). The first sentence came after a median 6.7 s, against 6 s for Fable 5.2 and Opus 5.5 in fast mode in the comparison, at about 16 cents a turn against 53. The audit gave 6.5 out of 10; its one problem is a miss whose price landed too softly.

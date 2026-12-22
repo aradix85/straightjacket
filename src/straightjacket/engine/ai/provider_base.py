@@ -44,7 +44,7 @@ class AICallSpec:
     json_schema: dict[str, object] | None
     tools: list[ToolDefinition] | None
     log_role: str
-    cached_system_prefix: str
+    cached_system_prefix: str | None  # "" caches the whole system prompt, None nothing
 
 
 ASKED_AGAIN = {"refusal": "model refused", "off_schema": "model missed the schema"}
@@ -105,6 +105,8 @@ def _log_usage(spec: AICallSpec, result: AIResponse) -> None:
         out = result.usage["output_tokens"]
         cached = result.usage.get("cache_read_tokens")
         cached_note = f", {cached} cached" if cached is not None else ""
+        if written := result.usage.get("cache_write_tokens"):
+            cached_note += f", {written} written to the cache"
         log(f"[TOKENS] {spec.log_role}: {inp} in + {out} out = {inp + out} total{cached_note}")
     else:
         log(f"[TOKENS] {spec.log_role}: usage not returned by provider", level="warning")

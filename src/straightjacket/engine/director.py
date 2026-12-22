@@ -216,7 +216,7 @@ def call_director(provider: AIProvider, game: GameState, latest_narration: str) 
         json_schema=get_director_output_schema([npc.id for npc in game.npcs if _reflection_eligible(npc)]),
         tools=None,
         log_role="director",
-        cached_system_prefix="",
+        cached_system_prefix=None,  # the schema, which goes before it, names the NPCs of this scene
         sampling=params,
     )
     try:
