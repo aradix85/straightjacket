@@ -87,9 +87,10 @@ def test_a_connection_error_on_every_attempt_makes_the_ai_unavailable() -> None:
     assert isinstance(raised.value.__cause__, ConnectionError)
 
 
-def test_a_refusal_is_retried() -> None:
+@pytest.mark.parametrize("stop_reason", ["refusal", "off_schema"])
+def test_an_answer_without_use_is_asked_again(stop_reason: str) -> None:
     provider = _Scripted(
-        AIResponse(content="", stop_reason="refusal"), AIResponse(content="The door holds.", stop_reason="complete")
+        AIResponse(content="", stop_reason=stop_reason), AIResponse(content="The door holds.", stop_reason="complete")
     )
     result = create_with_retry(provider, _spec())
     assert (result.content, provider.calls) == ("The door holds.", 2)
@@ -111,8 +112,8 @@ def test_retry_after_is_honoured_and_capped(waits: list[float]) -> None:
 
 
 class _StreamFails:
-    def __init__(self, *, refuses: bool) -> None:
-        self.refuses = refuses
+    def __init__(self, stop_reason: str | None) -> None:
+        self.stop_reason = stop_reason
 
     @staticmethod
     def create_message(_spec: AICallSpec) -> AIResponse:
@@ -120,16 +121,16 @@ class _StreamFails:
 
     def stream_message(self, _spec: AICallSpec, on_text: Callable[[str], None]) -> AIResponse:
         on_text("Half a sent")
-        if self.refuses:
-            return AIResponse(content="Half a sent", stop_reason="refusal")
+        if self.stop_reason is not None:
+            return AIResponse(content="Half a sent", stop_reason=self.stop_reason)
         msg = "stream dropped"
         raise ConnectionError(msg)
 
 
-@pytest.mark.parametrize("refuses", [False, True], ids=["dropped", "refused"])
-def test_a_failed_stream_falls_back_to_a_normal_call_and_is_not_complete(*, refuses: bool) -> None:
+@pytest.mark.parametrize("stop_reason", [None, "refusal", "off_schema"])
+def test_a_failed_stream_falls_back_to_a_normal_call_and_is_not_complete(stop_reason: str | None) -> None:
     stream = SentenceStream(lambda _text: None)
-    response = stream_with_retry(_StreamFails(refuses=refuses), _spec(), stream)
+    response = stream_with_retry(_StreamFails(stop_reason), _spec(), stream)
     assert response.content == "Recovered without streaming."
     assert stream.failed
     assert not stream.complete

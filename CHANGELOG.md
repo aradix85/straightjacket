@@ -8,6 +8,19 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.22.1] — 2026-12-22
+
+Every role runs on Claude Opus 5.6 at effort medium, at normal speed: the user's choice, to get the most play out of the API credit (`docs/ai.md`, Model assignment). Its tokens cost a quarter of Fable 5.2's in fast mode, which every role but the creative ones ran on, and what it reads from the cache half. The user asked for fast mode, but Anthropic's documentation gives it for Opus 5.6 on Google Cloud only, and says that a request for it elsewhere fails. Opus 5.6 has not been through the blind comparison; its quality in the game and its speed are still to be seen.
+
+Opus 5.6 answers in two ways the adapter did not know:
+
+- An answer that never met its schema ends with a stop reason of its own, `schema_enforcement_failed`, which the adapter took for a complete answer. It is now asked again like a refusal (`docs/ai.md`, Provider adapters).
+- An answer to a schema can hold unfinished JSON in an earlier text block. The adapter joined all blocks; it now reads the last.
+
+Also, the lines that set the console's encoding stood in both Elvira's and the model comparison's start; they are now in `show_on_console`, which both call.
+
+Quality gate: 2070 tests, coverage 96.36%, mypy clean on 279 files, on Windows and with `--platform linux`, pylint clean, ruff clean on every rule outside the ignores. A sub-agent checked the release; what it found is fixed. Save format unchanged. An Elvira run on Opus 5.6 follows the push; it also has to show whether lists come back whole, since Anthropic warns that a later model can stop a list after its first item when each item ends in long free text (acts, endings, NPC guidance).
+
 ## [2026.11.25.4] — 2026-11-25
 
 The models per role, the user's choice from the blind comparison of roadmap step 9ac (`docs/ai.md`, Model assignment): every cluster runs at effort medium in fast mode on Claude Fable 5.2, and the creative cluster (blueprint voicing and the recap) on Opus 5.5; in fast mode these answered every role faster than Sonnet 5.5 at medium. In the comparison this mix waited a median 6 s for the first sentence, against 10 s before, and the Director, which runs after the narration, a median 2 s against 7, at about 53 cents a turn against 5, input counted with its cache. Its one known cost in quality: as the Director, Fable settled more facts of its own than Sonnet (2.5 an answer against 1.7).

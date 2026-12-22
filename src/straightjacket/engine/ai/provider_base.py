@@ -47,16 +47,11 @@ class AICallSpec:
     cached_system_prefix: str
 
 
-def normalize_stop_reason(
-    raw: str | None, truncated_values: tuple[str, ...], tool_use_value: str, refusal_value: str
-) -> str:
-    if raw in truncated_values:
-        return "truncated"
-    if raw == tool_use_value:
-        return "tool_use"
-    if raw == refusal_value:
-        return "refusal"
-    return "complete"
+ASKED_AGAIN = {"refusal": "model refused", "off_schema": "model missed the schema"}
+
+
+def normalize_stop_reason(raw: str | None, reasons: dict[str, str]) -> str:
+    return reasons[raw] if raw in reasons else "complete"
 
 
 class AIProvider(Protocol):
@@ -159,13 +154,14 @@ def create_with_retry(provider: AIProvider, spec: AICallSpec) -> AIResponse:
             continue
         result = post_process_response(response)
         _log_usage(spec, result)
-        if result.stop_reason != "refusal":
+        if result.stop_reason not in ASKED_AGAIN:
             return result
+        reason = ASKED_AGAIN[result.stop_reason]
         if attempt >= max_retries:
-            log(f"[AI] {spec.log_role}: model refused on every attempt", level="error")
-            msg = f"{spec.log_role}: model refused on every attempt"
+            msg = f"{spec.log_role}: {reason} on every attempt"
+            log(f"[AI] {msg}", level="error")
             raise AIUnavailableError(msg)
-        log(f"[AI] {spec.log_role}: model refused, retry {attempt + 1}/{max_retries}", level="warning")
+        log(f"[AI] {spec.log_role}: {reason}, retry {attempt + 1}/{max_retries}", level="warning")
         attempt += 1
 
 
@@ -181,8 +177,9 @@ def stream_with_retry(provider: AIProvider, spec: AICallSpec, sink: NarrationSin
         return create_with_retry(provider, spec)
     result = post_process_response(response)
     _log_usage(spec, result)
-    if result.stop_reason == "refusal":
-        log(f"[AI] {spec.log_role}: model refused while streaming; retrying without streaming", level="warning")
+    if result.stop_reason in ASKED_AGAIN:
+        reason = ASKED_AGAIN[result.stop_reason]
+        log(f"[AI] {spec.log_role}: {reason} while streaming; retrying without streaming", level="warning")
         sink.fail()
         return create_with_retry(provider, spec)
     sink.finish()

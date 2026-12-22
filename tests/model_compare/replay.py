@@ -14,7 +14,12 @@ from typing_extensions import override
 
 from straightjacket.engine.ai.api_client import RoutingProvider
 from straightjacket.engine.ai.provider_anthropic import AnthropicProvider
-from straightjacket.engine.ai.provider_base import AIUnavailableError, create_with_retry, stream_with_retry
+from straightjacket.engine.ai.provider_base import (
+    ASKED_AGAIN,
+    AIUnavailableError,
+    create_with_retry,
+    stream_with_retry,
+)
 from straightjacket.engine.ai.sentence_stream import SentenceStream
 from straightjacket.engine.config_loader import cfg
 from straightjacket.engine.serialization import build_strict, read_key, serialize
@@ -90,7 +95,7 @@ class MeasuredProvider(AnthropicProvider):
     @override
     def create_message(self, spec: AICallSpec) -> AIResponse:
         started = time.monotonic()
-        return self._measured(self._client.messages.create(**self._request(spec)), started, None)
+        return self._measured(self._client.messages.create(**self._request(spec)), spec, started, None)
 
     @override
     def stream_message(self, spec: AICallSpec, on_text: Callable[[str], None]) -> AIResponse:
@@ -102,9 +107,9 @@ class MeasuredProvider(AnthropicProvider):
                     first_text = time.monotonic() - started if first_text is None else first_text
                     on_text(event.delta.text)
             final = stream.get_final_message()
-        return self._measured(final, started, first_text)
+        return self._measured(final, spec, started, first_text)
 
-    def _measured(self, message: Message, started: float, first_text: float | None) -> AIResponse:
+    def _measured(self, message: Message, spec: AICallSpec, started: float, first_text: float | None) -> AIResponse:
         usage = message.usage
         self.attempts.append(
             Attempt(
@@ -118,7 +123,7 @@ class MeasuredProvider(AnthropicProvider):
                 speed=usage.speed,
             )
         )
-        return self._response(message)
+        return self._response(message, spec)
 
 
 def configured(spec: AICallSpec, configuration: Configuration) -> AICallSpec:
@@ -148,7 +153,7 @@ def replay(
     *,
     again: bool,
 ) -> Round:
-    calls = [c for c in read_calls(run_dir / CALLS) if c.stop_reason != "refusal" and selection(c)]
+    calls = [c for c in read_calls(run_dir / CALLS) if c.stop_reason not in ASKED_AGAIN and selection(c)]
     answers = read_jsonl(run_dir / ANSWERS, Answer)
     call_of = {a.code: a.call for a in answers}
     done = Counter((call_of[k.code], k.configuration) for k in read_jsonl(run_dir / KEY, KeyEntry))

@@ -554,6 +554,27 @@ def test_anthropic_refusal_is_reported_as_refusal(anthropic_endpoint: _FakeEndpo
     assert _anthropic().create_message(make_ai_call_spec()).stop_reason == "refusal"
 
 
+def test_anthropic_answer_that_never_met_its_schema_is_off_schema(anthropic_endpoint: _FakeEndpoint) -> None:
+    anthropic_endpoint.response = SimpleNamespace(
+        content=[SimpleNamespace(type="text", text='{"move": ')],
+        stop_reason="schema_enforcement_failed",
+        usage=_anthropic_usage(1, 1),
+    )
+    assert _anthropic().create_message(make_ai_call_spec()).stop_reason == "off_schema"
+
+
+@pytest.mark.parametrize(("schema", "content"), [(None, '{"a": {"a": 1}'), ({"type": "object"}, '{"a": 1}')])
+def test_an_anthropic_answer_to_a_schema_is_its_last_text(
+    anthropic_endpoint: _FakeEndpoint, schema: dict[str, object] | None, content: str
+) -> None:
+    anthropic_endpoint.response = SimpleNamespace(
+        content=[SimpleNamespace(type="text", text='{"a": '), SimpleNamespace(type="text", text='{"a": 1}')],
+        stop_reason="end_turn",
+        usage=_anthropic_usage(1, 1),
+    )
+    assert _anthropic().create_message(make_ai_call_spec(json_schema=schema)).content == content
+
+
 def test_openai_content_filter_is_reported_as_refusal(openai_endpoint: _FakeEndpoint) -> None:
     openai_endpoint.response = _openai_response("", "content_filter", None)
     assert _openai().create_message(make_ai_call_spec()).stop_reason == "refusal"

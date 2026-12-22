@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -150,6 +151,17 @@ def test_every_captured_call_is_answered_once_per_configuration_under_a_code_of_
     ]
     assert sorted(m for provider in made for m in provider.models) == ["model-o", "model-o", "model-s", "model-s"]
     assert not any("model-" in line or "medium" in line for line in (tmp_path / ANSWERS).read_text().splitlines())
+
+
+@pytest.mark.parametrize("stop_reason", ["refusal", "off_schema"])
+def test_a_captured_call_that_was_asked_again_is_not_replayed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stop_reason: str
+) -> None:
+    _captured(tmp_path / CALLS)
+    first, second = read_calls(tmp_path / CALLS)
+    monkeypatch.setattr(replay_module, "read_calls", lambda _path: [replace(first, stop_reason=stop_reason), second])
+    _measure_with(monkeypatch, "standard")
+    assert replay(tmp_path, {"s_medium": _SONNET}, _prices(), lambda _c: True, again=False).answered == 1
 
 
 def test_a_second_round_answers_only_what_is_new_unless_asked_again(

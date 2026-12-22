@@ -1,7 +1,6 @@
 import argparse
 import asyncio
 import copy
-import io
 import logging
 import os
 import sys
@@ -74,9 +73,6 @@ def _parse_args() -> argparse.Namespace:
 
 def main() -> None:
     show_on_console()
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(encoding="utf-8", errors="replace")
     args = _parse_args()
 
     bot_cfg = load_config(args.config)

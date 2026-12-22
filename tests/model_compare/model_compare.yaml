@@ -19,6 +19,8 @@ configurations:
 prices:
   claude-sonnet-5-5:
     standard: {uncached: 2.00, cache_write: 4.00, cache_read: 0.10, output: 10.00}
+  claude-opus-5-6:
+    standard: {uncached: 4.00, cache_write: 8.00, cache_read: 0.20, output: 20.00}
   claude-opus-5-5:
     standard: {uncached: 4.00, cache_write: 8.00, cache_read: 0.20, output: 20.00}
     fast: {uncached: 8.00, cache_write: 16.00, cache_read: 0.40, output: 40.00}

@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from straightjacket.engine.ai.provider_base import AICallSpec, Message
 
 
+_STOP_REASONS = {"length": "truncated", "tool_calls": "tool_use", "content_filter": "refusal"}
+
+
 class _Request(CompletionCreateParamsBase, total=False):
     extra_body: dict[str, object]
 
@@ -91,7 +94,7 @@ class OpenAICompatibleProvider:
                 raw_usage = chunk.usage
         return AIResponse(
             content=content,
-            stop_reason=normalize_stop_reason(finish_reason, ("length",), "tool_calls", "content_filter"),
+            stop_reason=normalize_stop_reason(finish_reason, _STOP_REASONS),
             tool_calls=[],
             usage=_usage(raw_usage),
         )
@@ -140,7 +143,7 @@ class OpenAICompatibleProvider:
 
         return AIResponse(
             content=content,
-            stop_reason=normalize_stop_reason(choice.finish_reason, ("length",), "tool_calls", "content_filter"),
+            stop_reason=normalize_stop_reason(choice.finish_reason, _STOP_REASONS),
             tool_calls=[_tool_call(call) for call in choice.message.tool_calls or []],
             usage=_usage(response.usage),
             reasoning=getattr(choice.message, "reasoning", None)

@@ -17,7 +17,7 @@ ai:
   clusters:
     narrator:
       provider: anthropic
-      model: "claude-fable-5-2"
+      model: "claude-opus-5-6"
       temperature: null
       top_p: null
       max_tokens: 16000
@@ -25,10 +25,9 @@ ai:
       extra_body:
         output_config: {effort: "medium"}
         cache_control: {type: "ephemeral", ttl: "1h"}
-        speed: "fast"
     creative:
       provider: anthropic
-      model: "claude-opus-5-5"
+      model: "claude-opus-5-6"
       temperature: null
       top_p: null
       max_tokens: 16000
@@ -36,10 +35,9 @@ ai:
       extra_body:
         output_config: {effort: "medium"}
         cache_control: {type: "ephemeral", ttl: "1h"}
-        speed: "fast"
     director:
       provider: anthropic
-      model: "claude-fable-5-2"
+      model: "claude-opus-5-6"
       temperature: null
       top_p: null
       max_tokens: 16000
@@ -47,10 +45,9 @@ ai:
       extra_body:
         output_config: {effort: "medium"}
         cache_control: {type: "ephemeral", ttl: "1h"}
-        speed: "fast"
     classification:
       provider: anthropic
-      model: "claude-fable-5-2"
+      model: "claude-opus-5-6"
       temperature: null
       top_p: null
       max_tokens: 8192
@@ -58,10 +55,9 @@ ai:
       extra_body:
         output_config: {effort: "medium"}
         cache_control: {type: "ephemeral", ttl: "1h"}
-        speed: "fast"
     extraction:
       provider: anthropic
-      model: "claude-fable-5-2"
+      model: "claude-opus-5-6"
       temperature: null
       top_p: null
       max_tokens: 8192
@@ -69,7 +65,6 @@ ai:
       extra_body:
         output_config: {effort: "medium"}
         cache_control: {type: "ephemeral", ttl: "1h"}
-        speed: "fast"
 
   role_cluster:
     narrator: narrator

@@ -25,6 +25,15 @@ _CACHE_CONTROL = TypeAdapter(CacheControlEphemeralParam)
 _THINKING: TypeAdapter[ThinkingConfigParam] = TypeAdapter(ThinkingConfigParam)
 
 
+_STOP_REASONS = {
+    "max_tokens": "truncated",
+    "model_context_window_exceeded": "truncated",
+    "tool_use": "tool_use",
+    "refusal": "refusal",
+    "schema_enforcement_failed": "off_schema",
+}
+
+
 class _Request(MessageCreateParamsBase, total=False):
     extra_body: dict[str, object]
 
@@ -59,7 +68,7 @@ class AnthropicProvider:
         return [model.id for model in self._client.models.list()]
 
     def create_message(self, spec: AICallSpec) -> AIResponse:
-        return self._response(self._client.messages.create(**self._request(spec)))
+        return self._response(self._client.messages.create(**self._request(spec)), spec)
 
     def stream_message(self, spec: AICallSpec, on_text: Callable[[str], None]) -> AIResponse:
         with self._client.messages.stream(**self._request(spec)) as stream:
@@ -67,7 +76,7 @@ class AnthropicProvider:
                 if event.type == "content_block_delta" and event.delta.type == "text_delta":
                     on_text(event.delta.text)
             final = stream.get_final_message()
-        return self._response(final)
+        return self._response(final, spec)
 
     @staticmethod
     def _request(spec: AICallSpec) -> _Request:
@@ -111,18 +120,14 @@ class AnthropicProvider:
         return request
 
     @staticmethod
-    def _response(response: Message) -> AIResponse:
-        content = ""
+    def _response(response: Message, spec: AICallSpec) -> AIResponse:
+        texts = []
         parsed_tool_calls = []
         for block in response.content:
             if block.type == "text":
-                content += block.text
+                texts.append(block.text)
             elif block.type == "tool_use":
                 parsed_tool_calls.append(ToolCall(name=block.name, arguments=block.input))
-
-        stop_reason = normalize_stop_reason(
-            response.stop_reason, ("max_tokens", "model_context_window_exceeded"), "tool_use", "refusal"
-        )
 
         raw_usage = response.usage
         cache_read = raw_usage.cache_read_input_tokens or 0
@@ -134,8 +139,8 @@ class AnthropicProvider:
         }
 
         return AIResponse(
-            content=content,
-            stop_reason=stop_reason,
+            content="".join(texts if spec.json_schema is None else texts[-1:]),
+            stop_reason=normalize_stop_reason(response.stop_reason, _STOP_REASONS),
             tool_calls=parsed_tool_calls,
             usage=usage,
         )

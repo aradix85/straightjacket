@@ -23,7 +23,7 @@ The narrator writes pure prose; everything structured comes from separate calls 
 - `prompts/brain.yaml`: the Brain and the correction analysis;
 - `prompts/director.yaml`: the Director; `prompts/blueprint_voicing.yaml`: blueprint voicing.
 
-They were tuned on Claude Sonnet 5.5, and the blind comparison that chose today's models measured them unchanged on those (Model assignment below). A change a model needs is made in place, not as a parallel variant.
+They were tuned on Claude Sonnet 5.5, the blind comparison measured them unchanged on Opus 5.5 and Fable 5.2, and Opus 5.6 runs on them as they are (Model assignment below). A change a model needs is made in place, not as a parallel variant.
 
 ### The Brain
 
@@ -57,10 +57,9 @@ The Brain turns the player's input into a move, a stat, a roll bonus, a target N
 
 - An AI call reaches them only through `model_for_role(role)`, `provider_for_role(role)`, and `sampling_params(role)`; the adapters and the startup check read the clusters themselves (`ai/api_client.py`). No module hardcodes a model.
 - A `null` temperature or top_p is not sent, and an `api_base` of `""` means the SDK's default endpoint. A key is needed only for a provider in use.
-- The models are the user's choice from a blind comparison of them (`docs/elvira.md`, Comparing models): every cluster runs at effort `medium` (`output_config` in the cluster's `extra_body`) in fast mode (`speed: "fast"`, which the adapter passes on as it is), since the chosen models in fast mode answered every role faster than Sonnet 5.5 at `medium` and were judged alike to themselves at normal speed. Higher effort made every model slower and gave Fable's narration nothing better; at `xhigh` it cut off two of Fable's narrations at the token limit.
-  - Narrator, classification (the Brain and the correction analysis), director, and extraction run on Claude Fable 5.2. As narrator it invented the fewest facts, left out the least, and wrote the best prose; it chose the Brain's moves as well as any model, extracted as well as any, and as the Director was judged more useful than Sonnet 5.5 and as useful as Opus 5.5, though it settles more facts of its own than Sonnet did (2.5 an answer against 1.7).
-  - Creative (blueprint voicing and the recap) runs on Claude Opus 5.5, whose blueprints were judged better than Sonnet's, and in fast mode a little better than Fable's (three blueprints each).
-- Adaptive thinking is on by default, and Fable 5.2 always thinks. The clusters send no `temperature` or `top_p`, since these models refuse any value but the default.
+- Every cluster runs on Claude Opus 5.6 at effort `medium` (`output_config` in the cluster's `extra_body`), the user's choice to get the most play out of the API credit: at normal speed its tokens cost a quarter of Fable 5.2's in fast mode, which most roles ran on before, and what it reads from the cache half. Opus 5.6 itself has not been compared here. The blind comparison (`docs/elvira.md`, Comparing models) held Sonnet 5.5, Opus 5.5, and Fable 5.2: Opus 5.5 chose the Brain's moves and voiced the blueprints as well as any and was as useful a Director as Fable, Fable narrated best, and effort above `medium` made every model slower; at `high` Opus 5.5 narrated a little better (prose 4.14 against 3.95, a first sentence after 18 s against 10), Fable did not.
+- Fast mode (`speed: "fast"` in a cluster's `extra_body`, which the adapter passes on as it is) answers faster at twice the price. The Claude API refuses it for Opus 5.6 (December 2026), so no cluster sends it.
+- Opus 5.6 always thinks, which counts toward `max_tokens`. The clusters send no `temperature` or `top_p`, since it refuses them.
 - `ai/api_client.py` → `_schema_in_prompt` appends the compact JSON schema (template `json_schema_instruction` in `prompts/blocks.yaml`) to the end of the last message of every call with a schema, which is always the user's. A model that does not see the schema may write whitespace until the token limit, which a JSON grammar allows. It goes last, so every cached prefix stays intact.
 
 ### Caching
@@ -86,9 +85,9 @@ The `AIProvider` protocol has two implementations, `ai/provider_anthropic.py` an
 
 **The retry wrapper's catch covers the provider's call as a whole**, including the request the router or an adapter builds inside it (the role's provider, the schema instruction, the prompt-cache split). A fault there fails the call like an unreachable AI: it fails the turn for the Brain and the narrator and degrades every other call. Such a fault repeats on every call of its role, and the log names its type and message, which Elvira reports. Keeping the request apart would add a step to the provider protocol that every provider and test provider implements, without showing a fault any better.
 
-**Refusals** (Anthropic `refusal`, OpenAI `content_filter`) become the stop reason `refusal`, which is asked again at once, without a wait, up to the call's retries; a refused stream is asked again without streaming.
+**Answers without use** are asked again at once, without a wait, up to the call's retries, and a stream without streaming (`ai/provider_base.py` → `ASKED_AGAIN`): a refusal (Anthropic `refusal`, OpenAI `content_filter`; stop reason `refusal`) and an answer that never met its schema (Anthropic `schema_enforcement_failed`, from Opus 5.6 on; stop reason `off_schema`).
 
-**Content.** Only text reaches `AIResponse.content`, never reasoning; the OpenAI-compatible adapter keeps a host's reasoning text apart for diagnostics on a call that does not stream.
+**Content.** Only text reaches `AIResponse.content`, never reasoning; of an Anthropic answer to a schema only the last text block, since an earlier one can hold unfinished JSON; the OpenAI-compatible adapter keeps a host's reasoning text apart for diagnostics on a call that does not stream.
 
 **The SDK's own types.** Each adapter builds its request as its SDK's parameter type and reads the answer as the SDK's answer type, so mypy holds both against the installed SDK.
 
@@ -100,7 +99,7 @@ The `AIProvider` protocol has two implementations, `ai/provider_anthropic.py` an
 
 ## When an AI call fails
 
-**The Brain and the narrator** are the two calls a turn cannot do without, and they do not degrade. After the retries they raise `ai/provider_base.py` → `AIUnavailableError`. So do a persistent refusal, a Brain answer that `call_brain` refuses, and a narration that is empty or of which `parser.py` → `parse_narrator_response` leaves nothing after cleanup. A narration cut at the token limit loses its unfinished last sentence (`parser.py` → `salvage_truncated_narration`); one the provider reports as complete is kept whole.
+**The Brain and the narrator** are the two calls a turn cannot do without, and they do not degrade. After the retries they raise `ai/provider_base.py` → `AIUnavailableError`. So do a persistent refusal, a Brain answer that never meets its schema or that `call_brain` refuses, and a narration that is empty or of which `parser.py` → `parse_narrator_response` leaves nothing after cleanup. A narration cut at the token limit loses its unfinished last sentence (`parser.py` → `salvage_truncated_narration`); one the provider reports as complete is kept whole.
 
 The web handler for a turn, a correction, or a momentum burn then restores the snapshot it took before the call and tells the player that nothing in the story changed, as the design document asks (`web/handlers.py` → `_restore_after_failed_turn`, `_report_failure`). A burn that still stood, after a failed burn or a failed correction, is offered again. A new chapter and a succession run on a copy of the game, which replaces it only when the opening succeeds, so a failed opening leaves the game as it was. A handler catches only the call that reaches the AI; `web/server.py` → `_dispatch_one_message` logs any other fault in a handler at error level and tells the player an unexpected error occurred.
 

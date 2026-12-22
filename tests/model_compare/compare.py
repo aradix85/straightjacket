@@ -1,6 +1,5 @@
 import argparse
 import copy
-import io
 import os
 import sys
 from functools import partial
@@ -57,9 +56,6 @@ def _parse_args() -> argparse.Namespace:
 
 def main() -> None:
     show_on_console()
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(encoding="utf-8", errors="replace")
     args = _parse_args()
     settings = load_settings()
     run_dir = RUNS / args.run
