@@ -8,6 +8,14 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.22.2] — 2026-12-22
+
+The Elvira run on Opus 5.6 (starforged, dialogist, 8 turns) played through: no refusal, no answer that missed its schema, and every list came back whole (three acts, up to four NPCs). The first sentence came after a median 6.7 s, against 6 s for Fable 5.2 and Opus 5.5 in fast mode in the comparison, at about 16 cents a turn against 53. The audit gave 6.5 out of 10; its one problem is a miss whose price landed too softly.
+
+The working documents, read back against the code and each other: what stood twice in CLAUDE.md, AGENTS.md, CONTRIBUTING.md, and AUDIT.md stands once, finished work is out, and the roadmap's counts of `Any` errors and of the scenarios played are those of today.
+
+Quality gate: the project rules, ruff clean; only documents change.
+
 ## [2026.12.22.1] — 2026-12-22
 
 Every role runs on Claude Opus 5.6 at effort medium, at normal speed: the user's choice, to get the most play out of the API credit (`docs/ai.md`, Model assignment). Its tokens cost a quarter of Fable 5.2's in fast mode, which every role but the creative ones ran on, and what it reads from the cache half. The user asked for fast mode, but Anthropic's documentation gives it for Opus 5.6 on Google Cloud only, and says that a request for it elsewhere fails. Opus 5.6 has not been through the blind comparison; its quality in the game and its speed are still to be seen.

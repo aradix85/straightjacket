@@ -78,10 +78,10 @@ The roadmap stays short. A later step is a sketch: its aim, its substeps where t
 
 At the user's request (2026-11-06), taken up before step 18: every check of ruff, mypy, and pylint at their default limits, with nothing the game does changed. Each group is a release of its own; the one still off, ruff's `any-type`, stands in `pyproject.toml` under "taken up in later releases" in `[tool.ruff.lint]`. What is done is under DONE.
 
-**9y.3 No explicit `Any`:** ruff's `any-type` and mypy's `disallow_any_explicit`, 281 errors of 557 left (measured 2026-11-25, `mypy --config-file pyproject.toml --disallow-any-explicit`): every value from yaml, JSON, and the AI's answers gets a real type where it enters typed code, checked there and not cast. One area a release, the two flags on with the last:
+**9y.3 No explicit `Any`:** ruff's `any-type` and mypy's `disallow_any_explicit`, 280 errors of 557 left (measured 2026-12-22 on commit 7d70133, `mypy --config-file pyproject.toml --disallow-any-explicit`): every value from yaml, JSON, and the AI's answers gets a real type where it enters typed code, checked there and not cast. One area a release, the two flags on with the last:
 
-- **9y.3f The web layer:** the messages, handlers, and serializers, and the creation data `ruleset/character.py` → `make_character` reads from the page.
-- **9y.3g The tests and Elvira** (247 errors), then both flags on.
+- **9y.3f The web layer** (40 errors): the messages, handlers, and serializers, and the creation data `ruleset/character.py` → `make_character` reads from the page, with `game/game_start.py` and `game/succession.py`.
+- **9y.3g The tests and Elvira** (240 errors), then both flags on.
 
 ### Definition of Done
 
@@ -590,7 +590,7 @@ Finished work in its shortest form; git holds the details, in the commits whose 
 - **9c — Soft misses** (`docs/gamemaster.md`, What a miss withholds).
 - **9d — Generators** (`docs/gamemaster.md`, Generators).
 - **9e — NPC identity** holds across extraction, renames, and chapters.
-- **9f — Prompt tuning on Sonnet:** every role on Sonnet 5.5 at effort medium, Elvira on Haiku 5.5 (baseline 6.41 ± 0.14); rewording the narrator stayed within the noise, so the remaining faults are for the engine.
+- **9f — Prompt tuning,** with every role on Sonnet 5.5 at effort medium then, and Elvira on Haiku 5.5 (baseline 6.41 ± 0.14); rewording the narrator stayed within the noise, so the remaining faults are for the engine.
 - **9g — Tests through the real creation path** (`create_game` in `tests/_creation.py`).
 - **9l — Complications as clocks** (`docs/gamemaster.md`, Complication clocks).
 - **9j, so far:** classic's rules read against the books and built as they settle it (9j.1, 9j.2, 9j.5, 9j.8 to 9j.11, and part of 9j.6), which `docs/ruleset.md` describes. Its Elvira run reached no bond, threat advance, or follow-up move, so only their tests hold those.
@@ -599,7 +599,7 @@ Finished work in its shortest form; git holds the details, in the commits whose 
 - **9o — No dataclass defaults and prompt markup from yaml,** with the player's words escaped (SECURITY.md).
 - **9p — Test audit:** every test goes through a public function, the real creation path, or a turn (CONTRIBUTING.md, Testing).
 - **9i — Revelations settled by the engine** (`docs/story.md`, Revelations); Kishōtenketsu is gone.
-- **9q — Elvira's scenarios** (`docs/elvira.md`, Scenarios), tested on the mock provider and not yet run on the real models.
+- **9q — Elvira's scenarios** (`docs/elvira.md`, Scenarios), tested on the mock provider. On the real models `near_death` and `miss` reached their aims (2026-11-25) and `vow_fulfilment` did not (9w.3); `succession`, `momentum_burn`, `clock`, `bond`, `forsaken_bond`, and `threat_advance` have no run in `tests/elvira/runs`.
 - **9s — NPCs named by whole names** (`docs/gamemaster.md`, Memory and activation).
 - **9r — Where each rule comes from:** every rule that decides the fiction was read against EdgeTales, the design document, and the books; what lacked a source went to its step and the register, and AUDIT.md's principle 6 keeps it so.
 - **9w, so far:** Reach a Milestone is made without a roll (`docs/ruleset.md`, Moves without a roll), and the `vow_fulfilment` scenario plays a vow to its end on the mock provider (9w.R); the four suspected faults of 9w.0 are fixed.

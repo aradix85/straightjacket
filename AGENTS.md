@@ -58,4 +58,4 @@ An audit (AUDIT.md) hands the reading of its hit-lists to sub-agents, one per su
 
 ## Reading a source
 
-A sub-agent that reads a rule in a book, a Datasworn file, or the design document quotes the text that settles it, exactly and in full where it is short, with its Datasworn path or its page, and says where the reading needs a book the repository does not hold. The Datasworn files are in `data/`; the design document is a pdf in the user's repository `aradix85/narrative-rpg-engine`, which `pdftotext` reads (CLAUDE.md, Sessions with the user).
+A sub-agent that reads a rule in a book, a Datasworn file, or the design document quotes the text that settles it, exactly and in full where it is short, with its Datasworn path or its page, and says where the reading needs a book the repository does not hold. The Datasworn files are in `data/`; where the design document is stands in CLAUDE.md (The design document).
