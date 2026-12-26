@@ -7,6 +7,7 @@ from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.engine_memories import derive_memory_emotion
 from straightjacket.engine.models import GameState
 from straightjacket.engine.prompt_blocks import truths_block
+from straightjacket.engine.ruleset.assets import concept
 from straightjacket.engine.ruleset.character import CreationData, make_character
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
@@ -261,16 +262,19 @@ def test_make_character_rejects_invalid(setting: str, creation: CreationData, er
 
 def test_a_character_takes_its_concept_from_its_paths() -> None:
     pkg = load_package("starforged")
-    character = make_character(replace(_CREATION, paths=["ace", "explorer"], background_vow_rank="epic"), pkg)
+    creation = replace(_CREATION, paths=["ace", "explorer"], background_vow_rank="epic")
+    character = make_character(creation, pkg)
+    game = make_game_state(player_name="Old", setting_id="starforged")
+    take_up_character(game, character, creation, pkg)
     own = load_ruleset("starforged").setting_file
     names = [known_asset(own, "path", pid).name for pid in ("ace", "explorer")]
-    assert character.concept == ", ".join(names)
+    assert concept(game) == ", ".join(names)
     assert character.background_vow_rank == "epic"
 
 
 def test_a_classic_character_takes_the_paths_among_its_three_assets() -> None:
     character = make_character(replace(_CREATION, assets=["hawk", "alchemist", "archer"]), load_package("classic"))
-    assert (character.paths, character.assets, character.concept) == (["alchemist"], ["hawk", "archer"], "Alchemist")
+    assert (character.paths, character.assets) == (["alchemist"], ["hawk", "archer"])
 
 
 def _take_up(vow_subject: str) -> GameState:

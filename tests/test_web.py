@@ -106,7 +106,20 @@ class TestSession:
         s.game = make_game_state(player_name="Test")
         s.append_chat("assistant", "x")
         s.pending_burn = BurnOffer(
-            roll=RollResult(1, 1, 1, "wits", 2, 4, "MISS", "adventure/face_danger", match=True),
+            roll=RollResult(
+                1,
+                1,
+                1,
+                "wits",
+                2,
+                4,
+                "MISS",
+                "adventure/face_danger",
+                match=True,
+                thrown=[],
+                rerolls={},
+                rerolled_by=[],
+            ),
             new_result="WEAK_HIT",
             cost=5,
             brain=make_brain_result(),
@@ -137,7 +150,6 @@ class TestBuildNarrativeStatus:
     def _game() -> GameState:
         game = make_game_state(
             player_name="Kael",
-            character_concept="Scholar",
             stats={"edge": 1, "heart": 2, "iron": 1, "shadow": 1, "wits": 2},
             setting_genre="dark_fantasy",
         )
@@ -377,7 +389,6 @@ class TestSuccessionWebSocket:
         game = make_game_state(
             player_name="Aria",
             pronouns="she/her",
-            character_concept="outlander",
             background_vow="avenge sister",
             setting_id="starforged",
         )

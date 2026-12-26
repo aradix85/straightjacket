@@ -25,6 +25,7 @@ suffer:
     trigger_description: Heal and raise health above 0, or Face Death
     meter: health
   forsake_vow:
+    move: quest/forsake_your_vow
     meter: spirit
     cost: 2
     cost_by_rank:

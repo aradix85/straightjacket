@@ -12,6 +12,13 @@ from straightjacket.engine.models import (
     ThreatEvent,
     consequence,
 )
+from straightjacket.engine.ruleset.abilities import (
+    MoveMade,
+    apply_unrolled_effects,
+    clauses_met,
+    marks_of,
+    reward_filled_boxes,
+)
 from straightjacket.engine.ruleset.bond import connection_track, connection_track_id
 from straightjacket.engine.ruleset.bonuses import bond_of_bonuses
 from straightjacket.engine.ruleset.config import rules
@@ -25,6 +32,7 @@ from straightjacket.engine.ruleset.legacy import (
 from straightjacket.engine.ruleset.moves import get_moves
 from straightjacket.engine.ruleset.outcome_result import move_outcome_config
 from straightjacket.engine.ruleset.progress import (
+    BACKGROUND_VOW,
     filled_boxes,
     mark_progress,
     menace_boxes,
@@ -94,6 +102,9 @@ def _new_track_base_id(game: GameState, brain: BrainResult, track_type: str, nam
 
 def _bind_vow(game: GameState, brain: BrainResult, vow: ProgressTrack) -> None:
     vow.vowed_to = bond_of_bonuses(game, brain.bonus_ids)
+    vow.marked_by = marks_of(clauses_met(game, move_made(game, brain)))
+    if vow.marked_by:
+        log(f"[Ability] The vow '{vow.name}' takes the mark of {', '.join(vow.marked_by)}")
     if brain.target_threat is not None:
         threat = next(t for t in game.threats if t.id == brain.target_threat)
         threat.linked_vow_id = vow.id
@@ -127,7 +138,7 @@ def _vow_thread(thread_id: str, vow: ProgressTrack, source: str) -> ThreadEntry:
 
 def swear_background_vow(game: GameState, vow_text: str, rank: str) -> None:
     vow_rank = rank or rules().creation.background_vow_default_rank
-    track = new_track(track_id="vow_background", name=vow_text, track_type="vow", rank=vow_rank)
+    track = new_track(track_id=BACKGROUND_VOW, name=vow_text, track_type="vow", rank=vow_rank)
     game.progress_tracks.append(track)
     game.narrative.threads.append(_vow_thread("thread_background_vow", track, "creation"))
     log(f"[Track] Background vow track: rank={vow_rank}, thread seeded")
@@ -142,9 +153,11 @@ def start_bound_vow(game: GameState, name: str, rank: str, impact: str) -> Progr
 def forsake_vow(game: GameState, vow: ProgressTrack, result: OutcomeResult) -> None:
     cfg = rules().suffer.forsake_vow
     by_rank = cfg.cost_by_rank[load_ruleset(game.setting_id).id]
+    met = clauses_met(game, MoveMade(move=cfg.move, named=(), vow=vow, sworn_rank=None))
     complete_track(game, vow.id, "failed")
     result.consequences.append(consequence("forsake_vow", vow=vow.name))
     suffer(game, cfg.meter, by_rank[vow.rank] if by_rank is not None else cfg.cost, result)
+    apply_unrolled_effects(game, met, result)
 
 
 def _keep_one_box(track: ProgressTrack) -> int:
@@ -208,10 +221,12 @@ def _mark_move_progress(game: GameState, outcome: OutcomeResult, brain: BrainRes
             raise ValueError(msg)
         target = _started_track_id(started, brain.track_name)
     track = find_progress_track(game, track_category, target)
+    boxes_before = filled_boxes(track)
     for _ in range(outcome.progress_marks):
         added = mark_progress(track)
         if added:
             log(f"[Track] {track.name}: +{added} ticks ({filled_boxes(track)}/{rules().progress.boxes} boxes)")
+    reward_filled_boxes(game, track, boxes_before, outcome)
 
 
 def _mark_legacy_reward(
@@ -266,6 +281,11 @@ def vow_acted_on(game: GameState, move: str, target_track: str | None) -> Progre
         return next(t for t in game.progress_tracks if t.id == target_track)
     vows = [t for t in game.progress_tracks if t.track_type == "vow" and t.status == "active"]
     return vows[0] if len(vows) == 1 else None
+
+
+def move_made(game: GameState, brain: BrainResult) -> MoveMade:
+    vow = vow_acted_on(game, brain.move, brain.target_track)
+    return MoveMade(move=brain.move, named=brain.bonus_ids, vow=vow, sworn_rank=brain.track_rank)
 
 
 def find_progress_track(game: GameState, track_category: str, target_track: str | None) -> ProgressTrack:

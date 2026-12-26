@@ -34,6 +34,7 @@ from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.questions import install_answers
 from straightjacket.engine.persistence import ChatMessage, delete_save, load_game, save_game
 from straightjacket.engine.ruleset import answers as ironsworn
+from straightjacket.engine.ruleset.assets import concept
 from straightjacket.engine.setting.packages import list_packages, load_package
 from straightjacket.engine.user_management import create_user
 from tests.elvira.elvira_bot.ai_helpers import (
@@ -393,7 +394,7 @@ def _finish(run: _Run) -> None:
         if slog.ended_reason != "unknown"
         else (slog.chapters[-1].ended_reason if slog.chapters else "complete")
     )
-    slog.character = CharacterRecord(name=game.player_name, concept=game.character_concept, setting=game.setting_id)
+    slog.character = CharacterRecord(name=game.player_name, concept=concept(game), setting=game.setting_id)
     slog.quality_summary = _aggregate_quality_stats(slog)
     slog.token_summary = aggregate_token_stats(slog.turns)
     burns = slog.burn_stats = burn_stats(slog)

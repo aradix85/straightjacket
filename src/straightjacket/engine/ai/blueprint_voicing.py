@@ -12,6 +12,7 @@ from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import BlueprintVoicing, GameState
 from straightjacket.engine.prompt_blocks import content_boundaries_block
 from straightjacket.engine.prompt_loader import get_prompt
+from straightjacket.engine.ruleset.assets import concept
 from straightjacket.engine.xml_utils import xe as _xe
 
 if TYPE_CHECKING:
@@ -75,7 +76,7 @@ def _build_voicing_user_msg(game: GameState, seed: BlueprintSeed) -> str:
         tone=game.setting_tone,
         world=game.setting_description,
         player=_xe(game.player_name),
-        concept=_xe(game.character_concept),
+        concept=_xe(concept(game)),
         backstory="\n" + get_prompt("blueprint_backstory", backstory=_xe(game.backstory)) if game.backstory else "",
         location="\n" + get_prompt("blueprint_location", location=_xe(game.world.current_location))
         if game.world.current_location

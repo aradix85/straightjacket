@@ -96,6 +96,17 @@ consequence_templates:
   - '{player} carries a lasting mark of this: {impact}.'
   - This leaves {player} {impact}, the kind of wound that stays.
   - '{player} is now {impact}. The cost of this moment won''t fade with rest.'
+  impact_mark_fated:
+  - 'The fated vow is still unfulfilled, and it is not yet {player}''s time: {player} comes back. That protection is
+    spent until the vow comes a step closer.'
+  impact_clear_fated:
+  - With this step closer to the vow, fate watches over {player} once more.
+  impact_mark_oathbreaker:
+  - The vow that was to redeem {player} is forsaken too, and {player} stays an oathbreaker for good.
+  redemption:
+  - 'The vow is fulfilled, and {player} is redeemed: an oathbreaker no longer.'
+  end_story_sacrifice:
+  - 'Fate is at hand: {player} fulfils the vow by a final sacrifice, and it brings {player}''s story to its end.'
   impact_clear:
   - The weight of being {impact} lifts from {player}.
   - '{player} is no longer {impact}.'

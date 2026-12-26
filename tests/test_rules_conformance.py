@@ -483,7 +483,20 @@ def test_test_your_relationship_marks_progress_on_a_connection_without_a_bond() 
     game.npcs = [make_npc(id="npc_1", name="Mira", status="active")]
     track = make_progress_track(id="connection_npc_1", name="Mira", track_type="connection", rank="dangerous")
     game.progress_tracks.append(track)
-    roll = RollResult(4, 1, 2, "heart", 2, 6, "STRONG_HIT", "connection/test_your_relationship", match=False)
+    roll = RollResult(
+        4,
+        1,
+        2,
+        "heart",
+        2,
+        6,
+        "STRONG_HIT",
+        "connection/test_your_relationship",
+        match=False,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
+    )
     brain = make_brain_result(move="connection/test_your_relationship", target_npc="npc_1")
     action = resolve_action_consequences(game, brain, roll, "risky")
     assert track.ticks == ticks_per_mark(track)
@@ -501,7 +514,20 @@ def test_test_your_relationship_chains_develop_your_relationship_with_a_bond(mon
     )
     dice = [6, 1, 2]
     monkeypatch.setattr("straightjacket.engine.ruleset.rolls.random.randint", lambda _low, _high: dice.pop(0))
-    roll = RollResult(4, 1, 2, "heart", 2, 6, "STRONG_HIT", "connection/test_your_relationship", match=False)
+    roll = RollResult(
+        4,
+        1,
+        2,
+        "heart",
+        2,
+        6,
+        "STRONG_HIT",
+        "connection/test_your_relationship",
+        match=False,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
+    )
     brain = make_brain_result(move="connection/test_your_relationship", target_npc="npc_1")
     action = resolve_action_consequences(game, brain, roll, "risky")
     assert any(c.startswith("follow-up move") and c.endswith("STRONG_HIT") for c in labels_of(action.consequences))
@@ -511,7 +537,20 @@ def test_test_your_relationship_chains_develop_your_relationship_with_a_bond(mon
 def test_a_chain_without_a_connection_is_skipped() -> None:
     game = make_game_state(setting_id="starforged")
     game.npcs = [make_npc(id="npc_1", name="Mira", status="active")]
-    roll = RollResult(4, 1, 2, "heart", 2, 6, "STRONG_HIT", "connection/test_your_relationship", match=False)
+    roll = RollResult(
+        4,
+        1,
+        2,
+        "heart",
+        2,
+        6,
+        "STRONG_HIT",
+        "connection/test_your_relationship",
+        match=False,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
+    )
     brain = make_brain_result(move="connection/test_your_relationship", target_npc="npc_1")
     action = resolve_action_consequences(game, brain, roll, "risky")
     assert not any(c.startswith("follow-up move") for c in labels_of(action.consequences))
@@ -526,7 +565,20 @@ def test_explore_a_waypoint_match_chains_an_oracle_move(
 ) -> None:
     rolled = record_price_tables(monkeypatch)
     game = make_game_state(setting_id="starforged")
-    roll = RollResult(3, 3, 3, "wits", 2, 5, result, "exploration/explore_a_waypoint", match=True)
+    roll = RollResult(
+        3,
+        3,
+        3,
+        "wits",
+        2,
+        5,
+        result,
+        "exploration/explore_a_waypoint",
+        match=True,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
+    )
     action = resolve_action_consequences(game, make_brain_result(move="exploration/explore_a_waypoint"), roll, "risky")
     assert any(c.startswith(f"follow-up move {move_name}: ") for c in labels_of(action.consequences))
     assert game.campaign.legacy["discoveries"].ticks == ticks
@@ -618,7 +670,20 @@ def test_sundered_isles_discovers_from_its_own_table() -> None:
     game = make_game_state(setting_id="sundered_isles")
     brain = make_brain_result(move="exploration/explore_a_waypoint")
     for _ in range(20):
-        roll = RollResult(3, 3, 3, "wits", 2, 5, "STRONG_HIT", "exploration/explore_a_waypoint", match=True)
+        roll = RollResult(
+            3,
+            3,
+            3,
+            "wits",
+            2,
+            5,
+            "STRONG_HIT",
+            "exploration/explore_a_waypoint",
+            match=True,
+            thrown=[],
+            rerolls={},
+            rerolled_by=[],
+        )
         action = resolve_action_consequences(game, brain, roll, "risky")
         found = next(c for c in labels_of(action.consequences) if c.startswith("follow-up move Make a Discovery: "))
         assert set(found.split(": ", 1)[1].removeprefix("made worse: ").split("; ")) <= own
@@ -653,7 +718,9 @@ def test_escape_the_depths_miss_reveals_a_danger_that_needs_no_site() -> None:
     game = make_game_state(setting_id="delve")
     brain = make_brain_result(move="delve/escape_the_depths")
     for _ in range(30):
-        roll = RollResult(1, 9, 9, "edge", 2, 3, "MISS", "delve/escape_the_depths", match=False)
+        roll = RollResult(
+            1, 9, 9, "edge", 2, 3, "MISS", "delve/escape_the_depths", match=False, thrown=[], rerolls={}, rerolled_by=[]
+        )
         action = resolve_action_consequences(game, brain, roll, "risky")
         danger = next(c for c in labels_of(action.consequences) if c.startswith("follow-up move Reveal a Danger: "))
         assert "theme card" not in danger

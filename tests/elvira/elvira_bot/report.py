@@ -168,7 +168,13 @@ def _event_lines(slog: SessionLog) -> list[str]:
         return ["No engine events captured."]
     new_npcs = sum(int(m.group(1)) for e in events if (m := re.match(r"\[Metadata\] Extracted: (\d+) new NPCs", e)))
     lines = [f"New NPCs extracted from narration: {new_npcs}."]
-    for label, prefix in (("Bonuses", "[Bonus]"), ("Chained moves", "[Chain]"), ("Pay the Price", "[PayThePrice]")):
+    counted = {
+        "Bonuses": "[Bonus]",
+        "Asset abilities": "[Ability]",
+        "Chained moves": "[Chain]",
+        "Pay the Price": "[PayThePrice]",
+    }
+    for label, prefix in counted.items():
         found = [e for e in events if e.startswith(prefix)]
         lines.append(f"{label}: {len(found)}.")
         lines += [f"- {e[len(prefix) :].strip()}" for e in found[:8]]

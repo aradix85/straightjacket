@@ -37,21 +37,16 @@ class CreationData:
 class Character:
     stats: dict[str, int]
     paths: list[str]
-    concept: str
     assets: list[str]
     background_vow: str
     background_vow_rank: str
 
 
-def _path_names(paths: list[str], own: RulesFile) -> list[str]:
-    names: list[str] = []
+def _check_paths(paths: list[str], own: RulesFile) -> None:
     for pid in paths:
-        path = own.asset("path", pid)
-        if path is None:
+        if own.asset("path", pid) is None:
             msg = f"Path '{pid}' is not among the paths of '{own.datasworn_id}'"
             raise ValueError(msg)
-        names.append(path.name)
-    return names
 
 
 def _validate_assets(assets: list[str], pkg: SettingPackage, own: RulesFile) -> None:
@@ -85,7 +80,7 @@ def make_character(creation: CreationData, pkg: SettingPackage) -> Character:
     _validate_assets(creation.assets, pkg, own)
     paths = creation.paths + [asset_id for asset_id in creation.assets if own.asset("path", asset_id) is not None]
     assets = [asset_id for asset_id in creation.assets if asset_id not in paths]
-    path_names = _path_names(paths, own)
+    _check_paths(paths, own)
     if not creation.background_vow:
         msg = "The creation data's background_vow is empty. The background vow becomes the first vow track."
         raise ValueError(msg)
@@ -96,7 +91,6 @@ def make_character(creation: CreationData, pkg: SettingPackage) -> Character:
     return Character(
         stats={n: creation.stats[n] for n in stat_descriptions(pkg.id)},
         paths=paths,
-        concept=", ".join(path_names),
         assets=assets,
         background_vow=creation.background_vow,
         background_vow_rank=vow_rank,
@@ -106,7 +100,6 @@ def make_character(creation: CreationData, pkg: SettingPackage) -> Character:
 def give_character(game: GameState, character: Character) -> None:
     game.stats = dict(character.stats)
     game.paths = list(character.paths)
-    game.character_concept = character.concept
     game.assets = list(character.assets)
     game.background_vow = character.background_vow
     swear_background_vow(game, character.background_vow, character.background_vow_rank)

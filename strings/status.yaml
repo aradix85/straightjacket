@@ -14,12 +14,14 @@ status.track_delve: '{name}: {progress}.'
 status.track_combat: '{name}: {progress}, {position}.'
 status.track_expedition: '{name} (expedition): {progress}.'
 status.track_scene_challenge: '{name} (scene challenge): {progress}.'
+status.track_marks: '{name} is marked by {assets}.'
+status.track_ends_story: 'Fulfilling {name} is a final sacrifice, and it ends your character''s story.'
 status.track_bonded: '{name}: a bond is forged.'
 status.no_tracks: No active tracks.
 status.impacts: 'Impacts: {impacts}.'
 status.threat: '{name}: {urgency}.'
 status.no_threats: No active threats.
-status.xp: 'Experience: {xp} available.'
+status.xp: 'Experience: {xp}.'
 status.legacy: Legacy — {tracks}.
 status.legacy_item: '{name}: {progress}'
 status.legacy_name_quests: Quests

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import consequence
+from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
 from straightjacket.engine.ruleset.meters import cap_momentum, max_momentum
 from straightjacket.engine.serialization import read_key, shaped
@@ -28,7 +29,10 @@ _cache: dict[str, dict[str, Impact]] = {}
 def get_impacts(setting_id: str) -> dict[str, Impact]:
     if setting_id in _cache:
         return _cache[setting_id]
-    impacts: dict[str, Impact] = {}
+    impacts = {
+        key: Impact(label=key, prevents_recovery=[], permanent=False, description=description)
+        for key, description in rules().asset_impacts.items()
+    }
     for rules_file in load_ruleset(setting_id).files:
         where = f"{rules_file.datasworn_id}.rules.impacts"
         for category in rules_file.rule("impacts").values():

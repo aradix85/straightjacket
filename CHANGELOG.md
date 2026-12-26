@@ -8,6 +8,22 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.27.0] — 2026-12-27
+
+The vow abilities, roadmap 18.1: the paths Fated, Oathbreaker, and Lore Hunter and Sorcerer's third ability do in play what their Datasworn text says, where only an add ever took effect. Their effects stand in yaml under each ability's Datasworn id, in the vocabulary of the move outcomes, and one module applies them to the turn's move, a follow-up move, a milestone, a filled box, and a forsaken vow (`docs/ruleset.md`, Assets).
+
+- **Fated** brings the character back from Face Death and Face Desolation while the background vow is unfulfilled (in classic an epic one, as its text has it), then counts as an impact until the next milestone on that vow. The vow's milestones and boxes give classic's momentum and experience and Starforged's quest legacy. Fulfilled, with a reroll in classic and by an automatic strong hit in Starforged, it is a final sacrifice that ends the character's story, a new `end_reason`, and a successor takes over.
+- **Oathbreaker** counts as an impact while it is held. One vow to redeem oneself takes its mark, which the Brain names and `/tracks` shows; fulfilled, it takes the asset away and earns a raise of one stat, which the player takes with `/advance stat <stat>`. Forsaken, Starforged's asset goes and its impact stays.
+- **Lore Hunter and Sorcerer** mark the vows sworn for knowledge or a ritual and reroll their oath. Sorcerer rerolls the ritual's end only when the player's words call on the powers, and then faces desolation.
+- **Rerolls** follow one rule, the user's choice that the engine decides them: a die is rerolled where a new throw is likelier to better the result, and never where it could cost a hit. A correction of the turn goes back to the dice first thrown and makes the reroll again with the dice it gave, or without it when the corrected input no longer calls on the ability.
+- **The player hears it coming.** `/tracks` says which vow an asset marks and which one ends the character's story when it is fulfilled, and the Brain sees both.
+
+Also fixed: an Elvira scenario that adds a threat lost it, and its test failed now and then, when the game already held as many emergent threats as it may (roadmap 9w.1); a successor's connection track was built field by field beside `new_track`; `/status` told experience in a broken sentence; and `/advance` knew an asset only by its key, and now by its name in any spelling.
+
+Two checkers read the release, and a third its corrections. They found, among more, a corrected turn that kept Sorcerer's reroll without its price, a turn that went on after the story had ended, a raise announced twice, and a redeemed Oathbreaker whom the narrator still called one; each is fixed and has its test. The character's concept is now read from the paths held (`GameState.character_concept` is gone). Save format changed. No Elvira run yet: the one that closes step 18 plays these abilities too, and until then only tests hold them.
+
+Quality gate: 2130 tests, coverage 96.51%, mypy clean on 283 files, pylint and ruff clean.
+
 ## [2026.12.26.3] — 2026-12-26
 
 Several bonuses on one roll, the ground step 18 builds on: the Brain names in `bonus_ids` every bonus whose condition the action meets, where `bonus_id` held one, and their adds stack. The classic rules text gives an action roll any adds its move and assets offer ("one or more bonuses called adds"; the Ironsworn SRD, read 2026-12-26), so one bonus a roll was a limit of the engine's own. One asset still gives a roll one add, its highest, since an ability may replace another of the same asset, and one connection aids it, as classic adds +1 "if you share a bond"; whether Starforged lets several connections aid one roll needs its book.

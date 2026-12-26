@@ -29,8 +29,6 @@ def _meter_event(meter: str, change: int) -> str | None:
 _SENTENCE_EVENTS: dict[str, tuple[str, str | None, str | None]] = {
     "bond_progress": ("bond_gain", "name", None),
     "disposition_shift": ("disposition_shift", "name", None),
-    "mark_impact": ("impact_mark", None, "impact"),
-    "clear_impact": ("impact_clear", None, "impact"),
     "complication": ("complication_{kind}", None, None),
     "complication_clock": ("complication_clock", None, "name"),
     "complication_averted": ("complication_averted", None, "name"),
@@ -41,8 +39,13 @@ _SENTENCE_EVENTS: dict[str, tuple[str, str | None, str | None]] = {
     "obstacle": ("obstacle", None, None),
     "loyalty_test": ("loyalty_test", None, None),
     "milestone": ("milestone", None, None),
+    "redemption": ("redemption", None, None),
+    "end_story": ("end_story_{reason}", None, None),
     "recommit": ("recommit", None, "track"),
 }
+
+
+_IMPACT_EVENTS = {"mark_impact": "impact_mark", "clear_impact": "impact_clear"}
 
 
 def _sentence_event(c: Consequence) -> tuple[str, str, str] | None:
@@ -55,6 +58,10 @@ def _sentence_event(c: Consequence) -> tuple[str, str, str] | None:
         if numbers["n"] == 0:
             return None
         return ("momentum_gain" if numbers["n"] > 0 else "momentum_loss"), "", ""
+    if c.kind in _IMPACT_EVENTS:
+        event = _IMPACT_EVENTS[c.kind]
+        own = f"{event}_{texts['impact']}"
+        return own if own in eng().consequence_templates else event, "", texts["impact"]
     if c.kind not in _SENTENCE_EVENTS:
         return None
     event, subject, detail = _SENTENCE_EVENTS[c.kind]
@@ -72,6 +79,7 @@ def consequence_texts(consequences: list[Consequence], game: GameState, brain: B
     return [
         c.label if _sentence_event(c) is None else resolve_consequence_sentence(c, game.player_name, npc_name, location)
         for c in consequences
+        if c.kind not in eng().ai_text.untold_consequences
     ]
 
 

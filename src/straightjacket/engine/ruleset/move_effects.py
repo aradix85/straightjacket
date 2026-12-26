@@ -13,7 +13,7 @@ from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import consequence
 from straightjacket.engine.ruleset.bond import connection_track, seal_bond
 from straightjacket.engine.ruleset.config import rules
-from straightjacket.engine.ruleset.impacts import blocks_recovery
+from straightjacket.engine.ruleset.impacts import apply_impact, blocks_recovery, clear_impact, impact_consequence
 from straightjacket.engine.ruleset.legacy import mark_legacy_ticks, shifted_rank
 from straightjacket.engine.ruleset.meters import adjust_momentum, condition_meters, gain, is_condition_meter
 from straightjacket.engine.ruleset.moves import get_moves, move_table, offers_table
@@ -50,6 +50,7 @@ _PLAIN_EFFECTS = frozenset(
         "obstacle",
         "loyalty_test",
         "milestone",
+        "redemption",
     }
 )
 _EFFECT_PATTERNS = tuple(
@@ -63,6 +64,8 @@ _EFFECT_PATTERNS = tuple(
         r"^(?P<type>legacy_reward)\s+(?P<target>\w+)$",
         r"^(?P<type>complication)\s+(?P<target>\w+)$",
         r"^(?P<type>table)\s+(?P<target>\w+)$",
+        r"^(?P<type>mark_impact|clear_impact|end_story)\s+(?P<target>\w+)$",
+        r"^(?P<type>follow_up|discard_asset)\s+(?P<target>\S+)$",
     )
 )
 
@@ -296,6 +299,52 @@ def _apply_experience_by_rank_effect(
     result.consequences.append(consequence("experience_reward"))
 
 
+def _apply_experience_effect(
+    game: GameState, effect: MoveEffect, result: OutcomeResult, _target: NpcData | None
+) -> None:
+    game.campaign.xp += effect.value
+    result.consequences.append(consequence("experience_reward"))
+
+
+def _apply_mark_impact_effect(
+    game: GameState, effect: MoveEffect, result: OutcomeResult, _target: NpcData | None
+) -> None:
+    if apply_impact(game, effect.target):
+        result.consequences.append(impact_consequence(game, "mark_impact", effect.target))
+
+
+def _apply_clear_impact_effect(
+    game: GameState, effect: MoveEffect, result: OutcomeResult, _target: NpcData | None
+) -> None:
+    if clear_impact(game, effect.target):
+        result.consequences.append(impact_consequence(game, "clear_impact", effect.target))
+
+
+def _apply_follow_up_effect(
+    _game: GameState, effect: MoveEffect, result: OutcomeResult, _target: NpcData | None
+) -> None:
+    result.follow_up_moves.append(effect.target)
+
+
+def _apply_end_story_effect(
+    game: GameState, effect: MoveEffect, result: OutcomeResult, _target: NpcData | None
+) -> None:
+    game.end_reason = effect.target
+    result.consequences.append(consequence("end_story", reason=effect.target))
+
+
+def _apply_raise_stat_effect(
+    game: GameState, effect: MoveEffect, _result: OutcomeResult, _target: NpcData | None
+) -> None:
+    game.stat_raises += effect.value
+
+
+def _apply_discard_asset_effect(
+    game: GameState, effect: MoveEffect, _result: OutcomeResult, _target: NpcData | None
+) -> None:
+    game.discarded_assets.append(effect.target)
+
+
 def _apply_boasts_effect(_game: GameState, effect: MoveEffect, result: OutcomeResult, _target: NpcData | None) -> None:
     result.boast_slots = effect.value
 
@@ -370,6 +419,14 @@ _EFFECT_HANDLERS: dict[str, Callable[[GameState, MoveEffect, OutcomeResult, NpcD
     "obstacle": _apply_told_effect,
     "loyalty_test": _apply_told_effect,
     "milestone": _apply_milestone_effect,
+    "redemption": _apply_told_effect,
+    "experience": _apply_experience_effect,
+    "mark_impact": _apply_mark_impact_effect,
+    "clear_impact": _apply_clear_impact_effect,
+    "follow_up": _apply_follow_up_effect,
+    "end_story": _apply_end_story_effect,
+    "raise_stat": _apply_raise_stat_effect,
+    "discard_asset": _apply_discard_asset_effect,
     "seal_bond": _apply_seal_bond_effect,
     "clear_bond": _apply_clear_bond_effect,
 }

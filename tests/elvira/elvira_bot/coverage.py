@@ -36,6 +36,7 @@ TARGETS = (
     "save_roundtrip",
     "stream_complete",
     "bonus_used",
+    "ability_used",
     "chained_move",
     "follow_up_move",
     "impact_marked",
@@ -53,6 +54,7 @@ TARGETS = (
 EVENT_COUNTS = (
     ("follow_up_move", "[FollowUp]", ""),
     ("impact_marked", "[Impact]", " applied "),
+    ("ability_used", "[Ability]", ""),
     ("pay_the_price", "[PayThePrice]", ""),
     ("fact_resolved", "[Fact] Resolved", ""),
     ("place_generated", "[Generate] New place", ""),

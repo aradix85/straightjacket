@@ -9,6 +9,9 @@ if TYPE_CHECKING:
     from straightjacket.engine.models import ThreatData
 
 
+BACKGROUND_VOW = "vow_background"
+
+
 def ranks() -> list[str]:
     return list(rules().progress.ticks_per_mark)
 
@@ -22,6 +25,7 @@ def new_track(*, track_id: str, name: str, track_type: str, rank: str) -> Progre
         max_ticks=rules().progress.max_ticks,
         bound_impact="",
         vowed_to=None,
+        marked_by=[],
         ticks=0,
         status="active",
         completions=0,

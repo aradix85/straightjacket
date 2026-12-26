@@ -31,4 +31,4 @@ class BurnMessage:
 @dataclass(frozen=True)
 class AdvanceMessage:
     kind: str
-    asset_id: str
+    name: str

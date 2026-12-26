@@ -382,6 +382,9 @@ def test_momentum_burn_upgrades_result() -> None:
         result="MISS",
         move="adventure/face_danger",
         match=False,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
     )
 
     upgrade = can_burn_momentum(game, roll)
@@ -397,6 +400,9 @@ def test_momentum_burn_upgrades_result() -> None:
         result="MISS",
         move="adventure/face_danger",
         match=False,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
     )
 
     upgrade2 = can_burn_momentum(game, roll2)

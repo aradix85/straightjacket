@@ -25,6 +25,9 @@ def _roll(move: str, result: str, *, match: bool = False) -> RollResult:
         result=result,
         move=move,
         match=match,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
     )
 
 

@@ -50,6 +50,7 @@ logging:
   assert_state_invariants: true
   event_prefixes:
   - "[Bonus]"
+  - "[Ability]"
   - "[Chain]"
   - "[Fact]"
   - "[Fate]"

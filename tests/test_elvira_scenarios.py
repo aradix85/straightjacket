@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from straightjacket.engine.game import process_turn
+from straightjacket.engine.gamemaster.spawn_sources import EMERGENT_SOURCE_PREFIXES
 from straightjacket.engine.ruleset import make_move, move_outcome, rolls, threats, tracks
 from straightjacket.engine.ruleset.bond import get_npc_bond, seal_bond
 from straightjacket.engine.ruleset.config import rules
@@ -13,7 +14,7 @@ from straightjacket.engine.ruleset.outcome_result import new_outcome
 from straightjacket.engine.ruleset.threats import advance_menace_on_miss, resolve_full_menace
 from straightjacket.engine.story_state import check_story_completion
 from tests._creation import TurnProvider, brain_answer, force_result, library_game
-from tests._helpers import emit_engine_log, make_act, make_blueprint, make_clock, make_game_state, make_npc
+from tests._helpers import emit_engine_log, make_act, make_blueprint, make_clock, make_game_state, make_npc, make_threat
 from tests.elvira.elvira_bot.ai_helpers import _p
 from tests.elvira.elvira_bot.config import Scenario, load_config, read_scenario
 from tests.elvira.elvira_bot.coverage import Coverage, world_view
@@ -99,6 +100,18 @@ def test_a_forsaken_bond_scenario_makes_the_vow_to_the_companion_and_fills_a_thr
     vow = next(t for t in game.progress_tracks if t.track_type == "vow")
     threat = game.threats[-1]
     assert (vow.vowed_to, threat.linked_vow_id, threat.menace_full) == ("npc_1", vow.id, True)
+
+
+def test_a_threat_scenario_takes_the_newest_threat_when_the_game_holds_as_many_as_it_may() -> None:
+    game = library_game()
+    game.threats = [
+        make_threat(id=f"threat_{n}", name=f"Threat {n}", creation_source=f"{EMERGENT_SOURCE_PREFIXES[0]}{n}")
+        for n in range(rules().threats.max_open_emergent)
+    ]
+    prepare_scenario(
+        game, _spec(expect=["threat_advanced"], threat_on_vow={"origin": "pc_negative", "menace": "fresh"})
+    )
+    assert [t.linked_vow_id for t in game.threats] == [None, None, "vow_background"]
 
 
 def test_a_threat_scenario_takes_only_a_menace_it_knows() -> None:

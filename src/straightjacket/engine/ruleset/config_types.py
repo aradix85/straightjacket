@@ -220,6 +220,7 @@ class DyingClockConfig:
 
 @dataclass
 class ForsakeVowConfig:
+    move: str
     meter: str
     cost: int
     cost_by_rank: dict[str, dict[str, int] | None]
@@ -251,6 +252,22 @@ class RollBonusesConfig:
 
 
 MoveAvailabilityCondition = ActiveTrackCondition | NoActiveTrackCondition | BondedTrackCondition | CombatPosCondition
+
+
+@dataclass
+class AbilityClause:
+    moves: list[str]
+    named: bool
+    on_vow: str | None
+    while_vow: str | None
+    from_rank: str | None
+    unless_impact: str | None
+    marks_vow: str | None
+    boxes: int | None
+    add: int
+    automatic: str | None
+    reroll: str | None
+    effects: dict[str, list[str]]
 
 
 @dataclass

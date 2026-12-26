@@ -3,15 +3,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from straightjacket.engine.logging_util import log
-from straightjacket.engine.models import (
-    InheritanceRollResult,
-    PredecessorRecord,
-    ProgressTrack,
-)
+from straightjacket.engine.models import InheritanceRollResult, PredecessorRecord
+from straightjacket.engine.ruleset.assets import concept
 from straightjacket.engine.ruleset.bond import connection_track_id
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
-from straightjacket.engine.ruleset.progress import filled_boxes, ticks_for_filled_boxes
+from straightjacket.engine.ruleset.progress import filled_boxes, new_track, ticks_for_filled_boxes
 from straightjacket.engine.ruleset.rolls import roll_progress
 from straightjacket.engine.ruleset.tracks import is_vow_thread
 
@@ -19,6 +16,7 @@ if TYPE_CHECKING:
     from straightjacket.engine.models import (
         GameState,
         NpcData,
+        ProgressTrack,
         ThreadEntry,
     )
 
@@ -27,7 +25,7 @@ def build_predecessor_record(game: GameState, end_reason: str) -> PredecessorRec
     return PredecessorRecord(
         player_name=game.player_name,
         pronouns=game.pronouns,
-        character_concept=game.character_concept,
+        character_concept=concept(game),
         background_vow=game.background_vow,
         setting_id=game.setting_id,
         chapters_played=game.campaign.chapter_number,
@@ -105,20 +103,9 @@ def apply_npc_carryover(game: GameState) -> tuple[list[NpcData], list[ProgressTr
         status = npc_status_by_track[track.id]
         fraction = carryover[status].track_fraction
         new_filled = round(filled_boxes(track) * fraction)
-        new_track = ProgressTrack(
-            id=track.id,
-            name=track.name,
-            track_type=track.track_type,
-            rank=track.rank,
-            max_ticks=track.max_ticks,
-            bound_impact=track.bound_impact,
-            vowed_to=None,
-            ticks=0,
-            status="active",
-            completions=0,
-        )
-        new_track.ticks = ticks_for_filled_boxes(new_track, new_filled)
-        kept_tracks.append(new_track)
+        kept = new_track(track_id=track.id, name=track.name, track_type=track.track_type, rank=track.rank)
+        kept.ticks = ticks_for_filled_boxes(kept, new_filled)
+        kept_tracks.append(kept)
         log(
             f"[Succession] NPC {track.name} ({track.id}): {filled_boxes(track)} → "
             f"{new_filled} boxes (fraction {fraction}, status {status})"

@@ -106,7 +106,7 @@ def _vow_to_companion(game: GameState) -> str:
 def _threat_on_vow(game: GameState, spec: ThreatOnVow) -> str:
     vow = _first_vow(game)
     add_threat(game, spec.origin, "elvira_scenario", None)
-    threat = next(t for t in game.threats if t.creation_source == "elvira_scenario")
+    threat = game.threats[-1]
     threat.linked_vow_id = vow.id
     threat.menace_ticks = {"full": threat.max_menace_ticks, "fresh": 0}[spec.menace]
     return f"a threat against '{vow.name}' at menace {threat.menace_ticks} of {threat.max_menace_ticks}"

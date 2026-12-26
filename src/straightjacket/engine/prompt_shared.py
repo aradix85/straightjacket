@@ -28,6 +28,7 @@ from straightjacket.engine.models import (
 )
 from straightjacket.engine.prompt_blocks import character_tag, recent_events_block, story_context_block, world_tag
 from straightjacket.engine.prompt_loader import get_prompt
+from straightjacket.engine.ruleset.assets import marked_impacts
 from straightjacket.engine.ruleset.impacts import get_impacts
 from straightjacket.engine.xml_utils import xa as _xa
 from straightjacket.engine.xml_utils import xe as _xe
@@ -58,14 +59,15 @@ def creativity_seed() -> str:
 
 
 def _impacts_block(game: GameState) -> str:
-    if not game.impacts:
+    marked = marked_impacts(game)
+    if not marked:
         return ""
     impacts = get_impacts(game.setting_id)
     lines = [
         get_prompt("block_impact_line", impact=_xa(impacts[k].label), description=_xe(impacts[k].description))
-        for k in game.impacts
+        for k in marked
     ]
-    labels = ", ".join(impacts[k].label for k in game.impacts)
+    labels = ", ".join(impacts[k].label for k in marked)
     return "\n" + get_prompt("block_impacts_wrapper", labels=_xa(labels), lines="\n".join(lines))
 
 

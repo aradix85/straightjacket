@@ -6,10 +6,13 @@ from straightjacket.engine.format_utils import describe_by_threshold
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.questions import answers
 from straightjacket.engine.models import GameState
+from straightjacket.engine.ruleset.abilities import ends_the_story, marks_on
+from straightjacket.engine.ruleset.assets import marked_impacts
 from straightjacket.engine.ruleset.bond import bonded_tracks, get_npc_bond
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
 from straightjacket.engine.ruleset.impacts import impact_label
+from straightjacket.engine.ruleset.legacy import may_raise_a_stat
 from straightjacket.engine.ruleset.progress import filled_boxes, menace_boxes, ranks
 from straightjacket.engine.ruleset.stats import stat_descriptions
 from straightjacket.engine.ruleset.threats import active_threats
@@ -36,9 +39,8 @@ def _status_resources_line(game: GameState) -> str:
 
 
 def _status_impact_lines(game: GameState) -> list[str]:
-    if not game.impacts:
-        return []
-    return [t("status.impacts", impacts=", ".join(impact_label(game, k) for k in game.impacts))]
+    marked = marked_impacts(game)
+    return [t("status.impacts", impacts=", ".join(impact_label(game, k) for k in marked))] if marked else []
 
 
 def _status_track_lines(game: GameState) -> list[str]:
@@ -95,6 +97,8 @@ def _status_xp_and_legacy_lines(game: GameState) -> list[str]:
     camp = game.campaign
     if camp.xp_available > 0 or camp.xp_spent > 0:
         lines.append(t("status.xp", xp=describe_by_threshold(camp.xp_available, eng().status_descriptions.xp)))
+    if may_raise_a_stat(game):
+        lines.append(t("advance.stat_earned"))
     if any(filled_boxes(track) > 0 for track in camp.legacy.values()):
         legacy_desc = eng().status_descriptions.legacy
         items = [
@@ -129,6 +133,10 @@ def build_tracks_status(game: GameState) -> str:
     for tr in active:
         progress = describe_by_threshold(filled_boxes(tr), track_desc_map)
         lines.append(t(f"status.track_{tr.track_type}", name=tr.name, progress=progress, position=position))
+        if marks := marks_on(game, tr):
+            lines.append(t("status.track_marks", name=tr.name, assets=", ".join(marks)))
+        if ends_the_story(game, tr):
+            lines.append(t("status.track_ends_story", name=tr.name))
 
     return "\n".join(lines)
 

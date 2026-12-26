@@ -58,7 +58,7 @@ def start_dying_clock(game: GameState) -> None:
 
 def tick_dying_clock(game: GameState, result: OutcomeResult) -> None:
     clock = _dying_clock(game)
-    if clock is None:
+    if clock is None or game.game_over:
         return
     cfg = rules().suffer.dying_clock
     if game.resources.meters[cfg.meter] > 0:

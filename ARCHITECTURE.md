@@ -51,7 +51,7 @@ Fact resolution (gamemaster/generation.py, gamemaster/facts.py) → each undeter
   ↓
 NPC activation (gamemaster/npc/activation.py) → decides which NPCs get full context
   ↓
-Roll (ruleset/make_move.py) → the move's Ironsworn roll: STRONG_HIT, WEAK_HIT, or MISS; the momentum-burn offer and a second snapshot
+Roll (ruleset/make_move.py) → the move's Ironsworn roll, with the rerolls the character's abilities give: STRONG_HIT, WEAK_HIT, or MISS; the momentum-burn offer and a second snapshot
   ↓
 Consequences (game/action_resolution.py) → position and effect, move outcome, combat position, clock ticks, a bond test a forsaken vow asks, threats, the dying clock, follow-up moves (Endure, Face Death), crisis check
   ↓
@@ -83,7 +83,7 @@ The source lives under `src/straightjacket/`.
 - `engine/gamemaster/` — the game master layer, with no AI: its own moves, dialog and asking the oracle; Mythic's fate, chaos, scene test, random events, and lists, and the loader of Mythic's data; keyed scenes and the scene context; and the engine's rules that hold in any system: clocks and their ticks, position and effect, facts and the generation entry point, pacing, location and time, NPC stance and information gating, the engine's memories, and the questions it asks the ruleset.
 - `engine/gamemaster/npc/` — NPC state: name matching, memory, activation, lifecycle, oracle names, and applying extracted metadata.
 - `engine/crafters/` — the crafters layer: the Adventure Crafter's tables, turning points, and blueprint seed.
-- `engine/ruleset/` — the ruleset layer, the Ironsworn rules, with no AI: the rules, moves, and assets of the ruleset's Datasworn files; the character a player creates; stats and meters; rolls; Datasworn moves and which of them a situation offers; move outcomes with their effects and handlers; progress tracks and a connection's bond; impacts, harm, and stress; legacy; assets and roll bonuses; boasts; threats; the narrator's sentences for consequences; the mechanical side of succession; and its answers to the game master's questions.
+- `engine/ruleset/` — the ruleset layer, the Ironsworn rules, with no AI: the rules, moves, and assets of the ruleset's Datasworn files; the character a player creates; stats and meters; rolls; Datasworn moves and which of them a situation offers; move outcomes with their effects and handlers; progress tracks and a connection's bond; impacts, harm, and stress; legacy; assets, what their abilities do, and roll bonuses; boasts; threats; the narrator's sentences for consequences; the mechanical side of succession; and its answers to the game master's questions.
 - `engine/ai/` — provider adapters and routing, output schemas, sentence streaming, and the AI calls of the Brain, the narrator, the metadata and opening extractions (applied with the NPC layer by `ai/metadata.py` and `game/setup_common.py`), recap, and blueprint voicing. Two calls live with the code that uses them: the Director's in `director.py` and the correction analysis in `correction/analysis.py`.
 - `engine/tools/` — the Director's tool registry, its tool, and the execution of its tool calls.
 - `engine/game/` — orchestration: the turn, action resolution, shared narration and finalization, momentum burn, game start, chapters, succession, the deferred Director run, and the check at startup (`startup.py`).
@@ -112,7 +112,7 @@ Beside them, `i18n.py` serves user-facing strings, which any layer may import.
 
 **Typed dataclasses.** `GameState` holds typed sub-objects (resources, world, narrative, campaign). Every other piece of state (NPCs, memories, moves, progress tracks, threads, clocks, threats, chapter summaries) is a dataclass with fixed fields, reached by attribute, never as a dict; only a consequence keeps what its label is filled with in two mappings, its texts and its numbers. The character's stats and meters are values keyed by the names their ruleset gives them (`GameState.stats`, `Resources.meters`), since another ruleset names others. `serialization.py` → `SerializableMixin` writes every class as plain data and reads it back without manual overrides.
 
-**Snapshot and restore.** `GameState.snapshot()` captures all the state a turn can change, including every entry of the story lists, the backstory, and the predecessors the server archives once a turn ends the game; `restore()` reverts it atomically. The snapshot holds its parts as dataclasses copied from the state, and a restore copies them again, so a snapshot can be restored more than once. What the player decides between turns, an advance or a dismissed epilogue, is not in it and stays. A correction of a misread input, a momentum burn, and a turn whose AI call fails restore from snapshots (`docs/gamemaster.md`, Replaying a turn; `docs/ai.md`, When an AI call fails). A resolved fact lives in `WorldState.facts`, so the snapshot carries it like any other world state.
+**Snapshot and restore.** `GameState.snapshot()` captures all the state a turn can change, including every entry of the story lists, the backstory, and the predecessors the server archives once a turn ends the game; `restore()` reverts it atomically. The snapshot holds its parts as dataclasses copied from the state, and a restore copies them again, so a snapshot can be restored more than once. What the player decides between turns, an advance, a raised stat, or a dismissed epilogue, is not in it and stays. A correction of a misread input, a momentum burn, and a turn whose AI call fails restore from snapshots (`docs/gamemaster.md`, Replaying a turn; `docs/ai.md`, When an AI call fails). A resolved fact lives in `WorldState.facts`, so the snapshot carries it like any other world state.
 
 **Saves.** A save is JSON in the users folder: the project's `users` folder, or the folder `STRAIGHTJACKET_USERS_DIR` names.
 
@@ -147,7 +147,7 @@ Each loader merges its directory and raises on a key that two files define. Code
 - The Mythic and Adventure Crafter data files are bound the same way, each as a whole at its first use: `gamemaster/mythic_data.py` → `MythicData` and `crafters/adventure_crafter.py` → `AdventureCrafterData`. A table of Mythic's that no code reads yet is a field held as it is.
 - A Datasworn file is an external structure that holds far more than the engine reads, so it is not bound whole. `setting/loader.py` reads its oracles and truths into dataclasses and `ruleset/datasworn.py` its assets; the ruleset's readers take the moves, stats, meters, impacts, and special tracks from it. Each value goes through `serialization.py` → `read_key`, which refuses another type than the one asked and names the value by its path.
 - A setting's yaml is parsed in `setting/packages.py`, since a setting inherits what it leaves out (`docs/settings.md`, Inheritance). Its `oracle_paths`, `vocabulary`, and `creation_flow` are bound by `build_strict`, with what the yaml leaves out filled in as absent; a key written without a value raises.
-- Two blocks whose yaml shape is not their dataclass's are parsed by hand in `ruleset/config.py`: the move availability rules, and the move outcomes, where an entry's `handler` names the dataclass of its `params`.
+- Three blocks whose yaml shape is not their dataclass's are parsed by hand in `ruleset/config.py`: the move availability rules; the move outcomes, where an entry's `handler` names the dataclass of its `params`; and the asset abilities, whose clauses leave out what they do not need.
 
 ## Interface and accessibility
 
@@ -159,7 +159,7 @@ A single HTML page with inline CSS and JavaScript and no build step. The server 
 
 **The end of a game.** On a turn that ends the game or completes the story, the burn offer comes first, and the end is announced once the player has taken or declined it (`web/handlers.py` → `_settle_turn_end`). A game that is over answers new input and a correction with what still stands, the burn offer or else its succession, and a reconnect does the same; a reload drops a standing burn offer and shows the succession (`send_player_selected`).
 
-**Commands.** `/status`, `/score`, `/tracks`, and `/threats` are answered by the engine without an AI call, in narrative form: "seriously wounded" rather than "health 2". `/advance` spends experience, `recap` asks the AI for a recap, and a line starting with `##` is a correction.
+**Commands.** `/status`, `/score`, `/tracks`, and `/threats` are answered by the engine without an AI call, in narrative form: "seriously wounded" rather than "health 2". `/advance` spends experience on an asset or takes an earned raise of a stat, `recap` asks the AI for a recap, and a line starting with `##` is a correction.
 
 **No numbers in the story.** Narration and status never show numbers, dice, or system terms; the burn offer, `/advance`, and character creation name the costs and values the player chooses among.
 

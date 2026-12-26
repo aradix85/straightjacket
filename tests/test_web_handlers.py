@@ -269,15 +269,15 @@ def test_handle_threats_query_no_game_returns_status(session: Session, fake_ws: 
 
 def test_handle_advance_asset_no_game_returns_status(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_advance_asset(session, fake_ws, AdvanceMessage(kind="", asset_id="x")))
+    _run(handle_advance_asset(session, fake_ws, AdvanceMessage(kind="", name="x")))
     assert any(m["type"] == "status" for m in fake_ws.sent)
 
 
 def test_a_refused_advance_tells_the_player_why(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="Hero", setting_id="starforged")
     session.game.campaign.xp = 10
-    _run(handle_advance_asset(session, fake_ws, AdvanceMessage(kind="upgrade", asset_id="empath")))
-    assert fake_ws.sent == [{"type": "status", "text": t("advance.not_held", asset="empath")}]
+    _run(handle_advance_asset(session, fake_ws, AdvanceMessage(kind="upgrade", name="empath")))
+    assert fake_ws.sent == [{"type": "status", "text": t("advance.not_held", name="empath")}]
     assert session.game.campaign.xp_spent == 0
 
 

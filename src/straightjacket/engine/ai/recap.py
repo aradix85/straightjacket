@@ -5,6 +5,7 @@ from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import GameState
 from straightjacket.engine.prompt_blocks import content_boundaries_block
 from straightjacket.engine.prompt_loader import get_prompt
+from straightjacket.engine.ruleset.assets import concept
 from straightjacket.engine.ruleset.bond import get_npc_bond
 from straightjacket.engine.story_state import get_current_act
 
@@ -57,7 +58,7 @@ def call_recap(provider: AIProvider, game: GameState) -> str:
     request = get_prompt(
         "recap_request",
         player=game.player_name,
-        concept=game.character_concept,
+        concept=concept(game),
         genre=game.setting_genre,
         tone=game.setting_tone,
         world=game.setting_description,

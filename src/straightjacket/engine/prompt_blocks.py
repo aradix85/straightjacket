@@ -5,6 +5,7 @@ from straightjacket.engine.gamemaster.pacing import get_pacing_hint
 from straightjacket.engine.models import GameState
 from straightjacket.engine.prompt_loader import get_prompt, get_prompt_prefix
 from straightjacket.engine.ruleset.answers import results_by_outcome
+from straightjacket.engine.ruleset.assets import concept
 from straightjacket.engine.setting.packages import load_package
 from straightjacket.engine.story_state import get_current_act
 from straightjacket.engine.xml_utils import xa as _xa
@@ -21,7 +22,7 @@ def world_tag(game: GameState) -> str:
 
 
 def character_tag(game: GameState) -> str:
-    return get_prompt("block_character", player=_xa(game.player_name), concept=_xe(game.character_concept))
+    return get_prompt("block_character", player=_xa(game.player_name), concept=_xe(concept(game)))
 
 
 def content_boundaries_block(game: GameState) -> str:

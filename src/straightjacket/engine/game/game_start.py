@@ -33,7 +33,6 @@ def validate_creation(creation: CreationData, pkg: SettingPackage) -> None:
 def new_game_state(setting_id: str) -> GameState:
     return GameState(
         player_name="",
-        character_concept="",
         pronouns="",
         background_vow="",
         setting_id=setting_id,
@@ -41,6 +40,8 @@ def new_game_state(setting_id: str) -> GameState:
         setting_tone="",
         setting_description="",
         stats={},
+        stat_raises=0,
+        stat_raises_spent=0,
         backstory="",
         resources=starting_resources(setting_id),
         world=new_world(),

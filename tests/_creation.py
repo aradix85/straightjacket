@@ -171,6 +171,9 @@ def fixed_roll(result: str) -> Callable[[str, int, str, int, int], RollResult]:
             result=result,
             move=move,
             match=False,
+            thrown=[1, 4, 5],
+            rerolls={},
+            rerolled_by=[],
         )
 
     return _roll

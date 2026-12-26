@@ -43,7 +43,7 @@ from straightjacket.engine.prompt_shared import PromptScene, TurnEvents
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.consequences import consequence_texts, generate_consequence_sentences
 from straightjacket.engine.ruleset.make_move import RollOutcome, make_move_without_roll, plays_without_roll, roll_move
-from straightjacket.engine.ruleset.meters import momentum
+from straightjacket.engine.ruleset.meters import cap_momentum, momentum
 from straightjacket.engine.ruleset.move_outcome import make_due_bond_test, make_follow_up_moves
 from straightjacket.engine.ruleset.moves import get_moves
 from straightjacket.engine.ruleset.outcome_result import new_outcome
@@ -102,6 +102,7 @@ def replay_turn(
     earlier = copy.deepcopy(snap)
     earlier_places = list(game.world.places)
     game.restore(snap)
+    cap_momentum(game)
     game.last_turn_snapshot = snap
     snap.player_input = player_message
     log(

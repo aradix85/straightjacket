@@ -388,6 +388,8 @@ def _succeed(game: GameState, creation: CreationData) -> str:
 def test_a_successor_takes_up_a_fresh_character_in_the_same_world(aria: GameState) -> None:
     aria.impacts = ["wounded", "shaken"]
     aria.asset_abilities = {"ace": [True, True, False]}
+    aria.discarded_assets = ["asset:starforged/deed/oathbreaker"]
+    aria.stat_raises, aria.stat_raises_spent = 2, 1
     aria.resources.meters["health"] = 1
     aria.resources.meters["spirit"] = 0
     aria.crisis_mode = True
@@ -402,6 +404,7 @@ def test_a_successor_takes_up_a_fresh_character_in_the_same_world(aria: GameStat
     assert aria.player_name == "Bryn"
     assert aria.campaign.pending_succession is False
     assert (aria.impacts, aria.assets, aria.asset_abilities) == ([], [], {})
+    assert (aria.discarded_assets, aria.stat_raises, aria.stat_raises_spent) == ([], 0, 0)
     assert aria.resources == starting_resources(aria.setting_id)
     assert not [c for c in aria.world.clocks if any(c is old for old in old_clocks)]
     assert [t.id for t in aria.progress_tracks] == ["vow_background"]

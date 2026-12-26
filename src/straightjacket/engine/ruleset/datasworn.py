@@ -10,6 +10,7 @@ from straightjacket.engine.setting.packages import load_package
 
 @dataclass(frozen=True)
 class AssetAbility:
+    id: str
     text: str
     enabled: bool
 
@@ -18,6 +19,7 @@ class AssetAbility:
 class Asset:
     id: str
     name: str
+    count_as_impact: bool
     abilities: list[AssetAbility]
 
 
@@ -55,8 +57,10 @@ def _parse_asset(raw: object, where: str) -> Asset:
     return Asset(
         id=read_key(raw, "_id", str, where),
         name=read_key(raw, "name", str, where),
+        count_as_impact=read_key(raw, "count_as_impact", bool, where),
         abilities=[
             AssetAbility(
+                id=read_key(ability, "_id", str, f"{where}.abilities[{index}]"),
                 text=read_key(ability, "text", str, f"{where}.abilities[{index}]"),
                 enabled=read_key(ability, "enabled", bool, f"{where}.abilities[{index}]"),
             )

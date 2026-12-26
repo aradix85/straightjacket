@@ -155,7 +155,6 @@ def use_users_dir(monkeypatch: pytest.MonkeyPatch, users: Path) -> None:
 class _GameChanges(TypedDict, total=False):
     background_vow: str
     backstory: str
-    character_concept: str
     impacts: list[str]
     npcs: list[NpcData]
     paths: list[str]
@@ -489,6 +488,9 @@ def action_prompt(
         result=result,
         move=brain.move,
         match=False,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
     )
     events = TurnEvents(random_events=[], threat_events=[], clock_fill_results=[], npc_agency=[], revelation=None)
     return build_action_prompt(

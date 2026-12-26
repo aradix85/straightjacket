@@ -18,7 +18,7 @@ def _duel(result: str, boasts: list[str]) -> tuple[int, int, list[str]]:
     game = make_game_state(setting_id="classic")
     momentum, health = game.resources.meters["momentum"], game.resources.meters["health"]
     brain = make_brain_result(move=_MOVE, stat="heart", boasts=boasts)
-    roll = RollResult(3, 1, 9, "heart", 2, 5, result, _MOVE, match=False)
+    roll = RollResult(3, 1, 9, "heart", 2, 5, result, _MOVE, match=False, thrown=[], rerolls={}, rerolled_by=[])
     outcome = resolve_action_consequences(game, brain, roll, "risky")
     return (
         game.resources.meters["momentum"] - momentum,

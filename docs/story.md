@@ -59,12 +59,12 @@ A game that is over continues through succession, never a new chapter.
 
 ## Succession
 
-When the protagonist dies (on a miss at Face Death or Face Desolation, or in classic on a miss on the vow sworn there; `docs/ruleset.md`, Harm, stress, and death) or retires, the game records it as its `end_reason` (death, despair, or retire); the game is over while it is set. The campaign then continues with a new protagonist in the same world, in two steps gated by `CampaignState.pending_succession`.
+When the protagonist dies (on a miss at Face Death or Face Desolation, or in classic on a miss on the vow sworn there; `docs/ruleset.md`, Harm, stress, and death), fulfils a fated background vow by a final sacrifice (`docs/ruleset.md`, Assets), or retires, the game records it as its `end_reason` (death, despair, sacrifice, or retire); the game is over while it is set. The campaign then continues with a new protagonist in the same world, in two steps gated by `CampaignState.pending_succession`.
 
 1. **Preparing.** `game/succession.py` → `prepare_succession`, which the server calls as soon as a turn ends the game or the player retires, archives the predecessor into `campaign.predecessors` and locks the inheritance rolls onto that record, which keeps the inheritance the same across a reload.
 2. **Starting.** `start_succession_with_character` reads those rolls and closes the chapter.
    - **Kept:** the NPCs per `ruleset/succession.yaml`, with a share of their connection tracks in Starforged and without their bonds in classic (`connections_kept`); every threat; the threads that were not the character's vows or creation; and, of the characters list, the NPCs who stay.
-   - **Gone:** resources, impacts, assets, and the other progress tracks leave with the character; every clock is cleared with its keyed scenes, unlike at a chapter start; the keyed scenes of the old chapter's turning points go, as at a chapter start, and so do those of an NPC who does not stay (`docs/gamemaster.md`, Keyed scenes); a fight ends with its combat position; the scene count, chaos factor, time of day, and facts restart.
+   - **Gone:** resources, impacts, assets with their upgrades, and the other progress tracks leave with the character; every clock is cleared with its keyed scenes, unlike at a chapter start; the keyed scenes of the old chapter's turning points go, as at a chapter start, and so do those of an NPC who does not stay (`docs/gamemaster.md`, Keyed scenes); a fight ends with its combat position; the scene count, chaos factor, time of day, and facts restart.
    - It then seeds the successor's legacy, replaces the character, writes the opening, and clears the flag.
 
 The mechanics live in `ruleset/succession.py` → `build_predecessor_record`, `run_inheritance_rolls`, `seed_successor_legacy`, `apply_npc_carryover`. Unknown roll outcomes and NPC statuses raise.

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.prompt_loader import get_prompt
-from straightjacket.engine.ruleset.assets import enabled_abilities, held_assets
+from straightjacket.engine.ruleset.abilities import held_abilities, named_condition
 from straightjacket.engine.ruleset.bond import connection_track, is_bonded
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from straightjacket.engine.models import GameState
+    from straightjacket.engine.ruleset.abilities import HeldAbility
 
 _CONNECTION = "connection:"
 _ADD = re.compile(r"\badd \+(\d)", re.IGNORECASE)
@@ -33,28 +34,26 @@ class RollBonus:
     momentum_on_hit: int
 
 
+def _bonus_of_ability(game: GameState, held: HeldAbility) -> RollBonus | None:
+    text = plain_text(held.ability.text)
+    add = None if held.clauses else _ADD.search(text)
+    momentum = _MOMENTUM_ON_HIT.search(text)
+    condition = named_condition(game, held) if held.clauses else text[: rules().roll_bonuses.condition_chars]
+    if not condition or (add is None and not held.clauses):
+        return None
+    return RollBonus(
+        id=held.option_id,
+        giver=held.asset.id,
+        source=held.asset.name,
+        condition=condition,
+        add=int(add.group(1)) if add else 0,
+        momentum_on_hit=int(momentum.group(1)) if add and momentum else 0,
+    )
+
+
 def roll_bonuses(game: GameState) -> list[RollBonus]:
-    cfg = rules().roll_bonuses
-    options: list[RollBonus] = []
-    for asset_id, data in held_assets(game):
-        flags = enabled_abilities(game, asset_id)
-        for index, (ability, enabled) in enumerate(zip(data.abilities, flags, strict=True)):
-            text = plain_text(ability.text)
-            add = _ADD.search(text)
-            if not enabled or add is None:
-                continue
-            momentum = _MOMENTUM_ON_HIT.search(text)
-            options.append(
-                RollBonus(
-                    id=f"{asset_id}#{index}",
-                    giver=asset_id,
-                    source=data.name,
-                    condition=text[: cfg.condition_chars],
-                    add=int(add.group(1)),
-                    momentum_on_hit=int(momentum.group(1)) if momentum else 0,
-                )
-            )
-    aid = cfg.connection_aid[load_ruleset(game.setting_id).id]
+    options = [bonus for held in held_abilities(game) if (bonus := _bonus_of_ability(game, held)) is not None]
+    aid = rules().roll_bonuses.connection_aid[load_ruleset(game.setting_id).id]
     options.extend(
         RollBonus(
             id=f"{_CONNECTION}{track.id.removeprefix('connection_')}",
@@ -80,7 +79,7 @@ def chosen_bonuses(game: GameState, bonus_ids: Sequence[str]) -> list[RollBonus]
 
 def adds_of(game: GameState, bonus_ids: Sequence[str]) -> int:
     chosen = chosen_bonuses(game, bonus_ids)
-    for option in chosen:
+    for option in (one for one in chosen if one.add):
         log(f"[Bonus] {option.source}: +{option.add}")
     return sum(option.add for option in chosen)
 

@@ -7,6 +7,7 @@ from straightjacket.engine.models import CampaignState
 from straightjacket.engine.ruleset.assets import asset_data, enable_next_ability, enabled_abilities, held_assets
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
+from straightjacket.engine.ruleset.meters import cap_momentum
 from straightjacket.engine.ruleset.progress import filled_boxes, new_track, ranks
 from straightjacket.engine.serialization import read_key, read_optional_key
 from straightjacket.i18n import t
@@ -110,25 +111,47 @@ def _held_id(game: GameState, data: Asset) -> str | None:
     return next((asset_id for asset_id, held in held_assets(game) if held.id == data.id), None)
 
 
+def _refused_advance(game: GameState, data: Asset, held_id: str | None, kind: str) -> str | None:
+    if data.id in game.discarded_assets:
+        return "discarded"
+    if kind == "new":
+        return None if held_id is None else "held"
+    if held_id is None:
+        return "not_held"
+    return "fully_upgraded" if all(enabled_abilities(game, held_id)) else None
+
+
 def advance_asset(game: GameState, asset_id: str, kind: str) -> str | None:
     cost = advance_cost(kind)
     data = asset_data(game, asset_id)
     if data is None:
         return "unknown"
     held_id = _held_id(game, data)
-    if kind == "new":
-        if held_id is not None:
-            return "held"
-    elif held_id is None:
-        return "not_held"
-    elif all(enabled_abilities(game, held_id)):
-        return "fully_upgraded"
+    refusal = _refused_advance(game, data, held_id, kind)
+    if refusal is not None:
+        return refusal
     if game.campaign.xp_available < cost:
         return "insufficient"
     if held_id is None:
         game.assets.append(asset_id)
+        cap_momentum(game)
     else:
         enable_next_ability(game, held_id)
     game.campaign.xp_spent += cost
     log(f"[Legacy] {kind} '{asset_id}' for {cost} XP (available {game.campaign.xp_available})")
+    return None
+
+
+def may_raise_a_stat(game: GameState) -> bool:
+    return game.stat_raises > game.stat_raises_spent
+
+
+def raise_stat(game: GameState, stat: str) -> str | None:
+    if stat not in game.stats:
+        return "unknown_stat"
+    if not may_raise_a_stat(game):
+        return "no_raise"
+    game.stats[stat] += 1
+    game.stat_raises_spent += 1
+    log(f"[Legacy] {stat} raised to {game.stats[stat]}")
     return None

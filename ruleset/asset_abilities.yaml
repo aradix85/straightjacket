@@ -1,0 +1,213 @@
+asset_abilities:
+  asset.ability:classic/path/fated.0:
+  - moves:
+    - suffer/face_death
+    - suffer/face_desolation
+    while_vow: background
+    from_rank: epic
+    unless_impact: fated
+    automatic: strong_hit
+    effects:
+      strong_hit:
+      - mark_impact fated
+  - moves:
+    - quest/reach_a_milestone
+    on_vow: background
+    effects:
+      no_roll:
+      - clear_impact fated
+  asset.ability:classic/path/fated.1:
+  - moves:
+    - quest/reach_a_milestone
+    on_vow: background
+    effects:
+      no_roll:
+      - momentum +2
+  asset.ability:classic/path/fated.2:
+  - on_vow: background
+    boxes: 2
+    effects:
+      boxes_filled:
+      - experience +1
+  - moves:
+    - quest/fulfill_your_vow
+    on_vow: background
+    reroll: any
+    effects:
+      strong_hit:
+      - end_story sacrifice
+      weak_hit:
+      - end_story sacrifice
+  asset.ability:classic/path/oathbreaker.0:
+  - moves:
+    - quest/swear_an_iron_vow
+    named: true
+    from_rank: extreme
+    marks_vow: once
+  - moves:
+    - quest/reach_a_milestone
+    on_vow: marked
+    effects:
+      no_roll:
+      - momentum +2
+  asset.ability:classic/path/oathbreaker.1:
+  - moves:
+    - adventure/secure_an_advantage
+    - relationship/compel
+    named: true
+    while_vow: marked
+    add: 1
+    effects:
+      strong_hit:
+      - momentum +1
+      weak_hit:
+      - momentum +1
+  asset.ability:classic/path/oathbreaker.2:
+  - moves:
+    - quest/fulfill_your_vow
+    on_vow: marked
+    effects:
+      strong_hit:
+      - redemption
+      - raise_stat +1
+      - discard_asset asset:classic/path/oathbreaker
+      weak_hit:
+      - redemption
+      - raise_stat +1
+      - discard_asset asset:classic/path/oathbreaker
+  asset.ability:starforged/path/fated.0:
+  - on_vow: background
+    boxes: 1
+    effects:
+      boxes_filled:
+      - legacy_ticks quests 1
+  - moves:
+    - quest/fulfill_your_vow
+    on_vow: background
+    automatic: strong_hit
+    effects:
+      strong_hit:
+      - end_story sacrifice
+  asset.ability:starforged/path/fated.1:
+  - moves:
+    - threshold/face_death
+    - threshold/face_desolation
+    while_vow: background
+    unless_impact: fated
+    automatic: strong_hit
+    effects:
+      strong_hit:
+      - mark_impact fated
+  - moves:
+    - quest/reach_a_milestone
+    on_vow: background
+    effects:
+      no_roll:
+      - clear_impact fated
+  asset.ability:starforged/path/fated.2:
+  - moves:
+    - quest/fulfill_your_vow
+    - connection/forge_a_bond
+    - exploration/finish_an_expedition
+    - combat/take_decisive_action
+    - scene_challenge/finish_the_scene
+    named: true
+    while_vow: background
+    reroll: tens
+    effects:
+      strong_hit:
+      - momentum +2
+  asset.ability:starforged/deed/oathbreaker.0:
+  - moves:
+    - quest/swear_an_iron_vow
+    named: true
+    from_rank: extreme
+    marks_vow: once
+  - moves:
+    - quest/reach_a_milestone
+    on_vow: marked
+    effects:
+      no_roll:
+      - momentum +2
+  - moves:
+    - quest/forsake_your_vow
+    on_vow: marked
+    effects:
+      no_roll:
+      - discard_asset asset:starforged/deed/oathbreaker
+      - mark_impact oathbreaker
+  asset.ability:starforged/deed/oathbreaker.1:
+  - moves:
+    - adventure/secure_an_advantage
+    - scene_challenge/secure_an_advantage
+    - adventure/compel
+    named: true
+    while_vow: marked
+    add: 1
+    effects:
+      strong_hit:
+      - momentum +1
+      weak_hit:
+      - momentum +1
+  asset.ability:starforged/deed/oathbreaker.2:
+  - moves:
+    - quest/fulfill_your_vow
+    on_vow: marked
+    effects:
+      strong_hit:
+      - redemption
+      - raise_stat +1
+      - discard_asset asset:starforged/deed/oathbreaker
+      weak_hit:
+      - redemption
+      - raise_stat +1
+      - discard_asset asset:starforged/deed/oathbreaker
+  asset.ability:starforged/path/lore_hunter.0:
+  - moves:
+    - quest/swear_an_iron_vow
+    named: true
+    from_rank: formidable
+    marks_vow: each
+    reroll: any
+  - moves:
+    - quest/reach_a_milestone
+    on_vow: marked
+    effects:
+      no_roll:
+      - momentum +2
+  - moves:
+    - quest/fulfill_your_vow
+    on_vow: marked
+    effects:
+      strong_hit:
+      - legacy_ticks discoveries 2
+      weak_hit:
+      - legacy_ticks discoveries 2
+  asset.ability:sundered_isles/path/sorcerer.2:
+  - moves:
+    - quest/swear_an_iron_vow
+    named: true
+    from_rank: extreme
+    marks_vow: each
+    reroll: any
+  - moves:
+    - quest/reach_a_milestone
+    on_vow: marked
+    effects:
+      no_roll:
+      - momentum +2
+  - moves:
+    - quest/fulfill_your_vow
+    named: true
+    on_vow: marked
+    reroll: challenge
+    effects:
+      rerolled:
+      - follow_up threshold/face_desolation
+abilities_gained_free:
+- asset.ability:classic/path/oathbreaker.2
+- asset.ability:starforged/deed/oathbreaker.2
+asset_impacts:
+  fated: You have come back once from death or despair, since the vow you are fated to fulfil holds you to life. That
+    protection is spent until you come closer to fulfilling it.
+  oathbreaker: You have forsaken an iron vow, and the broken oath weighs on you.

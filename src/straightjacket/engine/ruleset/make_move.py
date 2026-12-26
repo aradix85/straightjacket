@@ -1,11 +1,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
 from straightjacket.engine.engine_loader import eng
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import consequence, labels_of
+from straightjacket.engine.ruleset.abilities import (
+    adds_by_abilities,
+    apply_roll_effects,
+    apply_unrolled_effects,
+    clauses_met,
+    dice_by_abilities,
+)
 from straightjacket.engine.ruleset.boasts import apply_boasts
 from straightjacket.engine.ruleset.bond import connection_track, is_bonded
 from straightjacket.engine.ruleset.bonuses import adds_of, bond_of_bonuses, chosen_bonuses
@@ -19,13 +27,14 @@ from straightjacket.engine.ruleset.outcome_result import add_consequences, move_
 from straightjacket.engine.ruleset.progress import filled_boxes
 from straightjacket.engine.ruleset.roll_sources import best_roll_option, roll_by_method, roll_source_without_stat
 from straightjacket.engine.ruleset.rolls import (
+    as_first_thrown,
     downgrade_in_position,
     keep_action_dice,
     keep_progress_dice,
     roll_action,
     roll_progress,
 )
-from straightjacket.engine.ruleset.tracks import apply_progress_and_legacy, find_progress_track
+from straightjacket.engine.ruleset.tracks import apply_progress_and_legacy, find_progress_track, move_made
 from straightjacket.engine.setting.oracle_rolls import plain_text, roll_rows
 
 if TYPE_CHECKING:
@@ -46,15 +55,14 @@ class RollOutcome:
 def roll_move(game: GameState, brain: BrainResult, earlier: RollResult | None) -> RollOutcome:
     ds_move = get_moves(game.setting_id).get(brain.move)
     track: ProgressTrack | None = None
+    met = clauses_met(game, move_made(game, brain))
 
     if ds_move is not None and ds_move.is_progress_roll:
         track = find_progress_track(game, ds_move.track_category, brain.target_track)
         filled = filled_boxes(track)
-        if earlier is None:
-            roll = roll_progress(track.name, filled, brain.move)
-        else:
-            roll = keep_progress_dice(earlier, track.name, filled, brain.move)
-        roll = downgrade_in_position(game, roll)
+        rescore = partial(keep_progress_dice, track_name=track.name, filled_boxes=filled, move=brain.move)
+        roll = roll_progress(track.name, filled, brain.move) if earlier is None else rescore(as_first_thrown(earlier))
+        roll = downgrade_in_position(game, dice_by_abilities(roll, met, rescore))
         log(
             f"[Roll] {roll.move} (progress: {track.name}={filled} boxes): "
             f"{roll.action_score} vs [{roll.c1},{roll.c2}] "
@@ -62,19 +70,21 @@ def roll_move(game: GameState, brain: BrainResult, earlier: RollResult | None) -
         )
     else:
         stat_name, stat_value = _roll_source(game, brain, ds_move)
-        adds = game.resources.next_move_bonus + adds_of(game, brain.bonus_ids)
+        adds = game.resources.next_move_bonus + adds_of(game, brain.bonus_ids) + adds_by_abilities(met)
         rolled_momentum = momentum(game)
+        rescore = partial(
+            keep_action_dice,
+            stat_name=stat_name,
+            stat_value=stat_value,
+            move=brain.move,
+            held_momentum=rolled_momentum,
+            adds=adds,
+        )
         if earlier is None:
             roll = roll_action(stat_name, stat_value, brain.move, rolled_momentum, adds)
         else:
-            roll = keep_action_dice(
-                earlier,
-                stat_name=stat_name,
-                stat_value=stat_value,
-                move=brain.move,
-                held_momentum=rolled_momentum,
-                adds=adds,
-            )
+            roll = rescore(as_first_thrown(earlier))
+        roll = dice_by_abilities(roll, met, rescore)
         game.resources.next_move_bonus = 0
         _log_action_roll(roll, adds, cancelled=rolled_momentum < 0 and -rolled_momentum == roll.d1)
 
@@ -87,7 +97,9 @@ def plays_without_roll(move: str) -> bool:
 
 def make_move_without_roll(game: GameState, brain: BrainResult) -> OutcomeResult:
     effects = parse_effects(move_outcome_config(game, brain.move).effects["no_roll"])
+    met = clauses_met(game, move_made(game, brain))
     outcome = apply_effects(game, effects, target_npc_id=brain.target_npc)
+    apply_unrolled_effects(game, met, outcome)
     apply_progress_and_legacy(game, outcome, brain, None)
     log(f"[Move] {brain.move} without a roll: {', '.join(labels_of(outcome.consequences))}")
     return outcome
@@ -141,6 +153,7 @@ def resolve_move(game: GameState, brain: BrainResult, roll: RollResult) -> Outco
         match=roll.match,
     )
     _take_momentum_of_bonuses(game, brain, roll, outcome)
+    apply_roll_effects(game, clauses_met(game, move_made(game, brain)), roll, outcome)
     if outcome.chained_move:
         _chain_move(game, brain, outcome)
     if outcome.boast_slots:

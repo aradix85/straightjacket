@@ -121,6 +121,9 @@ def test_can_burn_momentum(
         result=roll_result,
         move="x",
         match=False,
+        thrown=[],
+        rerolls={},
+        rerolled_by=[],
     )
     assert can_burn_momentum(game, roll) == expected_burn
 

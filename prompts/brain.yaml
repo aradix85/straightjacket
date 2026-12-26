@@ -11,12 +11,12 @@
   player_intent: the player's action in {lang}, in your words.
   world_addition: a physical detail that the player's input adds to the scene, such as something they say is there or reach for, which someone could see, hear, or touch; null when the input adds none. It stays within the genre of <world> and never adds anything supernatural or outside it.
   location_change: null when the character stays; otherwise the place they move to, with name its short name in {lang} and kind "settlement" for a place where people live (a village, town, port, station, or outpost) or "location" for any other place.
-  bonus_ids: the id, exactly as written, of every bonus in <bonuses> whose condition this action clearly meets; an empty list when it meets none. Use only ids from the list, and of the connection: ids at most one, the person whose aid the action turns on.
+  bonus_ids: the id, exactly as written, of every bonus in <bonuses> whose condition this action clearly meets; an empty list when it meets none. Use only ids from the list, and of the connection: ids at most one, the person whose aid the action turns on. A bonus that says the character may risk or give up something counts only when the player says that they do. What a bonus asks of the dice is the engine's to check, so name it whatever they may show.
   target_npc: the id of the NPC the action is aimed at, exactly as <npcs> lists it after id:; otherwise null.
   target_track: when the move marks progress on or resolves a track in <tracks>, its id exactly as <tracks> lists it after id:; otherwise null.
   target_clock: when the action works to stop, undo, or escape a complication in <dangers>, a line without id:, its name exactly as <dangers> lists it; otherwise null. Only learning more about the danger does not head it off.
   target_threat: when the move swears a vow to undo a threat in <dangers> that no vow is sworn against yet, the threat's id exactly as <dangers> lists it after id:; otherwise null.
-  track_name and track_rank are always filled. The engine uses them only when the move starts a new track (swearing a vow, entering a fight, undertaking a journey or an expedition that <tracks> does not list yet, making a connection): track_name is then a short name in {lang} for what the track follows, and track_rank the rank that matches how hard the fiction makes it. For any other move, fill them for the action at hand; they go unused.
+  track_name and track_rank are always filled. The engine uses them only when the move starts a new track (swearing a vow, entering a fight, undertaking a journey or an expedition that <tracks> does not list yet, making a connection): track_name is then a short name in {lang} for what the track follows, and track_rank the rank that matches how hard the fiction makes it, at least the rank a bonus in bonus_ids asks for. For any other move, fill them for the action at hand; they go unused.
   undetermined_facts: the facts the stated action or question turns on that the game state has not settled, at most {max_facts}. Each is a fact_type from <fact_types> and what it is about: "{place}" for a [place] type, an NPC id from <npcs> for an [npc] type. List a fact only when the outcome depends on it; otherwise leave the list empty. Examples: "I try the cellar door" → locked about {place}. "I slip past the guard" (the guard is npc_2) → alert about npc_2. "Is anyone else in the chapel?" → ask_the_oracle with occupied about {place}. "I greet Mira" → none.
   boasts: only for a formal duel (relationship/draw_the_circle), the boasts the player declares in their own words, in the order stated (grant_first_strike, bare_yourself, hold_no_iron, bloody_yourself, to_the_death); otherwise an empty list. List only boasts the player makes.
   </rules>
@@ -34,7 +34,9 @@
   </moves>
 "brain_stat": '{stat}={description}'
 "brain_stat_value": '{abbreviation}{value}'
-"brain_track_line": '  {track} (id:{id}, {track_type}, {rank}) {filled}/{boxes}'
+"brain_track_line": '  {track} (id:{id}, {track_type}, {rank}) {filled}/{boxes}{marks}{end}'
+"brain_track_marks": ', marked by {assets}'
+"brain_track_end": ', and fulfilling it is a final sacrifice that ends the character''s story'
 "brain_tracks_wrapper": |-
   <tracks>
   {lines}

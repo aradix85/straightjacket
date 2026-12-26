@@ -1,8 +1,13 @@
-advance.usage: 'Usage: /advance upgrade <asset> or /advance new <asset>.'
-advance.insufficient: Not enough experience to advance {asset}.
-advance.unknown: This setting has no asset called {asset}.
-advance.held: You already have {asset}.
-advance.not_held: You don't have {asset}, so you can't upgrade it.
-advance.fully_upgraded: Every ability of {asset} is already yours.
-advance.upgraded: 'Advanced {asset} (cost: {cost} experience).'
-advance.acquired: 'Acquired {asset} (cost: {cost} experience).'
+advance.usage: 'Usage: /advance upgrade <asset>, /advance new <asset>, or, once a story lets you, /advance stat <stat>.'
+advance.insufficient: Not enough experience to advance {name}.
+advance.unknown: This setting has no asset called {name}.
+advance.held: You already have {name}.
+advance.discarded: '{name} is behind you for good. You can''t take it again.'
+advance.not_held: You don't have {name}, so you can't upgrade it.
+advance.fully_upgraded: Every ability of {name} is already yours.
+advance.upgraded: 'Advanced {name} (cost: {cost} experience).'
+advance.acquired: 'Acquired {name} (cost: {cost} experience).'
+advance.unknown_stat: 'There is no stat called {name}. Your stats are {stats}.'
+advance.no_raise: You have no stat to raise now.
+advance.stat_earned: You may raise one of your stats by one, with /advance stat and its name.
+advance.raised: '{name} is now {value}.'

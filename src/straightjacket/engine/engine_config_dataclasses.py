@@ -99,6 +99,7 @@ class AiTextConfig:
     no_roll_type: str
     brain_trigger_hints: dict[str, str]
     consequence_labels: dict[str, str]
+    untold_consequences: list[str]
     narrator_defaults: dict[str, str]
 
 

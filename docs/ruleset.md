@@ -27,6 +27,7 @@ The availability rules:
 A turn makes its move through `ruleset/make_move.py`, so the game package names neither a Datasworn roll type nor a Datasworn move. `roll_move` rolls it: a progress roll on its track, or an action roll with its stat and adds. `resolve_move` resolves its outcome with any chained move and boasts.
 
 - **Action roll.** `ruleset/rolls.py` → `roll_action`: one d6 plus the stat, at most 10, against two d10. `roll_progress` rolls a progress track.
+- **Abilities on the dice.** An asset's ability can give an automatic result or a reroll, on the turn's roll as on a follow-up move's (Assets below).
 - **Momentum burn.** After a roll the player is offered a burn when the move's Datasworn data allows it (`allow_momentum_burn`: every action roll, no progress roll) and momentum would better the result (`ruleset/rolls.py` → `can_burn_momentum`).
 - **Rolls without a stat.** A move whose Datasworn roll options name no stat rolls with what they name, whatever stat the Brain gives: a condition meter, such as supply for Check Your Gear, Set a Course, and Make Camp, or the targeted connection's rank (Develop Your Relationship). See `ruleset/roll_sources.py` → `roll_source_without_stat`.
 - **Ways to roll.** A move's Datasworn conditions are its ways to roll, each with the book's words for when it applies, and the Brain sees them that way (`ai/brain.py` → `_ways`). A way whose method picks among stats, as Heal's "Mend your own wounds" rolls the lower of iron and wits, is answered with the method's name, and the engine rolls with the stat it picks (`ruleset/roll_sources.py` → `roll_by_method`). A roll the engine makes itself, such as a follow-up move, takes what each way's method picks and, where the player would choose, the highest (`best_roll_option`).
@@ -53,14 +54,15 @@ A turn makes its move through `ruleset/make_move.py`, so the game package names 
 
 ### Consequences
 
-Every effect but the combat position records what it did as a structured consequence (`models_base.py` → `Consequence`): a kind, which is the key of its label in `consequence_labels` in `engine/ai_text.yaml`, and the texts and numbers the label is filled with, such as the meter and amount or the NPC's name. The narrator's result, the metadata call, and the engine's memories read the label.
+Every effect but the combat position, a discarded asset, and an earned raise records what it did as a structured consequence (`models_base.py` → `Consequence`): a kind, which is the key of its label in `consequence_labels` in `engine/ai_text.yaml`, and the texts and numbers the label is filled with, such as the meter and amount or the NPC's name. The narrator's result, the metadata call, and the engine's memories read the label.
 
 `ruleset/consequences.py` → `generate_consequence_sentences` picks the narrator's sentence from `engine/consequence_templates.yaml` by kind, texts, and numbers, never by reading the label back:
 
 - a loss of health or spirit is light or heavy by `meters.heavy_loss_amount` in `ruleset/meters.yaml`;
 - a bond's progress, a sealed or cleared bond, and a disposition shift are told about their NPC;
 - a marked or cleared impact is told by its label;
-- a kind with no sentence (progress, experience, a legacy reward, a follow-up move, an oracle row, a companion's meter) reaches the narrator only as its label.
+- an impact with sentences of its own, as Fated's and Oathbreaker's have, is told by those;
+- a kind with no sentence (progress, experience, a legacy reward, a follow-up move, an oracle row, a companion's meter) reaches the narrator only as its label, and on a turn without a roll experience and a legacy reward do not reach it at all (`untold_consequences` in `engine/ai_text.yaml`), since they are the player's books, not the fiction.
 
 ### Datasworn mechanic naming
 
@@ -149,7 +151,7 @@ What the narrator and the player are told of a meter is keyed by its name: its d
 
 ## Impacts
 
-Impacts (wounded, shaken, and the rest) are the ruleset's own, read from its Datasworn rules with their label, the meters they keep from recovering, whether they are permanent, and their description (`ruleset/impacts.py` → `get_impacts`). `ruleset/impacts.py` → `apply_impact`, `clear_impact`, and `blocks_recovery` apply them. The narrator receives each marked impact with its description as `<impact>` in `<character_state>` (`prompt_shared.py` → `_impacts_block`). Every marked impact lowers max momentum by one (Meters above).
+Impacts (wounded, shaken, and the rest) are the ruleset's own, read from its Datasworn rules with their label, the meters they keep from recovering, whether they are permanent, and their description (`ruleset/impacts.py` → `get_impacts`). `ruleset/impacts.py` → `apply_impact`, `clear_impact`, and `blocks_recovery` apply them. The narrator receives each marked impact with its description as `<impact>` in `<character_state>` (`prompt_shared.py` → `_impacts_block`). Every marked impact lowers max momentum by one (Meters above). An asset can count as one too (Assets below).
 
 - **Marked by** Endure Harm and Endure Stress, Face Death and Face Desolation, and supply running out (Harm, stress, and death below).
 - **Cleared by** Heal on a hit (wounded), Starforged's Hearten and Resupply on a hit (shaken, unprepared), classic Sojourn, marked conditions among its picks (Sojourn below), and, for a burden, completing its vow.
@@ -197,7 +199,7 @@ A ruleset's legacy tracks are the special tracks its Datasworn rules name and do
 
 Their numbers and experience are in `ruleset/legacy.yaml`, applied by `ruleset/legacy.py` → `mark_legacy`, `apply_threat_overcome_bonus`, and `advance_asset`. A legacy track earns experience as its boxes fill only where its Datasworn rules tag it so (`experience_tag`), as Starforged's three are. Classic's bonds earn none: classic earns experience by its own rule, Fulfill Your Vow marking experience by the vow's rank, one rank lower on a weak hit (`experience_by_rank` in `ruleset/legacy.yaml`, applied by `ruleset/tracks.py` → `apply_progress_and_legacy`).
 
-The player spends experience with `/advance new <asset>` or `/advance upgrade <asset>`. `advance_asset` refuses an asset the setting lacks, a new asset already held, an upgrade of an asset not held or with every ability enabled, and an advance the experience does not cover; the player hears which from `strings/advance.yaml`.
+The player spends experience with `/advance new <asset>` or `/advance upgrade <asset>`. `advance_asset` refuses an asset the setting lacks, a new asset already held, an upgrade of an asset not held or with every ability enabled, a discarded asset, and an advance the experience does not cover; the player hears which from `strings/advance.yaml`.
 
 ## Boasts
 
@@ -205,7 +207,28 @@ Draw the Circle takes the boasts the player declares, which the Brain reads into
 
 ## Assets
 
-A path or asset has the abilities Datasworn enables by default, until an upgrade enables the next in order; `GameState.asset_abilities` records them (`ruleset/assets.py`). `ruleset/bonuses.py` offers, in a `<bonuses>` block of the Brain's prompt, every enabled ability whose text grants an add and the aid of every active or bonded connection (from `ruleset/roll_bonuses.yaml`). The Brain names by id in `bonus_ids` every one whose condition the action clearly meets, and their adds stack, as the books give a roll any adds its moves and assets offer. One asset gives a roll its highest add, since an ability may replace another's (Masked's "instead"), and one connection aids it (`ruleset/bonuses.py` → `chosen_bonuses`). The engine checks the ids and takes each number from the rule text, counting momentum on a hit only when the text ties it to the same add; that momentum comes with the outcome of an action roll, joined to the momentum the move itself gives, so a hit bought by burning momentum brings it too. Only adds are modelled (`docs/divergences.md`).
+A path or asset has the abilities Datasworn enables by default, until an upgrade enables the next in order (`GameState.asset_abilities`); an ability its asset gains by itself is never bought (`abilities_gained_free`). `ruleset/assets.py` → `held_assets` reads the ones the character holds; a discarded one (`GameState.discarded_assets`) is held no longer and cannot be taken again. The character's concept in the prompts is the paths chosen at creation, as far as still held (`concept`).
+
+**Bonuses.** `ruleset/bonuses.py` offers, in a `<bonuses>` block of the Brain's prompt, every enabled ability whose text grants an add, every ability with a clause the Brain has to name (below), and the aid of every active or bonded connection (from `ruleset/roll_bonuses.yaml`). The Brain names by id in `bonus_ids` every one whose condition the action clearly meets, and one that risks or gives up something only when the player says so. Their adds stack, as the books give a roll any adds its moves and assets offer; one asset gives a roll its highest add, since an ability may replace another's (Masked's "instead"), and one connection aids it (`chosen_bonuses`). The engine takes each number from the rule text, counting momentum on a hit only when the text ties it to the same add. That momentum comes with the outcome of an action roll, joined to the momentum the move itself gives, so a hit bought by burning momentum brings it too.
+
+**Abilities beyond adds.** `ruleset/asset_abilities.yaml` holds each ability's effects under its Datasworn id, as clauses that `ruleset/abilities.py` applies. An ability without clauses there does nothing but its add (`docs/divergences.md`). The abilities bound to a vow have them: Fated, Oathbreaker, Lore Hunter, and Sorcerer's third. A clause leaves out what it does not need:
+
+- `moves`: the moves it acts on, whether the turn makes them, with or without a roll, or the engine does as a follow-up or as Forsake Your Vow. `boxes` instead acts whenever that many boxes of its vow fill.
+- `named`: it acts only when the Brain names the ability, which it is offered while the clause can act, with the sentence of the ability's text that holds its move.
+- `on_vow`: the move acts on that vow; `while_vow`: that vow is active. The vow is the `background` vow or one `marked` by the asset, `from_rank` its lowest rank, and `unless_impact` an impact that rules the clause out.
+- `marks_vow`: the vow being sworn takes the asset's mark (`ProgressTrack.marked_by`), `once` for the asset or on `each` such vow. The Brain and `/tracks` see the mark.
+- `add`, `automatic` (the result, whatever the dice), and `reroll` (`any` dice, the `challenge` dice, or the `tens` among them) act on the roll.
+- `effects`: per result, `no_roll`, `rerolled`, or `boxes_filled`, in the vocabulary of `ruleset/move_outcomes.yaml` (Outcomes and effects above).
+
+**Rerolls** are the engine's, by one rule (`ruleset/rolls.py` → `dice_to_reroll`): of the dice the ability allows, it rerolls the action die where a new throw scores higher on average and cannot cost a hit, and a challenge die where a new throw is likelier to be beaten than the one that lies. A reroll without a price comes before one with a price. A correction's replay keeps them (`docs/gamemaster.md`, Replaying a turn).
+
+**An asset as an impact.** An asset Datasworn counts as an impact (`count_as_impact`), as Oathbreaker, is one while it is held, and Fated's becomes one while its protection is spent. `ruleset/assets.py` → `marked_impacts` gives them beside the character's own, and `asset_impacts` in the same yaml tells the narrator what they mean.
+
+**The vow abilities in play.**
+
+- Fated's fulfilled background vow is a final sacrifice that ends the character's story (`end_story`), and a successor takes over (`docs/story.md`, Succession). `/tracks` and the Brain's list of tracks say so beforehand (`ruleset/abilities.py` → `ends_the_story`).
+- A redeemed Oathbreaker loses the asset and earns a raise of one stat, which the player chooses with `/advance stat <stat>` whenever they like (`ruleset/legacy.py` → `raise_stat`).
+- Sorcerer's ritual rerolls only when the player's words call on its powers, and then makes Face Desolation.
 
 ## Threats
 

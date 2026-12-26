@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from straightjacket.engine.gamemaster.npc.matching import find_npc
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import consequence
+from straightjacket.engine.ruleset.abilities import MoveMade, apply_roll_effects, clauses_met, dice_by_abilities
 from straightjacket.engine.ruleset.bond import connection_track, is_bonded
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.config_types import SojournParams, SufferParams, ThresholdParams
@@ -27,7 +29,7 @@ from straightjacket.engine.ruleset.move_handlers import (
 from straightjacket.engine.ruleset.moves import get_moves
 from straightjacket.engine.ruleset.outcome_result import move_outcome_config
 from straightjacket.engine.ruleset.roll_sources import best_roll_option
-from straightjacket.engine.ruleset.rolls import roll_action
+from straightjacket.engine.ruleset.rolls import keep_action_dice, roll_action
 from straightjacket.engine.ruleset.sojourn import apply_sojourn_handler
 
 if TYPE_CHECKING:
@@ -87,11 +89,16 @@ def make_follow_up_moves(game: GameState, result: OutcomeResult) -> None:
 def _make_follow_up(game: GameState, move_key: str, target_npc_id: str | None, result: OutcomeResult) -> None:
     move = get_moves(game.setting_id)[move_key]
     stat, value = best_roll_option(game, move)
-    roll = roll_action(stat, value, move_key, momentum(game), 0)
+    met = clauses_met(game, MoveMade(move=move_key, named=(), vow=None, sworn_rank=None))
+    rescore = partial(
+        keep_action_dice, stat_name=stat, stat_value=value, move=move_key, held_momentum=momentum(game), adds=0
+    )
+    roll = dice_by_abilities(roll_action(stat, value, move_key, momentum(game), 0), met, rescore)
     log(f"[FollowUp] {move_key} ({stat}={value}): {roll.action_score} vs [{roll.c1},{roll.c2}] → {roll.result}")
     follow = resolve_move_outcome(
         game, move_key, roll.result, target_npc_id=target_npc_id, aided_by=None, match=roll.match
     )
+    apply_roll_effects(game, met, roll, follow)
     make_follow_up_moves(game, follow)
     result.consequences.append(consequence("chained_move", move=move.name, result=roll.result))
     result.consequences.extend(follow.consequences)

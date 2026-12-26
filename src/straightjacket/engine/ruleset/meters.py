@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import Resources
+from straightjacket.engine.ruleset.assets import marked_impacts
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
 from straightjacket.engine.serialization import read_key
@@ -82,7 +83,7 @@ def momentum(game: GameState) -> int:
 
 
 def max_momentum(game: GameState) -> int:
-    return max(0, rules().momentum.max - len(game.impacts))
+    return max(0, rules().momentum.max - len(marked_impacts(game)))
 
 
 def _set_momentum(game: GameState, value: int, why: str) -> None:

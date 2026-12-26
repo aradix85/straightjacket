@@ -52,12 +52,17 @@ ai_text:
     obstacle: obstacle
     loyalty_test: loyalty_test
     milestone: milestone
+    redemption: redemption
+    end_story: 'the story ends: {reason}'
     focus_roll: '{action}, rolled again: {result}'
     focus_lost: '{action} goes badly; its benefit is lost'
     recommit: recommit {track}
     oracle_result: '{table}: {result}'
     oracle_worse: 'made worse: {result}'
     told: '{text}'
+  untold_consequences:
+  - legacy_reward
+  - experience_reward
   narrator_defaults:
     unknown_location: unknown
     unknown_time: unspecified

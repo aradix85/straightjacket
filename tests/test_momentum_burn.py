@@ -390,7 +390,7 @@ def test_what_the_player_chose_between_a_turn_and_its_burn_or_correction_stays(
     _game_of(session).campaign.xp = 10
     _play(session, "I slip into the vault")
     ws = RecordingWebSocket()
-    asyncio.run(handlers.handle_advance_asset(session, ws, AdvanceMessage(kind="new", asset_id="cave_lion")))
+    asyncio.run(handlers.handle_advance_asset(session, ws, AdvanceMessage(kind="new", name="cave_lion")))
     asyncio.run(handlers.handle_dismiss_epilogue(session, ws, EmptyMessage()))
 
     asyncio.run(handlers.handle_burn_momentum(session, ws, BurnMessage(accept=True)))

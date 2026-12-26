@@ -28,7 +28,9 @@ def _game(setting: str = "starforged") -> GameState:
 
 
 def _roll(result: str) -> RollResult:
-    return RollResult(3, 4, 5, "wits", 2, 5, result, "adventure/face_danger", match=False)
+    return RollResult(
+        3, 4, 5, "wits", 2, 5, result, "adventure/face_danger", match=False, thrown=[], rerolls={}, rerolled_by=[]
+    )
 
 
 def _complication(name: str = "A beacon calls the raiders", filled: int = 0) -> ClockData:

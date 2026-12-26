@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 from unittest import mock
 
-from straightjacket.engine.ruleset import rolls
+from straightjacket.engine.ruleset import abilities, rolls
 from straightjacket.engine.ruleset.config import rules
 
 if TYPE_CHECKING:
@@ -61,5 +61,6 @@ def fixed_result(result: str) -> Generator[None]:
     with (
         mock.patch.object(rolls, "score_action_roll", action),
         mock.patch.object(rolls, "score_progress_roll", progress),
+        mock.patch.object(abilities, "dice_to_reroll", return_value=(False, False, False)),
     ):
         yield

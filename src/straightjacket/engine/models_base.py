@@ -96,6 +96,7 @@ class ProgressTrack(SerializableMixin):
     max_ticks: int
     bound_impact: str
     vowed_to: str | None
+    marked_by: list[str]
     ticks: int
     status: str
     completions: int

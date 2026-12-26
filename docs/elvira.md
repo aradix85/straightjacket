@@ -58,7 +58,7 @@ Each run picks its setting (classic, starforged, or sundered_isles) and its play
 
 - A scenario names its `turns` and the aims it `expect`s, and of the other keys only those it needs.
 - **Directives.** A scenario names the directive of each turn in `directive`, the last one standing for the turns after it.
-- **Fixed results.** A scenario can fix the results of its first turns (`results`). While such a turn plays, every action and progress roll in it, follow-up and chained moves included, comes out as named, from dice drawn among those that give it, without a match unless no other dice give it (`tests/elvira/elvira_bot/fixed_results.py`). The engine has no switch for this: Elvira replaces the scoring of `ruleset/rolls.py` for the turn. The rolls on a move's own tables, such as the dying result of Endure Harm, stay random.
+- **Fixed results.** A scenario can fix the results of its first turns (`results`). While such a turn plays, every action and progress roll in it, follow-up and chained moves included, comes out as named, from dice drawn among those that give it, without a match unless no other dice give it (`tests/elvira/elvira_bot/fixed_results.py`). The engine has no switch for this: Elvira replaces the scoring of `ruleset/rolls.py` for the turn. The rolls on a move's own tables, such as the dying result of Endure Harm, stay random. No ability rerolls in it, and an ability's automatic result, such as Fated's, stands above the fixed one.
 - A scenario that dice cannot bring to its moment starts at it.
 
 The scenarios:

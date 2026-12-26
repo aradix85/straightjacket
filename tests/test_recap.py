@@ -8,7 +8,8 @@ from tests._mocks import MockProvider
 def _game() -> GameState:
     game = make_game_state(
         player_name="Aria",
-        character_concept="exiled archivist",
+        setting_id="starforged",
+        paths=["ace"],
         setting_genre="dark_fantasy",
         setting_tone="serious",
         setting_description="A grim world.",
@@ -39,7 +40,7 @@ def test_a_recap_is_asked_with_the_story_so_far_and_returns_the_answer() -> None
     assert call_recap(provider, game) == "Last time, Aria fled."
     [call] = provider.calls
     request = call.messages[0]["content"]
-    for told in ("Aria", "Tavern", "Quiet morning.", "Kira", "Met Kira", "setup"):
+    for told in ("Aria", "Ace", "Tavern", "Quiet morning.", "Kira", "Met Kira", "setup"):
         assert told in request
 
 

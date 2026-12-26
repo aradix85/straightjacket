@@ -56,7 +56,7 @@ Three exceptions:
 
 - empty collections the language requires (`field(default_factory=list)`);
 - parsing of variable external structures;
-- the partial blocks of a setting yaml, whose omitted fields inherit from the parent (`docs/settings.md`, Inheritance).
+- the partial blocks of a setting yaml, whose omitted fields inherit from the parent (`docs/settings.md`, Inheritance), and the entries of the ruleset's move outcomes and asset abilities, which leave out what they do not use (ARCHITECTURE.md, Typed binding).
 
 An external structure is a Datasworn field absent from at least one of the four shipped rulesets (verifiable by grep) or optional in its schema, a WebSocket field optional in the protocol, or an AI-call field in a documented retry-fallback dict, not the happy-path response. A field required by its spec does not qualify, even at an external boundary. When in doubt, treat it as required.
 

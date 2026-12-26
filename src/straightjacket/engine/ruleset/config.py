@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from straightjacket.engine.config_loader import PROJECT_ROOT
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.ruleset.config_types import (
+    AbilityClause,
     ActiveTrackCondition,
     BoastsConfig,
     BondedTrackCondition,
@@ -82,6 +83,9 @@ class RulesetSettings:
     tracks_bonded_on_a_hit: list[str]
     track_types_by_category: dict[str, str]
     progress_mark_categories: dict[str, str]
+    asset_abilities: dict[str, list[AbilityClause]]
+    abilities_gained_free: list[str]
+    asset_impacts: dict[str, str]
 
 
 _TRACK_CONDITIONS: dict[str, type[ActiveTrackCondition | NoActiveTrackCondition | BondedTrackCondition]] = {
@@ -185,6 +189,48 @@ def _move_outcome_overrides(section: object, where: str) -> dict[str, dict[str, 
     }
 
 
+_CLAUSE_WORDS = {
+    "on_vow": ("background", "marked"),
+    "while_vow": ("background", "marked"),
+    "marks_vow": ("once", "each"),
+    "automatic": ("strong_hit", "weak_hit", "miss"),
+    "reroll": ("any", "challenge", "tens"),
+}
+
+
+def _ability_clause(section: object, where: str) -> AbilityClause:
+    left_out: dict[str, object] = {
+        "moves": [],
+        "named": False,
+        "on_vow": None,
+        "while_vow": None,
+        "from_rank": None,
+        "unless_impact": None,
+        "marks_vow": None,
+        "boxes": None,
+        "add": 0,
+        "automatic": None,
+        "reroll": None,
+        "effects": {},
+    }
+    written = _mapping(section, where)
+    for key, words in _CLAUSE_WORDS.items():
+        if key in written and written[key] not in words:
+            msg = f"{where}.{key}: {written[key]!r} is none of {list(words)}"
+            raise ValueError(msg)
+    return build_strict(AbilityClause, left_out | written, where)
+
+
+def _asset_abilities(section: object, where: str) -> dict[str, list[AbilityClause]]:
+    return {
+        ability: [
+            _ability_clause(clause, f"{where}.{ability}[{index}]")
+            for index, clause in enumerate(shaped(clauses, list, f"{where}.{ability}: expected list"))
+        ]
+        for ability, clauses in _mapping(section, where).items()
+    }
+
+
 def parse_ruleset_yaml(data: dict[str, object]) -> RulesetSettings:
     return build_strict(
         RulesetSettings,
@@ -193,6 +239,7 @@ def parse_ruleset_yaml(data: dict[str, object]) -> RulesetSettings:
         move_availability=lambda section, where: _move_availability(section, data["track_types_by_category"], where),
         move_outcomes=_move_outcomes,
         move_outcome_overrides=_move_outcome_overrides,
+        asset_abilities=_asset_abilities,
     )
 
 

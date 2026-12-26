@@ -12,6 +12,7 @@ from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import BrainResult, GameState, NpcData, ThreatData
 from straightjacket.engine.prompt_blocks import content_boundaries_block, world_tag
 from straightjacket.engine.prompt_loader import get_prompt, get_prompt_prefix
+from straightjacket.engine.ruleset.abilities import ends_the_story, marks_on
 from straightjacket.engine.ruleset.bond import connection_track, is_bonded, starts_a_connection
 from straightjacket.engine.ruleset.bonuses import bonus_block, roll_bonuses
 from straightjacket.engine.ruleset.config import rules
@@ -114,6 +115,8 @@ def _build_tracks_block(game: GameState) -> str:
             rank=t.rank,
             filled=str(filled_boxes(t)),
             boxes=str(rules().progress.boxes),
+            marks=get_prompt("brain_track_marks", assets=", ".join(marks)) if (marks := marks_on(game, t)) else "",
+            end=get_prompt("brain_track_end") if ends_the_story(game, t) else "",
         )
         for t in tracks
     ]

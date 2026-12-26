@@ -32,7 +32,8 @@ from straightjacket.engine.persistence import (
     load_game,
     save_game,
 )
-from straightjacket.engine.ruleset.legacy import advance_asset, advance_cost
+from straightjacket.engine.ruleset.assets import asset_id_of
+from straightjacket.engine.ruleset.legacy import advance_asset, advance_cost, may_raise_a_stat, raise_stat
 from straightjacket.engine.serialization import serialize
 from straightjacket.engine.user_management import InvalidNameError, create_user, delete_user, list_users
 from straightjacket.i18n import t
@@ -233,6 +234,9 @@ async def _announce_turn_end(ws: WebSocket, game: GameState) -> None:
 async def _settle_turn_end(session: Session, ws: WebSocket, game: GameState, burn_offer: BurnOffer | None) -> None:
     if game.game_over:
         await asyncio.to_thread(prepare_succession, game)
+    snapshot = game.last_turn_snapshot
+    if snapshot is not None and game.stat_raises > snapshot.stat_raises and may_raise_a_stat(game):
+        await _send(ws, {"type": "status", "text": t("advance.stat_earned")})
     if burn_offer is None:
         await _announce_turn_end(ws, game)
     else:
@@ -496,20 +500,30 @@ async def handle_advance_asset(session: Session, ws: WebSocket, msg: AdvanceMess
     kind = await _required(ws, msg.kind, "advance.usage")
     if kind is None:
         return
-    asset_id = await _required(ws, msg.asset_id, "advance.usage")
-    if asset_id is None:
+    name = await _required(ws, msg.name, "advance.usage")
+    if name is None:
         return
-    if kind not in {"upgrade", "new"}:
+    if kind not in {"upgrade", "new", "stat"}:
         await _send(ws, {"type": "status", "text": t("advance.usage")})
         return
-    refusal = advance_asset(session.game, asset_id, kind)
+    if kind == "stat":
+        refusal = raise_stat(session.game, name.lower())
+    else:
+        refusal = advance_asset(session.game, asset_id_of(session.game, name), kind)
     if refusal is not None:
-        await _send(ws, {"type": "status", "text": t(f"advance.{refusal}", asset=asset_id)})
+        await _send(
+            ws, {"type": "status", "text": t(f"advance.{refusal}", name=name, stats=", ".join(session.game.stats))}
+        )
         return
 
     await _autosave(session, session.game)
+    if kind == "stat":
+        await _send(
+            ws, {"type": "status", "text": t("advance.raised", name=name, value=session.game.stats[name.lower()])}
+        )
+        return
     msg_key = "advance.upgraded" if kind == "upgrade" else "advance.acquired"
-    await _send(ws, {"type": "status", "text": t(msg_key, asset=asset_id, cost=advance_cost(kind))})
+    await _send(ws, {"type": "status", "text": t(msg_key, name=name, cost=advance_cost(kind))})
 
 
 async def handle_generate_epilogue(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:

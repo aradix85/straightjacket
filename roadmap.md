@@ -76,7 +76,7 @@ The roadmap stays short. A later step is a sketch: its aim, its substeps where t
 
 ## NEXT STEP — 18: Asset mechanics beyond adds
 
-Every character starts with paths and assets, and of their abilities only adds take effect, so the rest is lost from the first turn: a Fated path in an Elvira run did nothing. It comes before 9w.1 to 9w.4 (the user's order). It builds on the enabled abilities and the Brain's `bonus_ids` (`ruleset/assets.py`, `ruleset/bonuses.py`; `docs/ruleset.md`, Assets).
+Every character starts with paths and assets, and most of their abilities give only their add, so the rest is lost from the first turn. The abilities bound to a vow work since 18.1 (DONE). The step comes before 9w.1 to 9w.4 (the user's order). It builds on the clauses of `ruleset/asset_abilities.yaml` and the Brain's `bonus_ids` (`ruleset/abilities.py`, `ruleset/bonuses.py`; `docs/ruleset.md`, Assets).
 
 **What Datasworn carries** (read 2026-10-24):
 
@@ -87,39 +87,36 @@ Every character starts with paths and assets, and of their abilities only adds t
 
 **The user's choices** (2026-10-24): the vow abilities come first; the engine decides rerolls, by a fixed rule; the player chooses which ability an upgrade enables and the starting ability where Datasworn enables none.
 
-**18.1** The vow abilities, on the paths of Reach a Milestone, Swear an Iron Vow, Fulfill Your Vow, and Face Death:
+**18.2** The pipeline for every ability. The clauses 18.1 built for the vow abilities take in the others:
 
-- Classic Fated: 0 (enabled), Face Death or Face Desolation while the epic background vow is unfulfilled takes an automatic strong hit (`method: strong_hit`), and the asset then counts as a debility until the next Reach a Milestone on the background vow; 1, Reach a Milestone on the background vow takes +2 momentum or +1 spirit; 2, every two boxes filled on the background vow take 1 experience, and Fulfill Your Vow on it may reroll any dice.
-- Starforged Fated: 0 (enabled), a box filled on the background vow also marks a tick on the quests legacy track, and Fulfill Your Vow on it takes an automatic strong hit; 1, the classic 0 with an impact; 2, a progress move on the background vow may reroll a challenge die showing 10, and a strong hit takes +2 momentum.
-- Oathbreaker, a classic path and a Starforged deed, counts as a debility or impact (`count_as_impact`). 0 (enabled): one time only, a vow sworn to redeem oneself (extreme or greater) is marked, which the Brain names as it names `target_threat`, and Reach a Milestone on it takes +2 momentum; in Starforged, forsaking that vow discards the asset and keeps the impact. 1: add +1 and take +1 momentum on a hit when Secure an Advantage or Compel reaffirms the marked vow. 2: Fulfill Your Vow on the marked vow with a hit raises a stat by +1 and discards the asset, at no cost.
-- Starforged Lore Hunter 0 (enabled): Swear an Iron Vow (formidable or greater) to recover knowledge or a relic rerolls any dice; Reach a Milestone on that quest takes +2 momentum; Fulfill Your Vow on it with a hit marks 2 ticks on the discoveries legacy track.
-- Sundered Isles Sorcerer 2: Swear an Iron Vow (extreme or greater) for a ritual rerolls any dice; Reach a Milestone on it takes +2 momentum; enacting the ritual to Fulfill Your Vow may reroll challenge dice, and then makes Face Desolation.
+- an ability's add comes from its clause, with the moves it holds for, instead of from its text (`ruleset/bonuses.py`), and the Brain is offered only the abilities whose `enhances` holds a move on offer, and gets nothing from one it names for another move;
+- an add that replaces another source's: classic Storyweaver 2 gives +2 "instead of" the +1 of a shared bond, and until then stacks with it, while Bonded 0 gives +1 more on top of one;
+- the rolls the engine makes itself, a chained move and Sojourn's second roll, pass the abilities as a follow-up move does;
+- a clause hands on only its consequences and follow-up moves (`ruleset/abilities.py`), so an effect that marks progress or gives a reward by rank needs the outcome's other fields handed on too.
 
-What this needs: a vow an ability names (the background vow, `vow_background`, or a vow marked when it is sworn), an asset that counts as an impact, and the effects per ability id.
+Step 20 then fills the yaml per setting without Python.
 
-**18.2** The pipeline for every ability: each ability's effects in yaml keyed by its Datasworn id, in the effect vocabulary of `ruleset/move_outcomes.yaml`, with the result it needs and the event it waits on (a move it enhances, a box filled on a vow); the Brain names in `bonus_ids` the abilities whose condition its action meets, and is offered only those whose `enhances` holds its move. An add that replaces another source's goes in with it: classic Storyweaver 2 gives +2 "instead of" the +1 of a shared bond, and stacks with it until then. Step 20 then fills the yaml per setting without Python.
+**18.3** Rerolls beyond 18.1's rule (`ruleset/rolls.py` → `dice_to_reroll`): those with a price or a condition of their own, such as Tech's, which rerolls all dice on a weak hit, and Trader's, which rerolls an action die below the character's supply.
 
-**18.3** Rerolls, decided by the engine (the user's choice): it rerolls the dice an ability allows when a reroll can better the result, a fixed choice with its register entry.
-
-**18.4** Upgrades and starting abilities, chosen by the player (the user's choice): `/advance upgrade <asset> <ability>`, and character creation asks the starting ability of an asset with none enabled. The register entry "Roll bonuses are chosen for the player, and only adds are modelled" loses its "in order".
+**18.4** Upgrades and starting abilities, chosen by the player (the user's choice): `/advance upgrade <asset> <ability>`, and character creation asks the starting ability of an asset with none enabled. What an asset asks for before it is taken is checked too: its requirement in Datasworn (`requirement`, prose such as "Once you Forsake Your Vow..." on Oathbreaker, "If you wield a bow..." on Archer), and the epic background vow classic's Fated speaks of, which creation, preset to extreme, does not tell the player. Creation shows only the names of paths and assets, so it tells what a chosen one does too: Fated's vow, fulfilled, ends the character's story, which the player now hears first in `/tracks`. The register entry "Most abilities of an asset give only their add" loses its "in order".
 
 **18.5** An asset's own state on the game state: its meters and boxes (`controls`; a companion's and a vehicle's with step 19), its options, and what `enhance_asset` changes.
 
 ### Definition of Done
 
-- Every effect of the abilities 18.1 names takes effect through the real path, each tested with real Datasworn ids as character creation stores them.
-- An ability's effects come from yaml through one pipeline, so step 20 adds assets without Python.
-- Rerolls, upgrades, and starting abilities follow the user's choices; the register entry "Roll bonuses are chosen for the player, and only adds are modelled" leaves, or keeps only what step 20 still adds.
+- An ability's effects come from yaml through one pipeline, so step 20 adds assets without Python; each effect is tested through the real path with real Datasworn ids as character creation stores them.
+- Rerolls, upgrades, and starting abilities follow the user's choices; the register entry "Most abilities of an asset give only their add" leaves, or keeps only what step 20 still adds.
 - An Elvira run where the narrator is told something new, with its cost named first.
 
 ### Reference patterns
 
+- An ability's effects: a clause in `ruleset/asset_abilities.yaml`, applied by `ruleset/abilities.py` → `clauses_met`, `dice_by_abilities`, `apply_roll_effects`.
 - An add the Brain picks: `ruleset/bonuses.py` → `roll_bonuses`, `adds_of`.
 - Effects from yaml: `ruleset/move_effects.py` → `parse_effects`, `apply_effects`.
 - A vow the Brain links: `target_threat`, `ruleset/tracks.py` → `start_track`, `ruleset/threats.py` → `vow_against`.
 - A move without a roll: `ruleset/make_move.py` → `make_move_without_roll`.
 - A legacy track a rule marks: `ruleset/legacy.py` → `mark_legacy`.
-- Tests through the real path: `tests/_creation.py` → `create_game`, a turn with `TurnProvider` and `force_result`.
+- Tests through the real path: `tests/test_vow_abilities.py`, which creates its characters with their assets and plays turns.
 
 ---
 
@@ -140,7 +137,6 @@ At the user's request, Elvira is to test during a run everything the engine does
 
 **9w.1** Faults in Elvira herself.
 
-- A scenario's threat is lost when the game already holds as many emergent threats as `threats.max_open_emergent` allows, which the turning points of 5 creations in 1500 bring: `add_threat` then adds none, and `scenarios.py` → `_threat_on_vow` raises StopIteration. That is how `test_a_forsaken_bond_scenario_makes_the_vow_to_the_companion_and_fills_a_threat_on_it` failed once in the whole suite, and probably `test_the_coverage_counts_what_the_engine_logs_for_bonds_threats_and_forsaken_vows` once in thirteen runs.
 - A failed correction is not rolled back; the injected turn drops every warning, real ones too; a failed save only prints, so the load-back blames serialization; a failed burn decision is swallowed; failed corrections and burns count as covered, and failed judgments are no problems; the game's and the judge's calls skip the retry wrapper; `--ws --matrix` plays direct mode.
 - Her code breaks the rules the scans read only in `src/`: silent fallbacks, broad excepts beyond AI calls, dataclass defaults, domain lists copied into `invariants.py`, checks that cannot fail, dead code (a doubled report line, the `load_existing` path), the stale `[MoveOutcome]` prefix, and code the two runners copy from each other. The scans extend to `tests/elvira`.
 
@@ -216,7 +212,7 @@ As in 9j, each substep starts by reading its rule in the book and builds what th
 
 **9t.2** Starforged's recover moves: Resupply's weak hit costs no momentum but meets a cost or complication first (`recover/resupply` in `ruleset/move_outcomes.yaml`); Sojourn makes two recover moves, one on a weak hit, as automatic strong hits instead of its fixed gains; Test Your Relationship's miss loses the connection, and its strong hit's disposition shift, which came from EdgeTales, is read against the book (register "Make a Connection shifts the NPC's disposition").
 
-**9t.3** Continue a Legacy: each legacy track's roll gives one of the options the move offers, instead of a share of its boxes, and what the successor keeps of the world follows from them (register "A successor inherits by engine rule" leaves). Step 13b's Group C names the move.
+**9t.3** Continue a Legacy: each legacy track's roll gives one of the options the move offers, instead of a share of its boxes, and what the successor keeps of the world follows from them (register "A successor inherits by engine rule" leaves). Step 13b's Group C names the move. The predecessor's record keeps their pronouns, concept, background vow, and setting, which nothing reads (`models_story.py` → `PredecessorRecord`): the successor's opening and the narrator could tell of them.
 
 **9t.4** A move whose text names its time takes it, such as classic Make Camp's several hours (register "A move's own time is not read").
 
@@ -230,7 +226,7 @@ Rules of the narrator's prompt that came from EdgeTales and decide something in 
 
 **9u.3** The flags, each giving way to what the engine already sends:
 
-- the final scene's "character falls", which also stands on a despair ending, gives way to the move's own outcome text, which already reaches the narrator;
+- the final scene's "character falls", which also stands on a despair ending and on Fated's sacrifice, gives way to the move's own outcome text, which already reaches the narrator;
 - the crisis flag at health or spirit 0 (`ruleset/meters.yaml` → `crisis_at_zero`), from EdgeTales and with no source, and the meters' zero flags WOUNDED, BROKEN, and DEPLETED give way to the Datasworn impacts and the strain the ruleset answers.
 
 The meter level texts of `engine/narrator_status_descriptions.yaml` are read with them.
@@ -580,6 +576,7 @@ Finished work in its shortest form; git holds the details, in the commits whose 
 - **9r — Where each rule comes from:** every rule that decides the fiction was read against EdgeTales, the design document, and the books; what lacked a source went to its step and the register, and AUDIT.md's principle 6 keeps it so.
 - **9w, so far:** Reach a Milestone is made without a roll (`docs/ruleset.md`, Moves without a roll), and the `vow_fulfilment` scenario plays a vow to its end on the mock provider (9w.R); the four suspected faults of 9w.0 are fixed.
 - **9x — The documents, shorter and by layer** (CLAUDE.md, Sessions with the user).
+- **18, so far:** the vow abilities (18.1): Fated, Oathbreaker, Lore Hunter, and Sorcerer 2 take effect in play through clauses in yaml, with the engine's rerolls, an asset that counts as an impact, a vow an asset marks, and a stat the player raises (`docs/ruleset.md`, Assets); and the Brain names every bonus an action meets. Only tests hold them; no Elvira run has played one.
 - **9y — The strictest linters and type checkers,** at the user's request: mypy strict with every optional check but `disallow_any_expr`, ruff with every rule, and pylint beside them at their default limits, over `src/`, the tests, and Elvira (CONTRIBUTING.md, Code standards); `disallow_any_expr`, pyright, and pylint's optional extensions stay off, the user's choice (2026-11-10). One strict reader checks every value from yaml, JSON, a save, the AI's answers, and the page's messages where it enters typed code (ARCHITECTURE.md, Typed binding), an AI call's request is built in its SDK's own types (`docs/ai.md`, Provider adapters), and the tests and Elvira read their data the same way (CONTRIBUTING.md, Testing).
 - **9z — Sessions in Claude Code on the laptop:** the sessions work by CLAUDE.md, which imports AGENTS.md and took the roadmap's session rules (CLAUDE.md, Sessions with the user). The gate, which Windows judges differently from Linux in places, is clean on both.
 - **9ab — A keyed scene follows its NPC:** a random event's scene keyed on an NPC who was absorbed into another, or who left at a succession, stopped every later scene test; it now goes over or leaves with the NPC (`docs/gamemaster.md`, Keyed scenes). Threats never leave the game, so their scenes cannot outlive them.

@@ -175,7 +175,7 @@ def resolve_full_menace(game: GameState, result: OutcomeResult) -> list[ThreatEv
     events: list[ThreatEvent] = []
 
     for threat in game.threats:
-        if threat.status != "active" or not threat.menace_full:
+        if threat.status != "active" or not threat.menace_full or game.game_over:
             continue
         vow = vow_against(game, threat)
         if vow is None:

@@ -84,6 +84,9 @@ class RollResult(SerializableMixin):
     result: str
     move: str
     match: bool
+    thrown: list[int]
+    rerolls: dict[str, list[int]]
+    rerolled_by: list[str]
 
 
 @dataclass(kw_only=True)
@@ -96,6 +99,8 @@ class TurnSnapshot(SerializableMixin):
     progress_tracks: list[ProgressTrack] = field(default_factory=list)
     threats: list[ThreatData] = field(default_factory=list)
     impacts: list[str] = field(default_factory=list)
+    discarded_assets: list[str] = field(default_factory=list)
+    stat_raises: int
     backstory: str
     crisis_mode: bool
     end_reason: str
@@ -116,7 +121,6 @@ class TurnSnapshot(SerializableMixin):
 @dataclass(kw_only=True)
 class GameState(SerializableMixin):
     player_name: str
-    character_concept: str
     pronouns: str
     paths: list[str] = field(default_factory=list)
     background_vow: str
@@ -129,6 +133,9 @@ class GameState(SerializableMixin):
     backstory: str
     assets: list[str] = field(default_factory=list)
     asset_abilities: dict[str, list[bool]] = field(default_factory=dict)
+    discarded_assets: list[str] = field(default_factory=list)
+    stat_raises: int
+    stat_raises_spent: int
     progress_tracks: list[ProgressTrack] = field(default_factory=list)
     threats: list[ThreatData] = field(default_factory=list)
     impacts: list[str] = field(default_factory=list)
@@ -161,6 +168,8 @@ class GameState(SerializableMixin):
             progress_tracks=copy.deepcopy(self.progress_tracks),
             threats=copy.deepcopy(self.threats),
             impacts=list(self.impacts),
+            discarded_assets=list(self.discarded_assets),
+            stat_raises=self.stat_raises,
             backstory=self.backstory,
             crisis_mode=self.crisis_mode,
             end_reason=self.end_reason,
@@ -182,6 +191,8 @@ class GameState(SerializableMixin):
         self.progress_tracks = copy.deepcopy(snap.progress_tracks)
         self.threats = copy.deepcopy(snap.threats)
         self.impacts = list(snap.impacts)
+        self.discarded_assets = list(snap.discarded_assets)
+        self.stat_raises = snap.stat_raises
         self.backstory = snap.backstory
         self.crisis_mode = snap.crisis_mode
         self.end_reason = snap.end_reason

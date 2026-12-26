@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     )
     from straightjacket.engine.ruleset.character import CreationData
 
-END_REASONS: tuple[str, ...] = ("death", "despair", "retire")
+END_REASONS: tuple[str, ...] = ("death", "despair", "retire", "sacrifice")
 
 
 def prepare_succession(game: GameState) -> None:
@@ -105,6 +105,9 @@ def _reset_for_successor(
     game.impacts = []
     game.assets = []
     game.asset_abilities = {}
+    game.discarded_assets = []
+    game.stat_raises = 0
+    game.stat_raises_spent = 0
 
     game.progress_tracks = surviving_connection_tracks
 
@@ -121,7 +124,7 @@ def _reset_for_successor(
 def _replace_character_identity(game: GameState, creation: CreationData) -> None:
     pkg = load_package(creation.setting_id)
     take_up_character(game, make_character(creation, pkg), creation, pkg)
-    log(f"[Succession] Successor character: {game.player_name}, concept={game.character_concept!r}, paths={game.paths}")
+    log(f"[Succession] Successor character: {game.player_name}, paths={game.paths}")
 
 
 def start_succession_with_character(
