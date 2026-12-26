@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
@@ -13,6 +13,24 @@ if TYPE_CHECKING:
     from straightjacket.engine.models import GameState
     from straightjacket.engine.ruleset.datasworn import RulesFile
     from straightjacket.engine.setting.packages import SettingPackage
+
+
+@dataclass(frozen=True)
+class CreationData:
+    setting_id: str
+    tone: str
+    player_name: str
+    pronouns: str
+    paths: list[str]
+    backstory: str
+    background_vow: str
+    background_vow_rank: str
+    vow_subject: str
+    stats: dict[str, int]
+    assets: list[str]
+    truths: dict[str, str]
+    wishes: str
+    content_lines: str
 
 
 @dataclass(frozen=True)
@@ -59,32 +77,28 @@ def _check_choices(paths: list[str], assets: list[str], ruleset_id: str) -> None
         raise ValueError(msg)
 
 
-def make_character(creation_data: dict[str, Any], pkg: SettingPackage) -> Character:
-    stats = creation_data["stats"]
-    paths = list(creation_data["paths"])
-    assets = list(creation_data["assets"])
-    background_vow = creation_data["background_vow"]
-    vow_rank = creation_data["background_vow_rank"]
-    validate_stats(stats, pkg.id)
+def make_character(creation: CreationData, pkg: SettingPackage) -> Character:
+    validate_stats(creation.stats, pkg.id)
     ruleset = load_ruleset(pkg.id)
     own = ruleset.setting_file
-    _check_choices(paths, assets, ruleset.id)
-    _validate_assets(assets, pkg, own)
-    paths += [asset_id for asset_id in assets if own.asset("path", asset_id) is not None]
-    assets = [asset_id for asset_id in assets if asset_id not in paths]
+    _check_choices(creation.paths, creation.assets, ruleset.id)
+    _validate_assets(creation.assets, pkg, own)
+    paths = creation.paths + [asset_id for asset_id in creation.assets if own.asset("path", asset_id) is not None]
+    assets = [asset_id for asset_id in creation.assets if asset_id not in paths]
     path_names = _path_names(paths, own)
-    if not background_vow:
-        msg = "creation_data['background_vow'] is empty. The background vow becomes the first vow track."
+    if not creation.background_vow:
+        msg = "The creation data's background_vow is empty. The background vow becomes the first vow track."
         raise ValueError(msg)
+    vow_rank = creation.background_vow_rank
     if vow_rank and vow_rank not in ranks():
         msg = f"Invalid vow rank: '{vow_rank}' (valid: {ranks()})"
         raise ValueError(msg)
     return Character(
-        stats={n: stats[n] for n in stat_descriptions(pkg.id)},
+        stats={n: creation.stats[n] for n in stat_descriptions(pkg.id)},
         paths=paths,
         concept=", ".join(path_names),
         assets=assets,
-        background_vow=background_vow,
+        background_vow=creation.background_vow,
         background_vow_rank=vow_rank,
     )
 

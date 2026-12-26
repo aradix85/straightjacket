@@ -8,6 +8,7 @@ from straightjacket.engine.engine_loader import eng
 from straightjacket.engine.game import setup_common
 from straightjacket.i18n import t
 from straightjacket.web import handlers
+from straightjacket.web.messages import EmptyMessage
 from straightjacket.web.serializers import build_narrative_status
 from straightjacket.web.session import new_session
 from tests._helpers import make_act, make_blueprint, make_game_state
@@ -26,7 +27,7 @@ def test_a_failed_chapter_opening_leaves_the_game_as_it_was(monkeypatch: pytest.
     before = session.game.to_dict()
     ws = RecordingWebSocket()
 
-    asyncio.run(handlers.handle_new_chapter(session, ws, {}))
+    asyncio.run(handlers.handle_new_chapter(session, ws, EmptyMessage()))
 
     assert session.game.to_dict() == before
     assert ws.sent[-1]["type"] == "error"
@@ -43,7 +44,7 @@ def test_a_fault_outside_the_ai_calls_is_not_swallowed_by_the_handler(monkeypatc
     session.game = make_game_state(player_name="Aria", setting_id="starforged")
 
     with pytest.raises(KeyError, match="broken succession"):
-        asyncio.run(handlers.handle_retire(session, RecordingWebSocket(), {}))
+        asyncio.run(handlers.handle_retire(session, RecordingWebSocket(), EmptyMessage()))
     assert session.processing is False
 
 

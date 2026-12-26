@@ -21,6 +21,7 @@ What Datasworn does not carry lives in the ruleset layer's yaml (`ruleset/`): th
 Creation is driven by the Datasworn data of the setting and its ruleset, with no AI call.
 
 - The client receives the options from `web/serializers.py` → `build_creation_options`; the setting's `creation_flow` decides which it offers.
+- The player's choices come back as `ruleset/character.py` → `CreationData`, whose types the server checks before the game starts (ARCHITECTURE.md, Typed binding).
 - `ruleset/character.py` → `make_character` checks and builds what the ruleset decides of the character:
   - its stats, with the array of `ruleset/stats.yaml` (`docs/ruleset.md`, Stats);
   - its paths, from which its concept is named;

@@ -18,6 +18,5 @@ succession.predecessor_history: '{name} carried the story for {chapters} chapter
 
 succession.error_no_pending: 'No succession is pending. Cannot complete character creation.'
 succession.error_already_pending: 'A succession is already in progress. Complete or cancel it before starting another.'
-succession.error_creation_data_malformed: 'Character data is missing or malformed.'
 
 succession.starting: 'Bringing the new protagonist into the world...'

@@ -26,6 +26,7 @@ from straightjacket.engine.ruleset.succession import (
     seed_successor_legacy,
     threads_for_successor,
 )
+from straightjacket.engine.serialization import serialize
 from straightjacket.web.serializers import build_succession_summary
 from tests._creation import (
     OPENING_TEXT,
@@ -49,6 +50,7 @@ from tests._helpers import (
 
 if TYPE_CHECKING:
     from straightjacket.engine.models import GameState, NpcData, ProgressTrack, TurnSnapshot
+    from straightjacket.engine.ruleset.character import CreationData
 
 
 @pytest.fixture(name="aria")
@@ -370,14 +372,11 @@ def test_pending_succession_serialises_through_to_dict(aria: GameState) -> None:
     assert fresh.pending_succession is True
 
 
-def _successor(**changes: Any) -> dict[str, Any]:
-    return {
-        **creation_data("classic", stats=(3, 2, 2, 1, 1), player_name="Bryn", background_vow="carry on the work"),
-        **changes,
-    }
+def _successor(*, player_name: str = "Bryn", background_vow: str = "carry on the work") -> CreationData:
+    return creation_data("classic", stats=(3, 2, 2, 1, 1), player_name=player_name, background_vow=background_vow)
 
 
-def _succeed(game: GameState, creation: dict[str, Any]) -> str:
+def _succeed(game: GameState, creation: CreationData) -> str:
     game.end_reason = "death"
     prepare_succession(game)
     provider = OpeningProvider([("Mara Voss", "A ferrywoman.", "neutral")], "Memorial")
@@ -420,13 +419,6 @@ def test_a_successors_characters_list_holds_only_who_is_still_there(aria: GameSt
     assert all(entry.id in npc_ids for entry in aria.narrative.characters_list)
 
 
-@pytest.mark.parametrize("missing", ["player_name", "pronouns", "background_vow", "paths", "backstory"])
-def test_a_successor_without_a_field_of_its_creation_raises(aria: GameState, missing: str) -> None:
-    creation = {k: v for k, v in _successor().items() if k != missing}
-    with pytest.raises(KeyError, match=missing):
-        _succeed(aria, creation)
-
-
 @pytest.mark.parametrize("empty_field", ["background_vow", "player_name"])
 def test_a_successor_with_an_empty_name_or_vow_raises(aria: GameState, empty_field: str) -> None:
     with pytest.raises(ValueError, match=empty_field):
@@ -436,7 +428,7 @@ def test_a_successor_with_an_empty_name_or_vow_raises(aria: GameState, empty_fie
 def test_start_succession_without_pending_raises(aria: GameState) -> None:
     provider = TurnProvider()
     with pytest.raises(ValueError, match="pending_succession"):
-        start_succession_with_character(provider, aria, {})
+        start_succession_with_character(provider, aria, _successor())
     assert not provider.calls
 
 
@@ -446,7 +438,7 @@ def test_start_succession_pending_without_predecessor_raises(aria: GameState) ->
 
     provider = TurnProvider()
     with pytest.raises(ValueError, match="predecessors"):
-        start_succession_with_character(provider, aria, {})
+        start_succession_with_character(provider, aria, _successor())
     assert not provider.calls
 
 
@@ -467,15 +459,15 @@ def test_succession_summary_renders_narrative_text(aria: GameState) -> None:
     aria.campaign.predecessors = [record]
 
     summary = build_succession_summary(aria)
-    assert summary["title"]
-    assert "Aria" in summary["headline"]
-    assert "Aria" in summary["history"]
-    quests, bonds, discoveries = summary["inheritance"]
+    assert summary.title
+    assert "Aria" in summary.headline
+    assert "Aria" in summary.history
+    quests, bonds, discoveries = summary.inheritance
     assert "live on in full" in quests
     assert "quests" in quests
     assert "carry forward in part" in bonds
     assert "fade" in discoveries
-    assert set(summary) == {"title", "headline", "history", "inheritance"}
+    assert set(serialize(summary)) == {"title", "headline", "history", "inheritance"}
 
 
 def test_a_successors_opening_registers_its_people_at_the_engines_time(aria: GameState) -> None:

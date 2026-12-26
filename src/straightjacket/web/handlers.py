@@ -1,7 +1,6 @@
 import asyncio
 import copy
 from concurrent.futures import Future
-from typing import Any
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
@@ -34,8 +33,17 @@ from straightjacket.engine.persistence import (
     save_game,
 )
 from straightjacket.engine.ruleset.legacy import advance_asset, advance_cost
+from straightjacket.engine.serialization import serialize
 from straightjacket.engine.user_management import InvalidNameError, create_user, delete_user, list_users
 from straightjacket.i18n import t
+from straightjacket.web.messages import (
+    AdvanceMessage,
+    BurnMessage,
+    CreationMessage,
+    EmptyMessage,
+    NameMessage,
+    TextMessage,
+)
 from straightjacket.web.serializers import (
     build_creation_options,
     build_narrative_status,
@@ -47,33 +55,27 @@ from straightjacket.web.serializers import (
 from straightjacket.web.session import Session
 
 
-async def _send(ws: WebSocket, msg: dict[str, Any]) -> None:
+async def _send(ws: WebSocket, msg: dict[str, object]) -> None:
     try:
         await ws.send_json(msg)
     except (WebSocketDisconnect, RuntimeError, OSError) as e:
         log(f"[Web] _send on dead ws ({msg['type']}): {e}", level="debug")
 
 
-def _text(msg: dict[str, Any], key: str) -> str:
-    value = msg.get(key)
-    return value.strip() if isinstance(value, str) else ""
+async def _required(ws: WebSocket, value: str, error_key: str) -> str | None:
+    if stripped := value.strip():
+        return stripped
+    await _send(ws, {"type": "error", "text": t(error_key)})
+    return None
 
 
-async def _require_str(ws: WebSocket, msg: dict[str, Any], key: str, error_key: str) -> str | None:
-    value = _text(msg, key)
-    if not value:
-        await _send(ws, {"type": "error", "text": t(error_key)})
-        return None
-    return value
-
-
-def _player_selected_message(session: Session) -> dict[str, Any]:
+def _player_selected_message(session: Session) -> dict[str, object]:
     if session.game is None:
         return {
             "type": "player_selected",
             "name": session.player,
             "has_game": False,
-            "creation_options": build_creation_options(),
+            "creation_options": serialize(build_creation_options()),
         }
     messages = [m.to_dict() for m in session.chat_messages]
     return {"type": "player_selected", "name": session.player, "has_game": True, "messages": messages}
@@ -113,13 +115,13 @@ def _narration_stream(ws: WebSocket, game: GameState) -> tuple[SentenceStream, l
     return SentenceStream(on_sentence), pending
 
 
-async def handle_list_players(_session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_list_players(_session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     players = [u["name"] for u in list_users()]
     await _send(ws, {"type": "players_list", "players": players})
 
 
-async def handle_create_player(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
-    name = await _require_str(ws, msg, "name", "error.empty_player_name")
+async def handle_create_player(session: Session, ws: WebSocket, msg: NameMessage) -> None:
+    name = await _required(ws, msg.name, "error.empty_player_name")
     if name is None:
         return
     try:
@@ -128,11 +130,11 @@ async def handle_create_player(session: Session, ws: WebSocket, msg: dict[str, A
         log(f"[User] {e}", level="warning")
         await _send(ws, {"type": "error", "text": t("error.invalid_name")})
         return
-    await handle_select_player(session, ws, {"name": name})
+    await handle_select_player(session, ws, NameMessage(name=name))
 
 
-async def handle_select_player(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
-    name = await _require_str(ws, msg, "name", "error.no_player_name")
+async def handle_select_player(session: Session, ws: WebSocket, msg: NameMessage) -> None:
+    name = await _required(ws, msg.name, "error.no_player_name")
     if name is None:
         return
 
@@ -150,15 +152,15 @@ async def handle_select_player(session: Session, ws: WebSocket, msg: dict[str, A
     await send_player_selected(session, ws)
 
 
-async def handle_delete_player(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
-    name = await _require_str(ws, msg, "name", "error.no_player_name")
+async def handle_delete_player(session: Session, ws: WebSocket, msg: NameMessage) -> None:
+    name = await _required(ws, msg.name, "error.no_player_name")
     if name is None:
         return
     delete_user(name)
     if session.player == name:
         session.player = ""
         session.clear_game()
-    await handle_list_players(session, ws, msg)
+    await handle_list_players(session, ws, EmptyMessage())
 
 
 def _error_text(e: Exception) -> str:
@@ -170,19 +172,15 @@ async def _report_failure(ws: WebSocket, what: str, e: Exception) -> None:
     await _send(ws, {"type": "error", "text": f"{_error_text(e)} {t('error.nothing_changed')}"})
 
 
-async def handle_start_game(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_start_game(session: Session, ws: WebSocket, msg: CreationMessage) -> None:
     if session.processing:
         await _send(ws, {"type": "error", "text": t("game.still_processing")})
-        return
-    creation_data = msg.get("creation_data")
-    if not isinstance(creation_data, dict):
-        await _send(ws, {"type": "error", "text": t("succession.error_creation_data_malformed")})
         return
     session.processing = True
     try:
         await _send(ws, {"type": "status", "text": t("creation.world_awakens")})
         try:
-            game, narration = await asyncio.to_thread(start_new_game, get_provider(), creation_data)
+            game, narration = await asyncio.to_thread(start_new_game, get_provider(), msg.creation_data)
         except Exception as e:
             await _report_failure(ws, "start_game", e)
             return
@@ -218,7 +216,7 @@ async def _offer_burn(session: Session, ws: WebSocket, offer: BurnOffer) -> None
 
 
 async def _send_game_over(ws: WebSocket, game: GameState) -> None:
-    await _send(ws, {"type": "game_over", "succession": build_succession_summary(game)})
+    await _send(ws, {"type": "game_over", "succession": serialize(build_succession_summary(game))})
 
 
 async def _announce_turn_end(ws: WebSocket, game: GameState) -> None:
@@ -241,7 +239,7 @@ async def _settle_turn_end(session: Session, ws: WebSocket, game: GameState, bur
         await _offer_burn(session, ws, burn_offer)
 
 
-async def handle_player_input(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_player_input(session: Session, ws: WebSocket, msg: TextMessage) -> None:
     if session.processing:
         await _send(ws, {"type": "error", "text": t("game.still_processing")})
         return
@@ -251,7 +249,7 @@ async def handle_player_input(session: Session, ws: WebSocket, msg: dict[str, An
     if session.game.game_over:
         await _send_what_stands(session, ws)
         return
-    text = _text(msg, "text")
+    text = msg.text.strip()
     if not text:
         return
 
@@ -311,13 +309,13 @@ async def handle_player_input(session: Session, ws: WebSocket, msg: dict[str, An
         session.processing = False
 
 
-async def handle_correction(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_correction(session: Session, ws: WebSocket, msg: TextMessage) -> None:
     if session.processing:
         await _send(ws, {"type": "error", "text": t("game.still_processing")})
         return
     if not session.game:
         return
-    text = _text(msg, "text")
+    text = msg.text.strip()
     if not text:
         return
     if session.game.game_over:
@@ -358,18 +356,17 @@ async def handle_correction(session: Session, ws: WebSocket, msg: dict[str, Any]
         session.processing = False
 
 
-async def handle_burn_momentum(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_burn_momentum(session: Session, ws: WebSocket, msg: BurnMessage) -> None:
     if not session.game:
         return
 
-    accept = bool(msg.get("accept"))
     burn = session.pending_burn
     session.pending_burn = None
     game = session.game
 
     if burn is None:
         return
-    if not accept:
+    if not msg.accept:
         await _announce_turn_end(ws, game)
         await _send(ws, {"type": "turn_complete"})
         return
@@ -404,18 +401,18 @@ async def handle_burn_momentum(session: Session, ws: WebSocket, msg: dict[str, A
         session.processing = False
 
 
-async def handle_list_saves(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_list_saves(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.player:
         return
     saves = [info.to_dict() for info in list_saves_with_info(session.player)]
     await _send(ws, {"type": "saves_list", "saves": saves, "default_save": eng().persistence.default_save_name})
 
 
-async def handle_save(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_save(session: Session, ws: WebSocket, msg: NameMessage) -> None:
     if not session.game or not session.player:
         return
 
-    name = await _require_str(ws, msg, "name", "error.invalid_name")
+    name = await _required(ws, msg.name, "error.invalid_name")
     if name is None:
         return
     try:
@@ -427,11 +424,11 @@ async def handle_save(session: Session, ws: WebSocket, msg: dict[str, Any]) -> N
     await _send(ws, {"type": "status", "text": t("actions.saved")})
 
 
-async def handle_load(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_load(session: Session, ws: WebSocket, msg: NameMessage) -> None:
     if not session.player:
         return
 
-    name = _text(msg, "name") or eng().persistence.default_save_name
+    name = msg.name.strip() or eng().persistence.default_save_name
     try:
         game, messages = await asyncio.to_thread(load_game, session.player, name)
     except IncompatibleSaveError as e:
@@ -445,17 +442,17 @@ async def handle_load(session: Session, ws: WebSocket, msg: dict[str, Any]) -> N
     await send_player_selected(session, ws)
 
 
-async def handle_delete_save(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_delete_save(session: Session, ws: WebSocket, msg: NameMessage) -> None:
     if not session.player:
         return
-    name = await _require_str(ws, msg, "name", "error.no_player_name")
+    name = await _required(ws, msg.name, "error.no_player_name")
     if name is None:
         return
     delete_save(session.player, name)
-    await handle_list_saves(session, ws, msg)
+    await handle_list_saves(session, ws, EmptyMessage())
 
 
-async def handle_recap(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_recap(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game or session.processing:
         return
     session.processing = True
@@ -467,7 +464,7 @@ async def handle_recap(session: Session, ws: WebSocket, _msg: dict[str, Any]) ->
         session.processing = False
 
 
-async def handle_status_query(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_status_query(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game:
         await _send(ws, {"type": "status", "text": t("status.no_game")})
         return
@@ -475,7 +472,7 @@ async def handle_status_query(session: Session, ws: WebSocket, _msg: dict[str, A
     await _send(ws, {"type": "status", "text": text})
 
 
-async def handle_tracks_query(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_tracks_query(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game:
         await _send(ws, {"type": "status", "text": t("status.no_game")})
         return
@@ -483,7 +480,7 @@ async def handle_tracks_query(session: Session, ws: WebSocket, _msg: dict[str, A
     await _send(ws, {"type": "status", "text": text})
 
 
-async def handle_threats_query(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_threats_query(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game:
         await _send(ws, {"type": "status", "text": t("status.no_game")})
         return
@@ -491,15 +488,15 @@ async def handle_threats_query(session: Session, ws: WebSocket, _msg: dict[str, 
     await _send(ws, {"type": "status", "text": text})
 
 
-async def handle_advance_asset(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_advance_asset(session: Session, ws: WebSocket, msg: AdvanceMessage) -> None:
     if not session.game:
         await _send(ws, {"type": "status", "text": t("status.no_game")})
         return
 
-    kind = await _require_str(ws, msg, "kind", "advance.usage")
+    kind = await _required(ws, msg.kind, "advance.usage")
     if kind is None:
         return
-    asset_id = await _require_str(ws, msg, "asset_id", "advance.usage")
+    asset_id = await _required(ws, msg.asset_id, "advance.usage")
     if asset_id is None:
         return
     if kind not in {"upgrade", "new"}:
@@ -515,7 +512,7 @@ async def handle_advance_asset(session: Session, ws: WebSocket, msg: dict[str, A
     await _send(ws, {"type": "status", "text": t(msg_key, asset=asset_id, cost=advance_cost(kind))})
 
 
-async def handle_generate_epilogue(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_generate_epilogue(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game or session.processing:
         return
     session.processing = True
@@ -533,14 +530,14 @@ async def handle_generate_epilogue(session: Session, ws: WebSocket, _msg: dict[s
         session.processing = False
 
 
-async def handle_dismiss_epilogue(session: Session, _ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_dismiss_epilogue(session: Session, _ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game:
         return
     session.game.campaign.epilogue_dismissed = True
     await _autosave(session, session.game)
 
 
-async def handle_new_chapter(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_new_chapter(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game or session.processing:
         return
     session.processing = True
@@ -568,7 +565,7 @@ async def handle_new_chapter(session: Session, ws: WebSocket, _msg: dict[str, An
         session.processing = False
 
 
-async def handle_retire(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_retire(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game or session.processing:
         return
     session.processing = True
@@ -586,15 +583,11 @@ async def handle_retire(session: Session, ws: WebSocket, _msg: dict[str, Any]) -
         session.processing = False
 
 
-async def handle_start_succession(session: Session, ws: WebSocket, msg: dict[str, Any]) -> None:
+async def handle_start_succession(session: Session, ws: WebSocket, msg: CreationMessage) -> None:
     if not session.game or session.processing:
         return
     if not session.game.campaign.pending_succession:
         await _send(ws, {"type": "error", "text": t("succession.error_no_pending")})
-        return
-    creation_data = msg.get("creation_data")
-    if not isinstance(creation_data, dict):
-        await _send(ws, {"type": "error", "text": t("succession.error_creation_data_malformed")})
         return
 
     session.processing = True
@@ -602,7 +595,9 @@ async def handle_start_succession(session: Session, ws: WebSocket, msg: dict[str
         await _send(ws, {"type": "status", "text": t("succession.starting")})
         game = copy.deepcopy(session.game)
         try:
-            narration = await asyncio.to_thread(start_succession_with_character, get_provider(), game, creation_data)
+            narration = await asyncio.to_thread(
+                start_succession_with_character, get_provider(), game, msg.creation_data
+            )
         except Exception as e:
             await _report_failure(ws, "succession", e)
             return
@@ -620,7 +615,7 @@ async def handle_start_succession(session: Session, ws: WebSocket, msg: dict[str
         session.processing = False
 
 
-async def handle_request_succession_creation(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_request_succession_creation(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game:
         await _send(ws, {"type": "error", "text": t("error.no_active_game")})
         return
@@ -631,13 +626,13 @@ async def handle_request_succession_creation(session: Session, ws: WebSocket, _m
         ws,
         {
             "type": "succession_creation_options",
-            "creation_options": build_creation_options(),
+            "creation_options": serialize(build_creation_options()),
             "current_setting_id": session.game.setting_id,
         },
     )
 
 
-async def handle_debug_state(session: Session, ws: WebSocket, _msg: dict[str, Any]) -> None:
+async def handle_debug_state(session: Session, ws: WebSocket, _msg: EmptyMessage) -> None:
     if not session.game:
         await _send(ws, {"type": "debug_state", "data": None})
         return

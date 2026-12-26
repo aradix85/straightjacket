@@ -10,6 +10,7 @@ from straightjacket.engine.ai.provider_base import AIResponse
 from straightjacket.engine.game import start_new_game, turn
 from straightjacket.engine.models import RollResult
 from straightjacket.engine.ruleset import make_move
+from straightjacket.engine.ruleset.character import CreationData
 from straightjacket.engine.setting.packages import load_package
 from tests._helpers import make_scene_setup, schema_of
 from tests._mocks import ScriptedProvider
@@ -182,23 +183,23 @@ def force_result(monkeypatch: pytest.MonkeyPatch, result: str) -> None:
 
 def creation_data(
     setting_id: str, *, stats: tuple[int, int, int, int, int], player_name: str, background_vow: str
-) -> dict[str, Any]:
-    return {
-        "setting_id": setting_id,
-        "tone": load_package(setting_id).default_tone,
-        "stats": dict(zip(STAT_ORDER, stats, strict=True)),
-        "player_name": player_name,
-        "pronouns": "she/her",
-        "background_vow": background_vow,
-        "paths": [],
-        "backstory": "",
-        "background_vow_rank": "",
-        "vow_subject": "",
-        "assets": [],
-        "truths": {},
-        "wishes": "",
-        "content_lines": "",
-    }
+) -> CreationData:
+    return CreationData(
+        setting_id=setting_id,
+        tone=load_package(setting_id).default_tone,
+        stats=dict(zip(STAT_ORDER, stats, strict=True)),
+        player_name=player_name,
+        pronouns="she/her",
+        background_vow=background_vow,
+        paths=[],
+        backstory="",
+        background_vow_rank="",
+        vow_subject="",
+        assets=[],
+        truths={},
+        wishes="",
+        content_lines="",
+    )
 
 
 def create_game(

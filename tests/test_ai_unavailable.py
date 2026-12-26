@@ -9,6 +9,7 @@ from straightjacket.engine.game import process_turn
 from straightjacket.engine.game.finalization import narrate_scene
 from straightjacket.i18n import t
 from straightjacket.web import handlers
+from straightjacket.web.messages import TextMessage
 from straightjacket.web.session import new_session
 from tests._creation import TurnProvider, brain_answer, correction_answer, force_result, library_game
 from tests._helpers import make_game_state, state_op_answer
@@ -44,7 +45,7 @@ def test_a_failed_turn_is_rolled_back_and_reported(monkeypatch: pytest.MonkeyPat
     force_result(monkeypatch, "MISS")
     monkeypatch.setattr(handlers, "get_provider", lambda: _NarratorDown(brain_answer()))
 
-    asyncio.run(handlers.handle_player_input(session, ws, {"text": "I leap the gorge"}))
+    asyncio.run(handlers.handle_player_input(session, ws, TextMessage(text="I leap the gorge")))
 
     assert game.to_dict() == before
     assert {"type": "error", "text": f"{t('error.ai_unavailable')} {t('error.nothing_changed')}"} in ws.sent
@@ -67,6 +68,8 @@ def test_a_failed_state_correction_is_rolled_back_with_its_backstory(monkeypatch
     )
     monkeypatch.setattr(handlers, "get_provider", lambda: provider)
 
-    asyncio.run(handlers.handle_correction(session, RecordingWebSocket(), {"text": "## I was raised by wolves"}))
+    asyncio.run(
+        handlers.handle_correction(session, RecordingWebSocket(), TextMessage(text="## I was raised by wolves"))
+    )
 
     assert game.to_dict() == before

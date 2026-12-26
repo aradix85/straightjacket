@@ -1,10 +1,11 @@
-from typing import Any
+from dataclasses import replace
 
 import pytest
 
 from straightjacket.engine.game import process_turn
 from straightjacket.engine.game.game_start import start_new_game
 from straightjacket.engine.models import GameState
+from straightjacket.engine.ruleset.character import CreationData
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.progress import ranks
 from tests._creation import (
@@ -23,12 +24,11 @@ def _provider() -> OpeningProvider:
     return OpeningProvider([], "Drift Station")
 
 
-def _creation() -> dict[str, Any]:
+def _creation() -> CreationData:
     creation = creation_data(
         "starforged", stats=(3, 2, 2, 1, 1), player_name="Aria", background_vow="Find the lost archive"
     )
-    creation["background_vow_rank"] = "epic"
-    return creation
+    return replace(creation, background_vow_rank="epic")
 
 
 def test_start_new_game_happy_path() -> None:
@@ -45,24 +45,21 @@ def test_start_new_game_happy_path() -> None:
 
 def test_start_new_game_empty_background_vow_raises() -> None:
     provider = _provider()
-    creation = _creation()
-    creation["background_vow"] = ""
+    creation = replace(_creation(), background_vow="")
     with pytest.raises(ValueError, match="background_vow"):
         start_new_game(provider, creation)
 
 
 def test_start_new_game_empty_player_name_raises() -> None:
     provider = _provider()
-    creation = _creation()
-    creation["player_name"] = ""
+    creation = replace(_creation(), player_name="")
     with pytest.raises(ValueError, match="player_name"):
         start_new_game(provider, creation)
 
 
 def test_start_new_game_invalid_stats_raises() -> None:
     provider = _provider()
-    creation = _creation()
-    creation["stats"] = {"edge": 1, "heart": 1, "iron": 1, "shadow": 1, "wits": 1}
+    creation = replace(_creation(), stats={"edge": 1, "heart": 1, "iron": 1, "shadow": 1, "wits": 1})
     with pytest.raises(ValueError, match="must take"):
         start_new_game(provider, creation)
 
@@ -91,8 +88,7 @@ def test_start_new_game_seeds_thread_for_vow() -> None:
 
 def test_start_new_game_keeps_the_content_lines() -> None:
     provider = _provider()
-    creation = _creation()
-    creation["content_lines"] = "no spiders, no body horror"
+    creation = replace(_creation(), content_lines="no spiders, no body horror")
     game, _ = start_new_game(provider, creation)
     assert game.preferences.content_lines == "no spiders, no body horror"
 

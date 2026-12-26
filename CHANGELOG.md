@@ -8,6 +8,16 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.26.0] — 2026-12-26
+
+The web layer typed, roadmap 9y.3f. A message the page sends was a dict of any value, read by its keys in each handler, which took a field of another type as empty or as true, and the creation data entered the game as such a dict. Each message is now read before any handler runs, by the reader that binds the configuration, into its dataclass in `web/messages.py`, and the creation data into `ruleset/character.py` → `CreationData`, which character creation, a new game, and a succession take (ARCHITECTURE.md, Typed binding).
+
+- A message with a field missing, unknown, or of another type is refused as malformed and changes nothing, and the log names the value by its path. So is a text frame that is no JSON, or JSON that is no object, which ended the connection with an error (read in the old code); the connection now stays. A binary frame still ends it, as before, and an empty `type` is now answered as an unknown type rather than as malformed. The malformed-message text says what it covers, and the text for malformed creation data is gone, since neither of its two readers is left.
+- What the server sends back is typed: the creation options and the succession summary are dataclasses, written by `serialize`. A truth's option is the setting's own `TruthOption`, which pylint found copied.
+- Elvira's character roll returns a `CreationData`, which her WebSocket mode sends as JSON.
+
+Measured: a script held the old serializers against the new: the creation options of the three playable settings, and the succession summary for each of the three endings, as the page receives them, alike, where a control that emptied one list of truths differed. mypy's `disallow_any_explicit` finds 235 errors where it found 280, none of them in `src/`. Quality gate: 2073 tests, coverage 96.40% to 96.41%, mypy clean on 280 files, on Windows and with `--platform linux`, pylint clean, ruff clean on every rule outside the ignores. A sub-agent checked the release; what it found is fixed, among it a test that a handler's own error is not taken for a malformed message. Save format unchanged. No Elvira run: what the page sends plays as it did.
+
 ## [2026.12.22.3] — 2026-12-22
 
 The Director's answer is no longer written to the prompt cache. Measured per call over three turns on Opus 5.6: the narrator reads its fixed rules back every turn, but the Director's second call wrote 1,000 to 1,500 tokens each time, at twice the input price, and never read them, because its schema, which names the NPCs of the scene, goes before the system prompt. A call now says so with `cached_system_prefix=None`. The Brain read its prefix back on one of two later turns; whether that pays over a whole game is not known yet, so the `[TOKENS]` log line now also names what a call wrote.

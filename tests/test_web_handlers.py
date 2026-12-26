@@ -35,8 +35,16 @@ from straightjacket.web.handlers import (
     handle_threats_query,
     handle_tracks_query,
 )
+from straightjacket.web.messages import (
+    AdvanceMessage,
+    BurnMessage,
+    CreationMessage,
+    EmptyMessage,
+    NameMessage,
+    TextMessage,
+)
 from straightjacket.web.session import Session, new_session
-from tests._creation import TurnProvider, brain_answer, force_result, library_game
+from tests._creation import TurnProvider, brain_answer, creation_data, force_result, library_game
 from tests._helpers import make_game_state, use_users_dir
 from tests._mocks import DroppedWebSocket, RecordingWebSocket
 
@@ -62,49 +70,49 @@ def fixture_users(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 
 def test_a_new_players_name_is_trimmed(session: Session, fake_ws: RecordingWebSocket, users: Path) -> None:
-    _run(handle_create_player(session, fake_ws, {"name": "  Alice  "}))
+    _run(handle_create_player(session, fake_ws, NameMessage(name="  Alice  ")))
     selected = next(m for m in fake_ws.sent if m["type"] == "player_selected")
     assert selected["name"] == "Alice"
     assert [p.name for p in users.iterdir()] == ["Alice"]
 
 
-@pytest.mark.parametrize("msg", [{}, {"name": 42}, {"name": "   "}, {"name": ""}])
+@pytest.mark.parametrize("name", ["   ", ""])
 def test_a_new_player_without_a_name_is_refused(
-    session: Session, fake_ws: RecordingWebSocket, users: Path, msg: dict[str, object]
+    session: Session, fake_ws: RecordingWebSocket, users: Path, name: str
 ) -> None:
-    _run(handle_create_player(session, fake_ws, msg))
+    _run(handle_create_player(session, fake_ws, NameMessage(name=name)))
     assert fake_ws.sent == [{"type": "error", "text": t("error.empty_player_name")}]
     assert not list(users.iterdir())
 
 
 @pytest.mark.usefixtures("users")
 def test_a_closed_connection_ends_a_handler_quietly(session: Session) -> None:
-    _run(handle_list_players(session, DroppedWebSocket(), {}))
+    _run(handle_list_players(session, DroppedWebSocket(), EmptyMessage()))
 
 
 @pytest.mark.usefixtures("users")
 def test_handle_list_players_returns_list(session: Session, fake_ws: RecordingWebSocket) -> None:
-    _run(handle_list_players(session, fake_ws, {}))
+    _run(handle_list_players(session, fake_ws, EmptyMessage()))
     assert len(fake_ws.sent) == 1
     assert fake_ws.sent[0]["type"] == "players_list"
     assert isinstance(fake_ws.sent[0]["players"], list)
 
 
-def test_handle_select_player_missing_name_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
-    _run(handle_select_player(session, fake_ws, {}))
-    assert any(m["type"] == "error" for m in fake_ws.sent)
+def test_selecting_a_player_without_a_name_is_refused(session: Session, fake_ws: RecordingWebSocket) -> None:
+    _run(handle_select_player(session, fake_ws, NameMessage(name=" ")))
+    assert fake_ws.sent == [{"type": "error", "text": t("error.no_player_name")}]
 
 
 @pytest.mark.usefixtures("users")
 def test_a_refused_player_name_leaves_the_session_as_it_was(session: Session, fake_ws: RecordingWebSocket) -> None:
     with pytest.raises(InvalidNameError):
-        _run(handle_select_player(session, fake_ws, {"name": "../elsewhere"}))
+        _run(handle_select_player(session, fake_ws, NameMessage(name="../elsewhere")))
     assert (session.player, fake_ws.sent) == (new_session().player, [])
 
 
 @pytest.mark.usefixtures("users")
 def test_handle_select_player_no_game_returns_creation_options(session: Session, fake_ws: RecordingWebSocket) -> None:
-    _run(handle_select_player(session, fake_ws, {"name": "Alice"}))
+    _run(handle_select_player(session, fake_ws, NameMessage(name="Alice")))
     selected = next(m for m in fake_ws.sent if m["type"] == "player_selected")
     assert selected["has_game"] is False
     assert "creation_options" in selected
@@ -121,78 +129,79 @@ def test_handle_select_player_with_an_incompatible_save_offers_a_new_game(
     data["game_state"]["resources"].pop("next_move_bonus")
     path.write_text(json.dumps(data), encoding="utf-8")
 
-    _run(handle_select_player(session, fake_ws, {"name": "Alice"}))
+    _run(handle_select_player(session, fake_ws, NameMessage(name="Alice")))
     assert {"type": "error", "text": t("actions.save_incompatible")} in fake_ws.sent
     selected = next(m for m in fake_ws.sent if m["type"] == "player_selected")
     assert selected["has_game"] is False
     assert "creation_options" in selected
 
 
+def _creation_message() -> CreationMessage:
+    return CreationMessage(
+        creation_data=creation_data("starforged", stats=(3, 2, 2, 1, 1), player_name="Ayla", background_vow="Go on")
+    )
+
+
 def test_handle_start_game_when_processing_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.processing = True
-    _run(handle_start_game(session, fake_ws, {"creation_data": {}}))
-    assert any(m["type"] == "error" for m in fake_ws.sent)
-
-
-def test_handle_start_game_malformed_creation_data_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
-    _run(handle_start_game(session, fake_ws, {"creation_data": "not a dict"}))
+    _run(handle_start_game(session, fake_ws, _creation_message()))
     assert any(m["type"] == "error" for m in fake_ws.sent)
 
 
 def test_handle_player_input_when_processing_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.processing = True
-    _run(handle_player_input(session, fake_ws, {"text": "go north"}))
+    _run(handle_player_input(session, fake_ws, TextMessage(text="go north")))
     assert any(m["type"] == "error" for m in fake_ws.sent)
 
 
 def test_handle_player_input_no_game_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_player_input(session, fake_ws, {"text": "go north"}))
+    _run(handle_player_input(session, fake_ws, TextMessage(text="go north")))
     assert any(m["type"] == "error" for m in fake_ws.sent)
 
 
 def test_handle_player_input_empty_text_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="Test", setting_id="starforged")
-    _run(handle_player_input(session, fake_ws, {"text": "   "}))
+    _run(handle_player_input(session, fake_ws, TextMessage(text="   ")))
     assert fake_ws.sent == []
 
 
 def test_handle_correction_no_game_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_correction(session, fake_ws, {"text": "fix something"}))
+    _run(handle_correction(session, fake_ws, TextMessage(text="fix something")))
     assert fake_ws.sent == []
 
 
 def test_handle_correction_processing_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.processing = True
-    _run(handle_correction(session, fake_ws, {"text": "x"}))
+    _run(handle_correction(session, fake_ws, TextMessage(text="x")))
     assert any(m["type"] == "error" for m in fake_ws.sent)
 
 
 def test_handle_burn_momentum_no_pending_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="X", setting_id="starforged")
     session.pending_burn = None
-    _run(handle_burn_momentum(session, fake_ws, {"accept": True}))
+    _run(handle_burn_momentum(session, fake_ws, BurnMessage(accept=True)))
     assert fake_ws.sent == []
 
 
 def test_handle_save_no_game_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_save(session, fake_ws, {"name": "test"}))
+    _run(handle_save(session, fake_ws, NameMessage(name="test")))
     assert fake_ws.sent == []
 
 
 def test_handle_save_no_player_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="X", setting_id="starforged")
     session.player = ""
-    _run(handle_save(session, fake_ws, {"name": "test"}))
+    _run(handle_save(session, fake_ws, NameMessage(name="test")))
     assert fake_ws.sent == []
 
 
 def test_handle_create_player_invalid_name_is_reported_and_creates_nothing(
     session: Session, fake_ws: RecordingWebSocket, users: Path
 ) -> None:
-    _run(handle_create_player(session, fake_ws, {"name": "D:"}))
+    _run(handle_create_player(session, fake_ws, NameMessage(name="D:")))
     assert fake_ws.sent == [{"type": "error", "text": t("error.invalid_name")}]
     assert not list(users.iterdir())
 
@@ -203,141 +212,141 @@ def test_a_save_under_an_unusable_name_writes_nothing(
 ) -> None:
     session.game = make_game_state(player_name="X", setting_id="starforged")
     session.player = "Alice"
-    _run(handle_save(session, fake_ws, {"name": name}))
+    _run(handle_save(session, fake_ws, NameMessage(name=name)))
     assert fake_ws.sent == [{"type": "error", "text": t("error.invalid_name")}]
     assert not list(users.rglob("*.json"))
 
 
 def test_handle_load_no_player_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.player = ""
-    _run(handle_load(session, fake_ws, {"name": "test"}))
+    _run(handle_load(session, fake_ws, NameMessage(name="test")))
     assert fake_ws.sent == []
 
 
 @pytest.mark.usefixtures("users")
 def test_handle_load_nonexistent_save_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.player = "Alice"
-    _run(handle_load(session, fake_ws, {"name": "nonexistent"}))
+    _run(handle_load(session, fake_ws, NameMessage(name="nonexistent")))
     assert any(m["type"] == "error" for m in fake_ws.sent)
 
 
 def test_handle_delete_save_no_player_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.player = ""
-    _run(handle_delete_save(session, fake_ws, {"name": "x"}))
+    _run(handle_delete_save(session, fake_ws, NameMessage(name="x")))
     assert fake_ws.sent == []
 
 
 def test_handle_recap_no_game_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_recap(session, fake_ws, {}))
+    _run(handle_recap(session, fake_ws, EmptyMessage()))
     assert fake_ws.sent == []
 
 
 def test_handle_status_query_no_game_returns_no_game_status(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_status_query(session, fake_ws, {}))
+    _run(handle_status_query(session, fake_ws, EmptyMessage()))
     assert any(m["type"] == "status" for m in fake_ws.sent)
 
 
 def test_handle_status_query_with_game_returns_status(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="X", setting_id="starforged")
     session.game.world.time_of_day = "evening"
-    _run(handle_status_query(session, fake_ws, {}))
+    _run(handle_status_query(session, fake_ws, EmptyMessage()))
     assert any(m["type"] == "status" for m in fake_ws.sent)
 
 
 def test_handle_tracks_query_no_game_returns_status(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_tracks_query(session, fake_ws, {}))
+    _run(handle_tracks_query(session, fake_ws, EmptyMessage()))
     assert any(m["type"] == "status" for m in fake_ws.sent)
 
 
 def test_handle_threats_query_no_game_returns_status(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_threats_query(session, fake_ws, {}))
+    _run(handle_threats_query(session, fake_ws, EmptyMessage()))
     assert any(m["type"] == "status" for m in fake_ws.sent)
 
 
 def test_handle_advance_asset_no_game_returns_status(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_advance_asset(session, fake_ws, {"asset_id": "x"}))
+    _run(handle_advance_asset(session, fake_ws, AdvanceMessage(kind="", asset_id="x")))
     assert any(m["type"] == "status" for m in fake_ws.sent)
 
 
 def test_a_refused_advance_tells_the_player_why(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="Hero", setting_id="starforged")
     session.game.campaign.xp = 10
-    _run(handle_advance_asset(session, fake_ws, {"kind": "upgrade", "asset_id": "empath"}))
+    _run(handle_advance_asset(session, fake_ws, AdvanceMessage(kind="upgrade", asset_id="empath")))
     assert fake_ws.sent == [{"type": "status", "text": t("advance.not_held", asset="empath")}]
     assert session.game.campaign.xp_spent == 0
 
 
 def test_handle_generate_epilogue_no_game_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_generate_epilogue(session, fake_ws, {}))
+    _run(handle_generate_epilogue(session, fake_ws, EmptyMessage()))
     assert fake_ws.sent == []
 
 
 def test_handle_dismiss_epilogue_no_game_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_dismiss_epilogue(session, fake_ws, {}))
+    _run(handle_dismiss_epilogue(session, fake_ws, EmptyMessage()))
     assert fake_ws.sent == []
 
 
 def test_handle_new_chapter_no_game_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_new_chapter(session, fake_ws, {}))
+    _run(handle_new_chapter(session, fake_ws, EmptyMessage()))
     assert fake_ws.sent == []
 
 
 def test_handle_retire_no_game_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_retire(session, fake_ws, {}))
+    _run(handle_retire(session, fake_ws, EmptyMessage()))
     assert fake_ws.sent == []
 
 
 def test_handle_start_succession_no_pending_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="X", setting_id="starforged")
     session.game.campaign.pending_succession = False
-    _run(handle_start_succession(session, fake_ws, {"creation_data": {}}))
-    assert any(m["type"] == "error" for m in fake_ws.sent)
+    _run(handle_start_succession(session, fake_ws, _creation_message()))
+    assert fake_ws.sent == [{"type": "error", "text": t("succession.error_no_pending")}]
 
 
 def test_handle_request_succession_creation_no_game_errors(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_request_succession_creation(session, fake_ws, {}))
+    _run(handle_request_succession_creation(session, fake_ws, EmptyMessage()))
     assert any(m["type"] == "error" for m in fake_ws.sent)
 
 
 def test_handle_debug_state_no_game_returns_null_data(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = None
-    _run(handle_debug_state(session, fake_ws, {}))
+    _run(handle_debug_state(session, fake_ws, EmptyMessage()))
     assert any(m["type"] == "debug_state" for m in fake_ws.sent)
 
 
 def test_handle_debug_state_with_game_returns_state(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="X", setting_id="starforged")
-    _run(handle_debug_state(session, fake_ws, {}))
+    _run(handle_debug_state(session, fake_ws, EmptyMessage()))
     assert any(m["type"] == "debug_state" for m in fake_ws.sent)
 
 
 @pytest.mark.usefixtures("users")
 def test_handle_list_saves_returns_list(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.player = "Alice"
-    _run(handle_list_saves(session, fake_ws, {}))
+    _run(handle_list_saves(session, fake_ws, EmptyMessage()))
     assert any(m["type"] == "saves_list" for m in fake_ws.sent)
 
 
 def test_handle_list_saves_no_player_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.player = ""
-    _run(handle_list_saves(session, fake_ws, {}))
+    _run(handle_list_saves(session, fake_ws, EmptyMessage()))
     assert fake_ws.sent == []
 
 
 def _play_a_turn(session: Session, ws: RecordingWebSocket, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
     force_result(monkeypatch, "STRONG_HIT")
     monkeypatch.setattr(handlers, "get_provider", lambda: TurnProvider(brain_answer(location_change=None)))
-    _run(handlers.handle_player_input(session, ws, {"text": text}))
+    _run(handlers.handle_player_input(session, ws, TextMessage(text=text)))
     assert ws.sent[-1] == {"type": "turn_complete"}
 
 
@@ -347,12 +356,12 @@ def test_selecting_the_player_after_a_save_as_resumes_the_game_where_it_was_left
 ) -> None:
     session.player = "Kael"
     session.take_game(library_game(), [])
-    _run(handle_save(session, fake_ws, {"name": "Before the vault"}))
+    _run(handle_save(session, fake_ws, NameMessage(name="Before the vault")))
     _play_a_turn(session, fake_ws, monkeypatch, "I slip into the vault")
     assert session.game is not None
     played, scenes_played = session.game.to_dict(), session.game.narrative.scene_count
 
-    _run(handle_select_player(session, fake_ws, {"name": "Kael"}))
+    _run(handle_select_player(session, fake_ws, NameMessage(name="Kael")))
 
     named, _messages = load_game("Kael", "Before the vault")
     assert named is not None
@@ -366,9 +375,9 @@ def test_play_after_loading_a_save_goes_to_the_autosave_and_leaves_that_save_as_
 ) -> None:
     session.player = "Kael"
     session.take_game(library_game(), [])
-    _run(handle_save(session, fake_ws, {"name": "Checkpoint"}))
+    _run(handle_save(session, fake_ws, NameMessage(name="Checkpoint")))
     _play_a_turn(session, fake_ws, monkeypatch, "I slip into the vault")
-    _run(handle_load(session, fake_ws, {"name": "Checkpoint"}))
+    _run(handle_load(session, fake_ws, NameMessage(name="Checkpoint")))
     _play_a_turn(session, fake_ws, monkeypatch, "I climb the shelves instead")
 
     named, _messages = load_game("Kael", "Checkpoint")
@@ -392,7 +401,7 @@ def test_a_correction_with_no_turn_to_correct_is_refused_outside_the_story(
     assert session.game is not None
     before = session.game.to_dict()
 
-    _run(handlers.handle_correction(session, fake_ws, {"text": "I meant the other door"}))
+    _run(handlers.handle_correction(session, fake_ws, TextMessage(text="I meant the other door")))
 
     assert fake_ws.sent == [{"type": "error", "text": t("correction.no_snapshot")}]
     assert (session.chat_messages, session.game.to_dict(), provider.calls) == (opening, before, [])

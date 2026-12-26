@@ -88,7 +88,7 @@ The source lives under `src/straightjacket/`.
 - `engine/tools/` — the Director's tool registry, its tool, and the execution of its tool calls.
 - `engine/game/` — orchestration: the turn, action resolution, shared narration and finalization, momentum burn, game start, chapters, succession, the deferred Director run, and the check at startup (`startup.py`).
 - `engine/correction/` — the `##` correction: the analysis call, the replay of a misread input, and state patches with re-narration.
-- `web/` — the Starlette server, one handler per WebSocket message, session state, serializers that turn game state into client JSON, and the single-page client `web/static/index.html`.
+- `web/` — the Starlette server, the messages the page sends (`messages.py`) with one handler for each, session state, serializers that turn game state into client JSON, and the single-page client `web/static/index.html`.
 
 Beside them, `i18n.py` serves user-facing strings, which any layer may import.
 
@@ -143,6 +143,7 @@ Each loader merges its directory and raises on a key that two files define. Code
 - A block whose keys are themselves domain content, such as move names or dispositions, is a mapping, which extends without a Python change.
 - The emotions are bound the same way, to `EmotionSettings` in `emotions_loader.py`; the prompts and the strings are text by key, and a value that is no text raises (`yaml_merge.py` → `load_text_dir`).
 - The AI's structured answers are read the same way, each into its dataclass in `models_answers.py` (`docs/ai.md`, Roles).
+- So is every message the page sends, by `web/server.py` → `_read_message` before any handler runs: into its dataclass in `web/messages.py`, the creation data into `ruleset/character.py` → `CreationData`. A message the reader refuses, or a frame that is no JSON object with a `type`, changes nothing: the page is told the message was malformed, and the log names the value by its path, as in `message.start_game.creation_data.stats.edge: expected <class 'int'>, got '3'`, or for a frame that is no JSON the parser's reason. Of what the server sends back, the creation options and the succession summary are dataclasses, written by `serialization.py` → `serialize`; the other messages are dicts built where they are sent.
 - The Mythic and Adventure Crafter data files are bound the same way, each as a whole at its first use: `gamemaster/mythic_data.py` → `MythicData` and `crafters/adventure_crafter.py` → `AdventureCrafterData`. A table of Mythic's that no code reads yet is a field held as it is.
 - A Datasworn file is an external structure that holds far more than the engine reads, so it is not bound whole. `setting/loader.py` reads its oracles and truths into dataclasses and `ruleset/datasworn.py` its assets; the ruleset's readers take the moves, stats, meters, impacts, and special tracks from it. Each value goes through `serialization.py` → `read_key`, which refuses another type than the one asked and names the value by its path.
 - A setting's yaml is parsed in `setting/packages.py`, since a setting inherits what it leaves out (`docs/settings.md`, Inheritance). Its `oracle_paths`, `vocabulary`, and `creation_flow` are bound by `build_strict`, with what the yaml leaves out filled in as absent; a key written without a value raises.

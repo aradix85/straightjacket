@@ -13,6 +13,7 @@ from straightjacket.engine.models import (
     RollResult,
 )
 from straightjacket.engine.persistence import ChatMessage, save_game
+from straightjacket.engine.serialization import serialize
 from straightjacket.engine.user_management import create_user
 from straightjacket.i18n import t
 from straightjacket.web import handlers, server
@@ -23,6 +24,7 @@ from straightjacket.web.serializers import (
 )
 from straightjacket.web.server import app
 from straightjacket.web.session import new_session
+from tests._creation import creation_data
 from tests._helpers import (
     make_act,
     make_blueprint,
@@ -178,12 +180,14 @@ class TestBuildNarrativeStatus:
 class TestBuildCreationOptions:
     @staticmethod
     def test_every_playable_setting_offers_its_paths_by_id_and_title() -> None:
-        settings = build_creation_options()["settings"]
+        settings = build_creation_options().settings
         assert settings
-        assert "delve" not in [s["id"] for s in settings]
+        assert "delve" not in [s.id for s in settings]
         for s in settings:
-            assert all(s[key] for key in ("id", "title", "paths"))
-            assert all(p["id"] and p["title"] for p in s["paths"])
+            assert s.id
+            assert s.title
+            assert s.paths
+            assert all(p.id and p.title for p in s.paths)
 
 
 @pytest.fixture(name="client")
@@ -201,6 +205,13 @@ def _players_in_tmp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     users = tmp_path / "users"
     users.mkdir()
     use_users_dir(monkeypatch, users)
+
+
+@pytest.fixture(name="server_warnings")
+def fixture_server_warnings(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    warnings: list[str] = []
+    monkeypatch.setattr(server, "log", lambda msg, level="info": warnings.append(msg) if level == "warning" else None)
+    return warnings
 
 
 @pytest.mark.usefixtures("_fresh_session")
@@ -265,6 +276,32 @@ class TestWebSocket:
             ws2.receive_json()
 
     @staticmethod
+    @pytest.mark.parametrize(
+        ("frame", "why"),
+        [
+            ("not json", "Expecting value"),
+            ("[1, 2]", "message: expected dict, got list"),
+            ('{"name": "x"}', "message.type: expected str, got NoneType"),
+            ('{"type": "create_player"}', "message.create_player: missing keys ['name']"),
+            ('{"type": "create_player", "name": 42}', "message.create_player.name: expected <class 'str'>, got 42"),
+            ('{"type": "create_player", "name": "x", "admin": true}', "message.create_player: unknown keys ['admin']"),
+            ('{"type": "burn_momentum", "accept": 1}', "message.burn_momentum.accept: expected <class 'bool'>, got 1"),
+        ],
+    )
+    def test_a_malformed_message_is_refused_by_what_is_wrong_and_the_connection_stays(
+        client: TestClient, server_warnings: list[str], frame: str, why: str
+    ) -> None:
+        with client.websocket_connect("/ws") as ws:
+            ws.receive_json()
+            players = ws.receive_json()
+            ws.send_text(frame)
+            assert ws.receive_json() == {"type": "error", "text": t("error.malformed_message")}
+            ws.send_json({"type": "list_players"})
+            assert ws.receive_json() == players
+        assert len(server_warnings) == 1
+        assert why in server_warnings[0]
+
+    @staticmethod
     def test_an_unexpected_handler_error_is_reported_and_the_connection_stays(
         client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -282,6 +319,18 @@ class TestWebSocket:
             assert ws.receive_json() == {"type": "error", "text": t("error.unexpected")}
             ws.send_json({"type": "delete_player", "name": "ws_broken"})
             assert ws.receive_json()["type"] == "players_list"
+
+    @staticmethod
+    def test_a_handlers_own_value_error_is_unexpected_and_not_a_malformed_message(
+        client: TestClient, server_warnings: list[str]
+    ) -> None:
+        with client.websocket_connect("/ws") as ws:
+            ws.receive_json()
+            ws.receive_json()
+            ws.send_json({"type": "select_player", "name": "../elsewhere"})
+            assert ws.receive_json() == {"type": "error", "text": t("error.unexpected")}
+        assert not server_warnings
+        assert not server.active_session.player
 
     @staticmethod
     @pytest.mark.parametrize(
@@ -430,17 +479,27 @@ class TestSuccessionWebSocket:
             assert "creation_options" in msg
             assert msg["current_setting_id"] == "starforged"
 
+    @staticmethod
+    def _successor() -> dict[str, object]:
+        return serialize(
+            creation_data("starforged", stats=(3, 2, 2, 1, 1), player_name="Ayla", background_vow="Find Aria")
+        )
+
     def test_start_succession_without_pending(self, client: TestClient) -> None:
         self._seed_session()
         with client.websocket_connect("/ws") as ws:
             self._drain_initial(ws)
             ws.send_json({"type": "select_player", "name": "ws_succ"})
             ws.receive_json()
-            ws.send_json({"type": "start_succession", "creation_data": {}})
-            msg = ws.receive_json()
-            assert msg["type"] == "error"
+            ws.send_json({"type": "start_succession", "creation_data": self._successor()})
+            assert ws.receive_json() == {"type": "error", "text": t("succession.error_no_pending")}
 
-    def test_start_succession_malformed_creation_data(self, client: TestClient) -> None:
+    def test_malformed_creation_data_is_refused_before_the_successor_takes_over(
+        self, client: TestClient, server_warnings: list[str]
+    ) -> None:
+        wrong_stat = self._successor()
+        wrong_stat["stats"] = {"edge": "3", "heart": 2, "iron": 2, "shadow": 1, "wits": 1}
+        missing_vow = {key: value for key, value in self._successor().items() if key != "background_vow"}
         self._seed_session()
         with client.websocket_connect("/ws") as ws:
             self._drain_initial(ws)
@@ -449,13 +508,20 @@ class TestSuccessionWebSocket:
             ws.send_json({"type": "retire"})
             ws.receive_json()
 
-            ws.send_json({"type": "start_succession"})
-            msg = ws.receive_json()
-            assert msg["type"] == "error"
+            for creation in (None, "not_a_dict", wrong_stat, missing_vow):
+                fields = {} if creation is None else {"creation_data": creation}
+                ws.send_json({"type": "start_succession", **fields})
+                assert ws.receive_json() == {"type": "error", "text": t("error.malformed_message")}
 
-            ws.send_json({"type": "start_succession", "creation_data": "not_a_dict"})
-            msg = ws.receive_json()
-            assert msg["type"] == "error"
+        game = server.active_session.game
+        assert game is not None
+        assert (game.player_name, game.campaign.pending_succession) == ("Aria", True)
+        assert [w.split(": ", 1)[1] for w in server_warnings] == [
+            "message.start_succession: missing keys ['creation_data']",
+            "message.start_succession.creation_data: expected dict, got str",
+            "message.start_succession.creation_data.stats.edge: expected <class 'int'>, got '3'",
+            "message.start_succession.creation_data: missing keys ['background_vow']",
+        ]
 
 
 def test_highlight_dialog_never_touches_the_markup_it_inserts() -> None:

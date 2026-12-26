@@ -1,18 +1,21 @@
-from typing import Any
+from dataclasses import fields, replace
 
 import pytest
 
 from straightjacket.engine.game.game_start import take_up_character, validate_creation
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.engine_memories import derive_memory_emotion
+from straightjacket.engine.models import GameState
 from straightjacket.engine.prompt_blocks import truths_block
-from straightjacket.engine.ruleset.character import make_character
+from straightjacket.engine.ruleset.character import CreationData, make_character
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
 from straightjacket.engine.ruleset.stats import stat_descriptions, validate_stats
 from straightjacket.engine.ruleset.tracks import swear_background_vow
+from straightjacket.engine.serialization import serialize
+from straightjacket.engine.setting.loader import TruthOption
 from straightjacket.engine.setting.packages import load_package
-from straightjacket.web.serializers import build_creation_options
+from straightjacket.web.serializers import SettingOptions, StatConstraints, build_creation_options
 from tests._creation import create_game
 from tests._helpers import known_asset, make_game_state
 
@@ -101,46 +104,44 @@ def test_setting_creation_flow(setting: str, expected_flags: dict[str, bool]) ->
         assert getattr(flow, flag) is expected
 
 
+def _starforged_options() -> SettingOptions:
+    return next(s for s in build_creation_options().settings if s.id == "starforged")
+
+
 def test_build_creation_options_has_stat_constraints() -> None:
     opts = build_creation_options()
-    assert opts["stat_constraints"] == {"target_sum": 9, "min": 1, "max": 3}
-    assert all(s["stats"] == ["edge", "heart", "iron", "shadow", "wits"] for s in opts["settings"])
+    assert opts.stat_constraints == StatConstraints(target_sum=9, min=1, max=3)
+    assert all(s.stats == ["edge", "heart", "iron", "shadow", "wits"] for s in opts.settings)
 
 
 def test_build_creation_options_has_creation_defaults() -> None:
-    opts = build_creation_options()
-    cd = opts["creation_defaults"]
-    assert cd["pronoun_options"] == ["he/him", "she/her", "they/them"]
-    assert cd["background_vow_default_rank"] == "extreme"
-    assert "epic" in cd["vow_ranks"]
+    cd = build_creation_options().creation_defaults
+    assert cd.pronoun_options == ["he/him", "she/her", "they/them"]
+    assert cd.background_vow_default_rank == "extreme"
+    assert "epic" in cd.vow_ranks
 
 
 def test_build_creation_options_settings_have_truths() -> None:
-    opts = build_creation_options()
-    sf = next(s for s in opts["settings"] if s["id"] == "starforged")
-    assert len(sf["truths"]) > 0
-    assert "options" in sf["truths"][0]
+    sf = _starforged_options()
+    assert sf.truths
+    assert sf.truths[0].options
 
 
 def test_build_creation_options_settings_have_backstory() -> None:
-    opts = build_creation_options()
-    sf = next(s for s in opts["settings"] if s["id"] == "starforged")
-    assert len(sf["backstory_prompts"]) > 0
+    assert _starforged_options().backstory_prompts
 
 
 def test_build_creation_options_settings_have_name_tables() -> None:
-    opts = build_creation_options()
-    sf = next(s for s in opts["settings"] if s["id"] == "starforged")
-    assert list(sf["name_tables"])[:2] == ["given_name", "family_name"]
-    assert len(sf["name_tables"]["given_name"]) > 0
+    sf = _starforged_options()
+    assert list(sf.name_tables)[:2] == ["given_name", "family_name"]
+    assert sf.name_tables["given_name"]
 
 
 def test_every_setting_offers_a_known_tone_as_its_default() -> None:
     opts = build_creation_options()
-    tones = [tone["id"] for tone in opts["tones"]]
-    assert tones == gm().story.tones
-    assert all(tone["label"] != f"tone.{tone['id']}" for tone in opts["tones"])
-    assert {s["id"]: s["default_tone"] for s in opts["settings"]} == {
+    assert [tone.id for tone in opts.tones] == gm().story.tones
+    assert all(tone.label != f"tone.{tone.id}" for tone in opts.tones)
+    assert {s.id: s.default_tone for s in opts.settings} == {
         "classic": "dark_gritty",
         "starforged": "epic_heroic",
         "sundered_isles": "pulp",
@@ -149,14 +150,14 @@ def test_every_setting_offers_a_known_tone_as_its_default() -> None:
 
 def test_build_creation_options_settings_have_starting_assets() -> None:
     opts = build_creation_options()
-    cats = {s["id"]: {a["category"] for a in s["starting_assets"]} for s in opts["settings"]}
+    cats = {s.id: {a.category for a in s.starting_assets} for s in opts.settings}
     assert cats["starforged"] == {"Companion Assets", "Module Assets", "Command Vehicle Assets"}
     assert cats["classic"] == {"Path Assets", "Companion Assets", "Combat Talent Assets", "Ritual Assets"}
 
 
 def test_classic_takes_three_assets_of_any_kind_and_starforged_two_paths_and_one_more() -> None:
     opts = build_creation_options()
-    assert {s["id"]: (s["max_paths"], s["max_starting_assets"]) for s in opts["settings"]} == {
+    assert {s.id: (s.max_paths, s.max_starting_assets) for s in opts.settings} == {
         "classic": (0, 3),
         "starforged": (2, 1),
         "sundered_isles": (2, 1),
@@ -164,14 +165,12 @@ def test_classic_takes_three_assets_of_any_kind_and_starforged_two_paths_and_one
 
 
 def test_build_creation_options_classic_no_backstory() -> None:
-    opts = build_creation_options()
-    cl = next(s for s in opts["settings"] if s["id"] == "classic")
-    assert len(cl["backstory_prompts"]) == 0
+    classic = next(s for s in build_creation_options().settings if s.id == "classic")
+    assert not classic.backstory_prompts
 
 
 def test_build_creation_options_sends_what_the_creation_form_reads() -> None:
-    opts = build_creation_options()
-    sf = next(s for s in opts["settings"] if s["id"] == "starforged")
+    sf = serialize(_starforged_options())
     assert set(sf) == {
         "id",
         "title",
@@ -186,7 +185,7 @@ def test_build_creation_options_sends_what_the_creation_form_reads() -> None:
         "default_tone",
         "stats",
     }
-    assert set(sf["truths"][0]["options"][0]) == {"summary", "description"}
+    assert {f.name for f in fields(TruthOption)} == {"summary", "description"}
 
 
 def test_truths_block_with_truths() -> None:
@@ -202,61 +201,67 @@ def test_truths_block_empty() -> None:
     assert not truths_block(game)
 
 
-_VALID_PAYLOAD = {"player_name": "Kael", "truths": {}, "tone": "pulp"}
+_CREATION = CreationData(
+    setting_id="starforged",
+    tone="pulp",
+    player_name="Kael",
+    pronouns="she/her",
+    paths=[],
+    backstory="Raised on a derelict.",
+    background_vow="Find the lost ship",
+    background_vow_rank="",
+    vow_subject="",
+    stats={"edge": 3, "heart": 2, "iron": 2, "shadow": 1, "wits": 1},
+    assets=[],
+    truths={},
+    wishes="",
+    content_lines="",
+)
 
 
 @pytest.mark.parametrize(
-    ("setting", "payload", "error_match"),
+    ("setting", "creation", "error_match"),
     [
-        ("delve", {"truths": {"x": "y"}}, "does not support truths"),
-        ("starforged", {"tone": "whimsical"}, "Unknown tone"),
-        ("starforged", {"player_name": ""}, "player_name'\\] is empty"),
+        ("delve", replace(_CREATION, truths={"x": "y"}), "does not support truths"),
+        ("starforged", replace(_CREATION, tone="whimsical"), "Unknown tone"),
+        ("starforged", replace(_CREATION, player_name=""), "player_name is empty"),
     ],
 )
-def test_validate_creation_rejects_invalid(setting: str, payload: dict[str, object], error_match: str) -> None:
+def test_validate_creation_rejects_invalid(setting: str, creation: CreationData, error_match: str) -> None:
     pkg = load_package(setting)
     with pytest.raises(ValueError, match=error_match):
-        validate_creation({**_VALID_PAYLOAD, **payload}, pkg)
+        validate_creation(creation, pkg)
 
 
 def test_validate_creation_valid_passes() -> None:
-    validate_creation({**_VALID_PAYLOAD, "truths": {"x": "y"}, "tone": "cozy"}, load_package("starforged"))
-
-
-_CHARACTER = {
-    "stats": {"edge": 3, "heart": 2, "iron": 2, "shadow": 1, "wits": 1},
-    "paths": [],
-    "assets": [],
-    "background_vow": "Find the lost ship",
-    "background_vow_rank": "",
-}
+    validate_creation(replace(_CREATION, truths={"x": "y"}, tone="cozy"), load_package("starforged"))
 
 
 @pytest.mark.parametrize(
-    ("setting", "payload", "error_match"),
+    ("setting", "creation", "error_match"),
     [
-        ("starforged", {"paths": ["a", "b", "c"]}, "Too many paths"),
-        ("starforged", {"paths": ["alchemist"]}, "not among the paths of"),
-        ("starforged", {"assets": ["a", "b"]}, "Too many starting assets"),
-        ("starforged", {"paths": ["ace", "ace"]}, "chosen twice"),
-        ("classic", {"paths": ["alchemist"]}, "Too many paths"),
-        ("classic", {"assets": ["alchemist", "hawk", "archer", "augur"]}, "Too many starting assets"),
-        ("classic", {"assets": ["hawk", "hawk"]}, "chosen twice"),
-        ("starforged", {"assets": ["ace"]}, "not in allowed categories"),
-        ("delve", {"assets": ["ace"]}, "not in allowed categories"),
-        ("starforged", {"background_vow_rank": "legendary"}, "Invalid vow rank"),
-        ("starforged", {"background_vow": ""}, "background_vow'\\] is empty"),
-        ("starforged", {"stats": {"edge": 3}}, "Stats must be"),
+        ("starforged", replace(_CREATION, paths=["a", "b", "c"]), "Too many paths"),
+        ("starforged", replace(_CREATION, paths=["alchemist"]), "not among the paths of"),
+        ("starforged", replace(_CREATION, assets=["a", "b"]), "Too many starting assets"),
+        ("starforged", replace(_CREATION, paths=["ace", "ace"]), "chosen twice"),
+        ("classic", replace(_CREATION, paths=["alchemist"]), "Too many paths"),
+        ("classic", replace(_CREATION, assets=["alchemist", "hawk", "archer", "augur"]), "Too many starting assets"),
+        ("classic", replace(_CREATION, assets=["hawk", "hawk"]), "chosen twice"),
+        ("starforged", replace(_CREATION, assets=["ace"]), "not in allowed categories"),
+        ("delve", replace(_CREATION, assets=["ace"]), "not in allowed categories"),
+        ("starforged", replace(_CREATION, background_vow_rank="legendary"), "Invalid vow rank"),
+        ("starforged", replace(_CREATION, background_vow=""), "background_vow is empty"),
+        ("starforged", replace(_CREATION, stats={"edge": 3}), "Stats must be"),
     ],
 )
-def test_make_character_rejects_invalid(setting: str, payload: dict[str, object], error_match: str) -> None:
+def test_make_character_rejects_invalid(setting: str, creation: CreationData, error_match: str) -> None:
     with pytest.raises(ValueError, match=error_match):
-        make_character({**_CHARACTER, **payload}, load_package(setting))
+        make_character(creation, load_package(setting))
 
 
 def test_a_character_takes_its_concept_from_its_paths() -> None:
     pkg = load_package("starforged")
-    character = make_character({**_CHARACTER, "paths": ["ace", "explorer"], "background_vow_rank": "epic"}, pkg)
+    character = make_character(replace(_CREATION, paths=["ace", "explorer"], background_vow_rank="epic"), pkg)
     own = load_ruleset("starforged").setting_file
     names = [known_asset(own, "path", pid).name for pid in ("ace", "explorer")]
     assert character.concept == ", ".join(names)
@@ -264,22 +269,13 @@ def test_a_character_takes_its_concept_from_its_paths() -> None:
 
 
 def test_a_classic_character_takes_the_paths_among_its_three_assets() -> None:
-    character = make_character({**_CHARACTER, "assets": ["hawk", "alchemist", "archer"]}, load_package("classic"))
+    character = make_character(replace(_CREATION, assets=["hawk", "alchemist", "archer"]), load_package("classic"))
     assert (character.paths, character.assets, character.concept) == (["alchemist"], ["hawk", "archer"], "Alchemist")
 
 
-def _take_up(vow_subject: str) -> Any:
+def _take_up(vow_subject: str) -> GameState:
     pkg = load_package("starforged")
-    creation = {
-        **_CHARACTER,
-        **_VALID_PAYLOAD,
-        "paths": ["ace"],
-        "pronouns": "she/her",
-        "backstory": "Raised on a derelict.",
-        "wishes": "",
-        "content_lines": "",
-        "vow_subject": vow_subject,
-    }
+    creation = replace(_CREATION, paths=["ace"], vow_subject=vow_subject)
     game = make_game_state(player_name="Old")
     take_up_character(game, make_character(creation, pkg), creation, pkg)
     return game
@@ -288,7 +284,7 @@ def _take_up(vow_subject: str) -> Any:
 def test_a_new_game_and_a_successor_take_up_a_character_alike() -> None:
     game = _take_up("my sister")
     assert (game.player_name, game.setting_id, game.paths) == ("Kael", "starforged", ["ace"])
-    assert game.stats == _CHARACTER["stats"]
+    assert game.stats == _CREATION.stats
     assert [t.id for t in game.progress_tracks] == ["vow_background"]
     assert [(c.name, c.entry_type, c.weight) for c in game.narrative.characters_list] == [
         ("my sister", "abstract", gm().random_events.seeded_list_weight)

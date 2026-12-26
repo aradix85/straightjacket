@@ -18,6 +18,7 @@ from straightjacket.engine.ai.api_client import get_provider
 from straightjacket.engine.config_loader import VERSION, cfg
 from straightjacket.engine.game import check_startup
 from straightjacket.engine.models import GameState
+from straightjacket.engine.serialization import serialize
 from straightjacket.web import handlers
 from straightjacket.web.server import app
 from tests.elvira.elvira_bot.ai_helpers import (
@@ -277,8 +278,8 @@ async def _select_player(client: WsClient, settings: SessionSettings) -> dict[st
 
 
 async def _start_game(client: WsClient, settings: SessionSettings) -> str:
-    creation_data = roll_character(settings.game_cfg["setting_id"], settings.game_cfg)
-    await client.send({"type": "start_game", "creation_data": creation_data})
+    creation = roll_character(settings.game_cfg["setting_id"], settings.game_cfg)
+    await client.send({"type": "start_game", "creation_data": serialize(creation)})
     turn_data = await client.collect_turn("narration")
     if turn_data["error"]:
         say(f"[ERROR] start_game: {turn_data['error']}")

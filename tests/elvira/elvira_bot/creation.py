@@ -4,6 +4,7 @@ import random as _random
 from typing import TYPE_CHECKING, Any
 
 from straightjacket.engine.gamemaster.config import gm
+from straightjacket.engine.ruleset.character import CreationData
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
 from straightjacket.engine.ruleset.stats import stat_descriptions, validate_stats
@@ -14,7 +15,7 @@ if TYPE_CHECKING:
     from straightjacket.engine.setting.packages import SettingPackage
 
 
-def roll_character(setting_id: str, game_cfg: dict[str, Any]) -> dict[str, Any]:
+def roll_character(setting_id: str, game_cfg: dict[str, Any]) -> CreationData:
     pkg = load_package(setting_id)
 
     name = _roll_name(pkg, game_cfg)
@@ -42,22 +43,22 @@ def roll_character(setting_id: str, game_cfg: dict[str, Any]) -> dict[str, Any]:
     if assets:
         say(f"[CREATION] Starting assets: {assets}")
 
-    return {
-        "setting_id": setting_id,
-        "tone": pkg.default_tone,
-        "player_name": name,
-        "pronouns": pronouns,
-        "paths": paths,
-        "backstory": backstory,
-        "background_vow": vow,
-        "background_vow_rank": vow_rank,
-        "vow_subject": vow_subject,
-        "stats": stats,
-        "assets": assets,
-        "truths": truths,
-        "wishes": game_cfg.get("wishes", ""),
-        "content_lines": game_cfg.get("content_lines", ""),
-    }
+    return CreationData(
+        setting_id=setting_id,
+        tone=pkg.default_tone,
+        player_name=name,
+        pronouns=pronouns,
+        paths=paths,
+        backstory=backstory,
+        background_vow=vow,
+        background_vow_rank=vow_rank,
+        vow_subject=vow_subject,
+        stats=stats,
+        assets=assets,
+        truths=truths,
+        wishes=game_cfg.get("wishes", ""),
+        content_lines=game_cfg.get("content_lines", ""),
+    )
 
 
 def _roll_name(pkg: SettingPackage, game_cfg: dict[str, Any]) -> str:

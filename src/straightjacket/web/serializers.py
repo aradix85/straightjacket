@@ -1,5 +1,5 @@
 import re
-from typing import Any
+from dataclasses import dataclass
 
 from straightjacket.engine.engine_loader import eng
 from straightjacket.engine.format_utils import describe_by_threshold
@@ -14,6 +14,7 @@ from straightjacket.engine.ruleset.progress import filled_boxes, menace_boxes, r
 from straightjacket.engine.ruleset.stats import stat_descriptions
 from straightjacket.engine.ruleset.threats import active_threats
 from straightjacket.engine.ruleset.tracks import active_tracks
+from straightjacket.engine.setting.loader import TruthOption
 from straightjacket.engine.setting.packages import SettingPackage, list_packages, load_package
 from straightjacket.engine.story_state import get_current_act
 from straightjacket.i18n import t
@@ -146,73 +147,144 @@ def build_threats_status(game: GameState) -> str:
     return "\n".join(lines)
 
 
-def _truth_options(pkg: SettingPackage) -> list[dict[str, Any]]:
+@dataclass(frozen=True)
+class PathChoice:
+    id: str
+    title: str
+
+
+@dataclass(frozen=True)
+class AssetChoice:
+    id: str
+    title: str
+    category: str
+
+
+@dataclass(frozen=True)
+class TruthChoice:
+    id: str
+    name: str
+    options: list[TruthOption]
+
+
+@dataclass(frozen=True)
+class SettingOptions:
+    id: str
+    title: str
+    description: str
+    paths: list[PathChoice]
+    max_paths: int
+    truths: list[TruthChoice]
+    name_tables: dict[str, list[str]]
+    backstory_prompts: list[str]
+    starting_assets: list[AssetChoice]
+    max_starting_assets: int
+    default_tone: str
+    stats: list[str]
+
+
+@dataclass(frozen=True)
+class StatConstraints:
+    target_sum: int
+    min: int
+    max: int
+
+
+@dataclass(frozen=True)
+class CreationDefaults:
+    background_vow_default_rank: str
+    pronoun_options: list[str]
+    vow_ranks: list[str]
+
+
+@dataclass(frozen=True)
+class ToneChoice:
+    id: str
+    label: str
+
+
+@dataclass(frozen=True)
+class CreationOptions:
+    settings: list[SettingOptions]
+    stat_constraints: StatConstraints
+    creation_defaults: CreationDefaults
+    tones: list[ToneChoice]
+
+
+@dataclass(frozen=True)
+class SuccessionSummary:
+    title: str
+    headline: str
+    history: str
+    inheritance: list[str]
+
+
+def _truth_choices(pkg: SettingPackage) -> list[TruthChoice]:
     trunc = eng().truncations
-    truths = []
-    for truth_id, truth in pkg.data.truths().items():
-        options = [
-            {
-                "summary": option.summary[: trunc.prompt_medium],
-                "description": option.description[: trunc.prompt_medium],
-            }
-            for option in truth.options
-        ]
-        truths.append({"id": truth_id, "name": truth.name, "options": options})
-    return truths
+    return [
+        TruthChoice(
+            id=truth_id,
+            name=truth.name,
+            options=[
+                TruthOption(
+                    summary=option.summary[: trunc.prompt_medium],
+                    description=option.description[: trunc.prompt_medium],
+                )
+                for option in truth.options
+            ],
+        )
+        for truth_id, truth in pkg.data.truths().items()
+    ]
 
 
-def _setting_options(pkg_id: str, pkg: SettingPackage) -> dict[str, Any]:
+def _setting_options(pkg_id: str, pkg: SettingPackage) -> SettingOptions:
     ruleset = load_ruleset(pkg_id)
     own = ruleset.setting_file
     flow = pkg.creation_flow
-    return {
-        "id": pkg_id,
-        "title": pkg.title,
-        "description": pkg.description,
-        "paths": [{"id": asset.id.rsplit("/", 1)[-1], "title": asset.name} for asset in own.assets_of("path")],
-        "max_paths": rules().creation.max_paths[ruleset.id],
-        "truths": _truth_options(pkg) if flow.has_truths else [],
-        "name_tables": {
+    return SettingOptions(
+        id=pkg_id,
+        title=pkg.title,
+        description=pkg.description,
+        paths=[PathChoice(id=asset.id.rsplit("/", 1)[-1], title=asset.name) for asset in own.assets_of("path")],
+        max_paths=rules().creation.max_paths[ruleset.id],
+        truths=_truth_choices(pkg) if flow.has_truths else [],
+        name_tables={
             table_id: [row.text for row in table.rows]
             for table_id, table in pkg.name_tables(gm().naming.category).items()
         }
         if flow.has_name_tables
         else {},
-        "backstory_prompts": [row.text for row in pkg.oracle_table(pkg.oracle_paths.backstory).rows]
+        backstory_prompts=[row.text for row in pkg.oracle_table(pkg.oracle_paths.backstory).rows]
         if flow.has_backstory_oracle
         else [],
-        "starting_assets": [
-            {"id": asset.id.rsplit("/", 1)[-1], "title": asset.name, "category": own.assets[cat].name}
+        starting_assets=[
+            AssetChoice(id=asset.id.rsplit("/", 1)[-1], title=asset.name, category=own.assets[cat].name)
             for cat in flow.starting_asset_categories
             for asset in own.assets_of(cat)
         ],
-        "max_starting_assets": rules().creation.max_starting_assets[ruleset.id],
-        "default_tone": pkg.default_tone,
-        "stats": list(stat_descriptions(pkg_id)),
-    }
+        max_starting_assets=rules().creation.max_starting_assets[ruleset.id],
+        default_tone=pkg.default_tone,
+        stats=list(stat_descriptions(pkg_id)),
+    )
 
 
-def build_creation_options() -> dict[str, Any]:
+def build_creation_options() -> CreationOptions:
     settings = [_setting_options(pkg_id, pkg) for pkg_id in list_packages() if (pkg := load_package(pkg_id)).playable]
 
     stat_array = rules().stats.creation_array
-    return {
-        "settings": settings,
-        "stat_constraints": {
-            "target_sum": sum(stat_array),
-            "min": min(stat_array),
-            "max": max(stat_array),
-        },
-        "creation_defaults": {
-            "background_vow_default_rank": rules().creation.background_vow_default_rank,
-            "pronoun_options": rules().creation.pronoun_options,
-            "vow_ranks": ranks(),
-        },
-        "tones": [{"id": tone, "label": t(f"tone.{tone}")} for tone in gm().story.tones],
-    }
+    return CreationOptions(
+        settings=settings,
+        stat_constraints=StatConstraints(target_sum=sum(stat_array), min=min(stat_array), max=max(stat_array)),
+        creation_defaults=CreationDefaults(
+            background_vow_default_rank=rules().creation.background_vow_default_rank,
+            pronoun_options=rules().creation.pronoun_options,
+            vow_ranks=ranks(),
+        ),
+        tones=[ToneChoice(id=tone, label=t(f"tone.{tone}")) for tone in gm().story.tones],
+    )
 
 
-def build_succession_summary(game: GameState) -> dict[str, Any]:
+def build_succession_summary(game: GameState) -> SuccessionSummary:
     record = game.campaign.predecessors[-1]
     end_reason = record.end_reason
     title_key = f"succession.title_{end_reason}"
@@ -226,17 +298,17 @@ def build_succession_summary(game: GameState) -> dict[str, Any]:
         for roll in record.inheritance_rolls
     ]
 
-    return {
-        "title": t(title_key),
-        "headline": t(headline_key, predecessor=record.player_name),
-        "history": t(
+    return SuccessionSummary(
+        title=t(title_key),
+        headline=t(headline_key, predecessor=record.player_name),
+        history=t(
             "succession.predecessor_history",
             name=record.player_name,
             chapters=record.chapters_played,
             scenes=record.scenes_played,
         ),
-        "inheritance": inheritance,
-    }
+        inheritance=inheritance,
+    )
 
 
 _DIALOG_QUOTES = re.compile(

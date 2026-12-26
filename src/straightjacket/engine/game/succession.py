@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from straightjacket.engine.ai.metadata import process_deceased_npcs
 from straightjacket.engine.director import new_guidance
@@ -36,6 +36,7 @@ if TYPE_CHECKING:
         ThreadEntry,
         ThreatData,
     )
+    from straightjacket.engine.ruleset.character import CreationData
 
 END_REASONS: tuple[str, ...] = ("death", "despair", "retire")
 
@@ -116,16 +117,16 @@ def _reset_for_successor(
     )
 
 
-def _replace_character_identity(game: GameState, creation_data: dict[str, Any]) -> None:
-    pkg = load_package(creation_data["setting_id"])
-    take_up_character(game, make_character(creation_data, pkg), creation_data, pkg)
+def _replace_character_identity(game: GameState, creation: CreationData) -> None:
+    pkg = load_package(creation.setting_id)
+    take_up_character(game, make_character(creation, pkg), creation, pkg)
     log(f"[Succession] Successor character: {game.player_name}, concept={game.character_concept!r}, paths={game.paths}")
 
 
 def start_succession_with_character(
     provider: AIProvider,
     game: GameState,
-    creation_data: dict[str, Any],
+    creation: CreationData,
 ) -> str:
     if not game.campaign.pending_succession:
         msg = (
@@ -161,7 +162,7 @@ def start_succession_with_character(
     )
 
     seed_successor_legacy(game, rolls)
-    _replace_character_identity(game, creation_data)
+    _replace_character_identity(game, creation)
 
     _prepare_npcs_for_new_chapter(game)
 

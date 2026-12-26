@@ -4,7 +4,7 @@ error.invalid_name: That name cannot be used as a file name. Try a name with onl
 error.no_active_game: No active game.
 error.rate_limited: Rate limited. Please slow down.
 error.unknown_msg_type: "Unknown message type: {msg_type}"
-error.malformed_message: "Malformed message: missing or invalid 'type' field."
+error.malformed_message: "Malformed message: a field is missing, unknown, or of the wrong type. Nothing changed."
 error.ai_unavailable: The narrator could not be reached.
 error.unexpected: Something went wrong in the engine.
 error.nothing_changed: Nothing in the story changed. Please try again.
