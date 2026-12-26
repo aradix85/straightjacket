@@ -1,5 +1,3 @@
-from typing import Any
-
 import pytest
 
 from straightjacket.engine.game import process_turn
@@ -48,7 +46,7 @@ def _forsake(game: GameState, vow: ProgressTrack) -> None:
 
 
 def _meet_mira(
-    game: GameState, monkeypatch: pytest.MonkeyPatch, result: str, **brain_changes: Any
+    game: GameState, monkeypatch: pytest.MonkeyPatch, result: str, **brain_changes: object
 ) -> tuple[list[str], str]:
     monkeypatch.setattr(move_outcome, "roll_action", fixed_roll(result))
     brain = brain_answer(

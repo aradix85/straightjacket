@@ -1,11 +1,11 @@
 import copy
-from typing import Any
 
 import pytest
 
 from straightjacket.engine.correction import process_correction
-from straightjacket.engine.game import process_momentum_burn, process_turn, turn
+from straightjacket.engine.game import BurnOffer, process_momentum_burn, process_turn, turn
 from straightjacket.engine.gamemaster.scene import check_scene
+from straightjacket.engine.models import GameState, RollResult, SceneSetup
 from straightjacket.engine.ruleset import make_move
 from straightjacket.engine.ruleset.rolls import score_action_roll
 from tests._creation import TurnProvider, brain_answer, library_game
@@ -18,13 +18,13 @@ def fixture_dice(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
     counts = {"rolls": 0, "scenes": 0, "scene_roll": 10}
     real_scene = check_scene
 
-    def _roll(stat_name: str, stat_value: int, move: str, momentum: int, adds: int) -> Any:
+    def _roll(stat_name: str, stat_value: int, move: str, momentum: int, adds: int) -> RollResult:
         counts["rolls"] += 1
         return score_action_roll(
             3, 4, 6, stat_name=stat_name, stat_value=stat_value, move=move, held_momentum=momentum, adds=adds
         )
 
-    def _scene(game: Any) -> Any:
+    def _scene(game: GameState) -> SceneSetup:
         counts["scenes"] += 1
         fix_dice(monkeypatch, counts["scene_roll"])
         return real_scene(game)
@@ -34,7 +34,7 @@ def fixture_dice(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
     return counts
 
 
-def _turn_then_correct(provider: TurnProvider) -> tuple[Any, Any, str, Any]:
+def _turn_then_correct(provider: TurnProvider) -> tuple[GameState, GameState, str, BurnOffer | None]:
     game = library_game()
     _n, _r, _o, _d = process_turn(provider, game, "I slip into the vault", stream=None)
     before = copy.deepcopy(game)

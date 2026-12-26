@@ -1,12 +1,17 @@
-from typing import Any
-
 import pytest
 
 from straightjacket.engine.correction import process_correction
 from straightjacket.engine.director import should_call_director
-from straightjacket.engine.game import process_momentum_burn, process_turn, scene_finalization, turn
+from straightjacket.engine.game import (
+    BurnOffer,
+    DirectorCall,
+    process_momentum_burn,
+    process_turn,
+    scene_finalization,
+    turn,
+)
 from straightjacket.engine.gamemaster.keyed_scenes import add_keyed_scene
-from straightjacket.engine.models import GameState
+from straightjacket.engine.models import GameState, Revelation, RollResult
 from straightjacket.engine.ruleset import make_move
 from straightjacket.engine.ruleset.rolls import score_action_roll
 from tests._creation import TurnProvider, brain_answer, correction_answer, fixed_roll, force_result, library_game
@@ -17,7 +22,7 @@ _ACT = brain_answer(location_change=None)
 _TALK = brain_answer(move="dialog", stat="none", dialog_only=True, player_intent="Talk to Mira", location_change=None)
 
 
-def _game(*revelations: Any, scene: int) -> GameState:
+def _game(*revelations: Revelation, scene: int) -> GameState:
     game = library_game()
     game.narrative.keyed_scenes = []
     game.narrative.story_blueprint = make_blueprint(
@@ -32,7 +37,7 @@ def _game(*revelations: Any, scene: int) -> GameState:
     return game
 
 
-def _revelation(rev_id: str, act_number: int, source: str = _SOURCE) -> Any:
+def _revelation(rev_id: str, act_number: int, source: str = _SOURCE) -> Revelation:
     return make_revelation(id=rev_id, content=f"Truth {rev_id}", act_number=act_number, keyed_scene_source=source)
 
 
@@ -61,7 +66,9 @@ def _play_keyed(monkeypatch: pytest.MonkeyPatch, game: GameState, provider: Turn
     process_turn(provider, game, "I press on", stream=None)
 
 
-def _play(monkeypatch: pytest.MonkeyPatch, game: GameState, provider: TurnProvider, result: str) -> Any:
+def _play(
+    monkeypatch: pytest.MonkeyPatch, game: GameState, provider: TurnProvider, result: str
+) -> tuple[str, RollResult | None, BurnOffer | None, DirectorCall | None]:
     force_result(monkeypatch, result)
     return process_turn(provider, game, "I press on", stream=None)
 
@@ -70,9 +77,17 @@ def _director_reasons(monkeypatch: pytest.MonkeyPatch) -> list[tuple[bool, str |
     reasons: list[tuple[bool, str | None]] = []
     real = should_call_director
 
-    def _spy(game: GameState, **triggers: Any) -> str | None:
-        reason = real(game, **triggers)
-        reasons.append((triggers["revelation_landed"], reason))
+    def _spy(
+        game: GameState, roll_result: str, *, chaos_used: bool, new_npcs_found: bool, revelation_landed: bool
+    ) -> str | None:
+        reason = real(
+            game,
+            roll_result,
+            chaos_used=chaos_used,
+            new_npcs_found=new_npcs_found,
+            revelation_landed=revelation_landed,
+        )
+        reasons.append((revelation_landed, reason))
         return reason
 
     monkeypatch.setattr(scene_finalization, "should_call_director", _spy)
@@ -200,7 +215,7 @@ def test_a_momentum_burn_that_turns_a_miss_into_a_hit_lands_the_revelation(monke
 def test_a_correction_tells_the_turns_revelation_again_and_marks_it_once(
     monkeypatch: pytest.MonkeyPatch, source: str
 ) -> None:
-    def _hit(stat_name: str, stat_value: int, move: str, momentum: int, adds: int) -> Any:
+    def _hit(stat_name: str, stat_value: int, move: str, momentum: int, adds: int) -> RollResult:
         return score_action_roll(
             6, 1, 2, stat_name=stat_name, stat_value=stat_value, move=move, held_momentum=momentum, adds=adds
         )

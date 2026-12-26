@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -12,6 +12,9 @@ from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.make_move import roll_move
 from tests._helpers import make_brain_result
 from tests._mocks import MockProvider, make_test_game
+
+if TYPE_CHECKING:
+    from straightjacket.engine.models import BrainResult, MemoryEntry
 
 
 class TestIsDialogBranch:
@@ -48,7 +51,7 @@ class TestIsDialogBranch:
 
 class TestEngineMemoriesWithoutRoll:
     @staticmethod
-    def _memory(brain: Any, outcome: str) -> Any:
+    def _memory(brain: BrainResult, outcome: str) -> MemoryEntry:
         game = make_test_game()
         memories = generate_engine_memories(game, brain, outcome=outcome, activated_npc_ids={"npc_1"}, consequences=())
         assert len(memories) == 1

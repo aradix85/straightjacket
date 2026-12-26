@@ -1,9 +1,8 @@
-from typing import Any
-
 import pytest
 from typing_extensions import override
 
 from straightjacket.engine.ai.provider_base import AICallSpec, AIResponse
+from straightjacket.engine.models import GameState
 from tests._helpers import make_game_state, make_memory, make_npc
 from tests._mocks import ScriptedProvider
 from tests.elvira.elvira_bot import judge
@@ -29,7 +28,7 @@ def _judge_with_capture(monkeypatch: pytest.MonkeyPatch) -> list[AICallSpec]:
     return seen
 
 
-def _game() -> Any:
+def _game() -> GameState:
     game = make_game_state()
     game.setting_id = "classic"
     game.backstory = "Raised by smugglers on the northern coast."

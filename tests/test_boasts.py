@@ -8,7 +8,7 @@ from straightjacket.engine.game.finalization import resolve_action_consequences
 from straightjacket.engine.models import RollResult, labels_of
 from straightjacket.engine.ruleset.config import rules
 from tests._creation import brain_answer
-from tests._helpers import brain_schema, make_brain_result, make_game_state
+from tests._helpers import brain_schema, json_at, json_list, json_object, make_brain_result, make_game_state
 from tests._mocks import MockProvider
 
 _MOVE = "relationship/draw_the_circle"
@@ -49,9 +49,9 @@ def test_a_miss_ignores_boasts() -> None:
 
 
 def test_the_brain_offers_the_boasts_of_the_rules() -> None:
-    boasts = brain_schema([_MOVE])["properties"]["boasts"]
-    assert boasts["items"]["enum"] == sorted(rules().boasts.options)
-    assert len(boasts["items"]["enum"]) == 5
+    boasts = json_object(brain_schema([_MOVE]), "properties", "boasts")
+    assert json_at(boasts, "items", "enum") == sorted(rules().boasts.options)
+    assert len(json_list(boasts, "items", "enum")) == 5
     assert boasts["maxItems"] == 2
 
 

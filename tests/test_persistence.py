@@ -1,6 +1,6 @@
 import copy
 import json
-from typing import Any
+from pathlib import Path
 
 import pytest
 
@@ -68,7 +68,7 @@ def _write(name: str, content: object) -> None:
 
 
 @pytest.fixture
-def save_dir(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+def save_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     use_users_dir(monkeypatch, tmp_path)
     return tmp_path
 
@@ -275,7 +275,7 @@ def _game_with_every_part() -> GameState:
     game.narrative.session_log = [make_scene_log_entry(consequences=[consequence("track_loss", track="health", n=1)])]
     game.progress_tracks = [make_progress_track()]
     game.threats = [make_threat()]
-    game.campaign.predecessors = [make_predecessor()]
+    game.campaign.predecessors = [make_predecessor(legacy_filled_boxes={}, inheritance_rolls=[])]
     return game
 
 

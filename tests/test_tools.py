@@ -1,5 +1,4 @@
 import json
-from typing import Any
 
 import pytest
 
@@ -111,7 +110,7 @@ def test_an_unknown_tool_answers_with_an_error() -> None:
 
 
 def test_an_engine_fault_in_a_tool_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
-    def broken(_game: GameState) -> dict[str, Any]:
+    def broken(_game: GameState) -> dict[str, object]:
         msg = "missing"
         raise KeyError(msg)
 

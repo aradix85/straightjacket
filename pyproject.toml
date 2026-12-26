@@ -1,6 +1,6 @@
 [project]
 name = "straightjacket"
-version = "2026.12.26.0"
+version = "2026.12.26.1"
 requires-python = ">=3.11"
 dependencies = [
     "starlette>=1.0,<2",
@@ -127,6 +127,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 usefixtures = ["_ruleset_answers", "_no_backoff_wait", "_reset_random"]
 asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.coverage.run]
 source = ["straightjacket"]

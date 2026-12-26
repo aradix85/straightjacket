@@ -8,6 +8,19 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.26.1] — 2026-12-26
+
+The tests typed, roadmap 9y.3g. The factories of `tests/_helpers.py` took their fields as `**kwargs: Any` and filled the rest with `setdefault`, so a test could set a field that does not exist or give it a value of another type, and mypy saw none of it; the schemas and answers the tests read were `dict[str, Any]`, indexed at any depth unchecked. Now (CONTRIBUTING.md, Testing):
+
+- A factory whose defaults are fixed values is a `functools.partial` of its dataclass, which mypy checks at every call, across modules; one whose defaults must be fresh, such as a game state or a Brain result with its lists, takes its changes as typed keyword arguments and replaces them on a base it builds each call. `make_ai_call_spec` takes the sampling values as its own keywords, since they sit in a nested mapping, and hands a test's `extra_body` on as it is, so that a test still sees whether the adapter changes it. mypy checks no call of a partial built on another partial, so a new project-rule scan refuses one.
+- Where the engine has a builder, the factory starts from it: `make_progress_track` from `ruleset/progress.py → new_track`, and `make_game_state` from `game/game_start.py → new_game_state`, new, which `start_new_game` now calls. It built the blank state itself, and set the setting's id, genre, and the preferences that `take_up_character` sets again right after; pylint's duplicate-code check found both copies.
+- The Director's guidance and a state correction are built from the engine's dataclasses (`NpcGuidance`, `NpcReflection`, `NpcEdit`), where they were dicts read through the engine's reader; `keyed_reflections` and the two prompt-argument dicts are gone, and `dialog_prompt` takes its Brain result like `action_prompt`. `make_ending` had no caller and is gone.
+- What a test hands the engine as JSON (an AI answer, a config, a yaml section it breaks on purpose) is a `dict[str, object]`; what it reads back from JSON goes through `json_at`, `json_object`, and `json_list`, which check each step's type. A mock records the request it was sent, not a dict of three of its fields.
+- What the typing found: a test of a withdrawn burn offer replaced the turn with a function of five parameters where the handler passes four, so the handler caught a `TypeError` and the test passed without ever raising the `AIUnavailableError` it names; it now takes any arguments and raises that. A test handed an NPC its memories typed as `object`, which the factory took unchecked.
+- pytest-asyncio's warning on every run that its fixture loop scope is unset is gone: the scope is set to `function`, its coming default.
+
+Measured: mypy's `disallow_any_explicit` finds 88 errors where it found 235, all of them in Elvira, and ruff's `any-type` 3 where it found 103. Quality gate: 2073 tests, coverage 96.38% to 96.41%, mypy clean on 280 files, on Windows and with `--platform linux`, pylint clean, ruff clean on every rule outside the ignores. The session read the whole diff back, and a sub-agent checked the engine's change and the factories. Save format unchanged. No Elvira run: nothing the game does changes.
+
 ## [2026.12.26.0] — 2026-12-26
 
 The web layer typed, roadmap 9y.3f. A message the page sends was a dict of any value, read by its keys in each handler, which took a field of another type as empty or as true, and the creation data entered the game as such a dict. Each message is now read before any handler runs, by the reader that binds the configuration, into its dataclass in `web/messages.py`, and the creation data into `ruleset/character.py` → `CreationData`, which character creation, a new game, and a succession take (ARCHITECTURE.md, Typed binding).

@@ -1,9 +1,8 @@
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 import pytest
-from starlette.testclient import TestClient
+from starlette.testclient import TestClient, WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
 from straightjacket.engine.engine_loader import eng
@@ -12,7 +11,7 @@ from straightjacket.engine.models import (
     GameState,
     RollResult,
 )
-from straightjacket.engine.persistence import ChatMessage, save_game
+from straightjacket.engine.persistence import ChatMessage, SaveInfo, save_game
 from straightjacket.engine.serialization import serialize
 from straightjacket.engine.user_management import create_user
 from straightjacket.i18n import t
@@ -305,7 +304,7 @@ class TestWebSocket:
     def test_an_unexpected_handler_error_is_reported_and_the_connection_stays(
         client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        def broken(_player: str) -> list[dict[str, Any]]:
+        def broken(_player: str) -> list[SaveInfo]:
             msg = "boom"
             raise KeyError(msg)
 
@@ -387,7 +386,7 @@ class TestSuccessionWebSocket:
         save_game(game, player, [ChatMessage(role="assistant", content="...", epilogue=False)], "autosave")
 
     @staticmethod
-    def _drain_initial(ws: Any) -> None:
+    def _drain_initial(ws: WebSocketTestSession) -> None:
         ws.receive_json()
         ws.receive_json()
 

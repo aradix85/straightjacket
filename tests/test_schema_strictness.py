@@ -1,5 +1,4 @@
 import inspect
-from typing import Any
 
 from straightjacket.engine.ai import schemas
 from straightjacket.engine.ai.schemas import (
@@ -9,13 +8,13 @@ from straightjacket.engine.ai.schemas import (
 from straightjacket.engine.engine_loader import eng
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.serialization import read_key
-from tests._helpers import brain_schema
+from tests._helpers import brain_schema, json_at, json_list, json_object
 
 ANTHROPIC_UNION_LIMIT = 16
 _TWELVE_NPCS = [f"npc_{i}" for i in range(1, 13)]
 
 
-def _loose_objects(node: Any, path: str, out: list[str]) -> None:
+def _loose_objects(node: object, path: str, out: list[str]) -> None:
     if isinstance(node, dict):
         kind = node.get("type")
         if kind == "object" or (isinstance(kind, list) and "object" in kind):
@@ -30,7 +29,7 @@ def _loose_objects(node: Any, path: str, out: list[str]) -> None:
             _loose_objects(value, f"{path}[{index}]", out)
 
 
-def _unions(node: Any) -> int:
+def _unions(node: object) -> int:
     if isinstance(node, dict):
         own = 1 if "anyOf" in node or isinstance(node.get("type"), list) else 0
         return own + sum(_unions(value) for value in node.values())
@@ -39,7 +38,7 @@ def _unions(node: Any) -> int:
     return 0
 
 
-def _every_schema() -> dict[str, dict[str, Any]]:
+def _every_schema() -> dict[str, dict[str, object]]:
     built = {
         name: builder()
         for name, builder in sorted(inspect.getmembers(schemas, inspect.isfunction))
@@ -88,20 +87,20 @@ def test_the_checks_see_a_property_that_is_not_required_and_every_kind_of_union(
 
 
 def test_the_brain_schema_always_asks_for_a_track_name_and_rank() -> None:
-    props = brain_schema(["combat/enter_the_fray"])["properties"]
+    props = json_object(brain_schema(["combat/enter_the_fray"]), "properties")
     assert props["track_name"] == {"type": "string"}
-    assert props["track_rank"]["type"] == "string"
-    assert "dangerous" in props["track_rank"]["enum"]
+    assert json_at(props, "track_rank", "type") == "string"
+    assert "dangerous" in json_list(props, "track_rank", "enum")
 
 
 def test_the_brain_schema_offers_exactly_the_moves_it_is_given() -> None:
-    props = brain_schema(["dialog", "combat/enter_the_fray"])["properties"]
-    assert props["move"]["enum"] == ["combat/enter_the_fray", "dialog"]
+    schema = brain_schema(["dialog", "combat/enter_the_fray"])
+    assert json_at(schema, "properties", "move", "enum") == ["combat/enter_the_fray", "dialog"]
 
 
 def test_the_brain_schema_offers_the_stats_it_is_given_beside_no_stat_and_the_pick_methods() -> None:
-    props = brain_schema(["adventure/face_danger"], stat_names=["grit", "guile"])["properties"]
-    assert props["stat"]["enum"] == ["grit", "guile", "none", "highest", "lowest"]
+    schema = brain_schema(["adventure/face_danger"], stat_names=["grit", "guile"])
+    assert json_at(schema, "properties", "stat", "enum") == ["grit", "guile", "none", "highest", "lowest"]
 
 
 def test_the_metadata_extraction_names_only_known_npcs() -> None:

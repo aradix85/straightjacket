@@ -559,6 +559,38 @@ def _scan_optional_collection_params(path: Path, rel: str) -> list[Violation]:
     return violations
 
 
+def _is_partial(func: ast.expr) -> bool:
+    return (isinstance(func, ast.Name) and func.id == "partial") or (
+        isinstance(func, ast.Attribute) and func.attr == "partial"
+    )
+
+
+def _partial_names(tree: ast.AST) -> set[str]:
+    return {
+        target.id
+        for node in ast.iter_child_nodes(tree)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and _is_partial(node.value.func)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+
+
+def _check_no_partial_of_a_partial() -> tuple[str, list[Violation]]:
+    files = [(path, _rel(path)) for path in _iter_source_files()]
+    files += [(path, _rel_test(path)) for path in _iter_test_files()]
+    partials = {name for path, _ in files for name in _partial_names(_load(path)[2])}
+    violations: list[Violation] = []
+    for path, rel in files:
+        _, lines, tree, _ = _load(path)
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and _is_partial(node.func) and node.args):
+                continue
+            first = node.args[0]
+            if isinstance(first, ast.Name) and first.id in partials:
+                violations.append(Violation(rel, node.lineno, lines[node.lineno - 1].strip()))
+    return "PARTIAL of a partial, whose calls mypy does not check", violations
+
+
 def _check_no_setdefault_calls() -> tuple[str, list[Violation]]:
     pattern = re.compile(r"\.setdefault\(")
     violations: list[Violation] = []

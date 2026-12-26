@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import random
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -25,7 +25,7 @@ from straightjacket.engine.crafters.adventure_crafter import (
 )
 from straightjacket.engine.crafters.config import crafter
 from straightjacket.engine.crafters.meta_plot_points import dispatch_meta
-from tests._helpers import change_config, make_character_entry, make_narrative, make_plotline
+from tests._helpers import change_config, json_list, make_character_entry, make_narrative, make_plotline
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -449,8 +449,8 @@ def test_plot_points_round_trip_special_entries() -> None:
 
 
 def test_themes_that_disagree_with_the_data_refuse_to_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def add_a_theme(section: dict[str, Any]) -> None:
-        section["themes"] = [*section["themes"], "horror"]
+    def add_a_theme(section: dict[str, object]) -> None:
+        section["themes"] = [*json_list(section, "themes"), "horror"]
 
     change_config(monkeypatch, tmp_path, crafters_config, "adventure_crafter", add_a_theme)
     monkeypatch.setattr(adventure_crafter, "_cache", {})

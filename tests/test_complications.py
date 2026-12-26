@@ -1,17 +1,15 @@
-from typing import Any
-
 import pytest
 
 from straightjacket.engine.ai.brain import call_brain
 from straightjacket.engine.game import process_turn
 from straightjacket.engine.gamemaster.clocks import avert_complication, open_complications, tick_autonomous_clocks
 from straightjacket.engine.gamemaster.config import gm
-from straightjacket.engine.models import GameState, Resources, RollResult, consequence, labels_of
+from straightjacket.engine.models import ClockData, GameState, Resources, RollResult, consequence, labels_of
 from straightjacket.engine.ruleset import move_effects
 from straightjacket.engine.ruleset.consequences import resolve_consequence_sentence
 from straightjacket.engine.ruleset.move_outcome import resolve_move_outcome
 from tests._creation import TurnProvider, brain_answer, force_result, library_game
-from tests._helpers import make_clock, make_game_state, make_npc, schema_of
+from tests._helpers import json_at, make_clock, make_game_state, make_npc, schema_of
 
 WEAK_HIT_MOVES = [
     ("starforged", "adventure/gather_information"),
@@ -33,7 +31,7 @@ def _roll(result: str) -> RollResult:
     return RollResult(3, 4, 5, "wits", 2, 5, result, "adventure/face_danger", match=False)
 
 
-def _complication(name: str = "A beacon calls the raiders", filled: int = 0) -> Any:
+def _complication(name: str = "A beacon calls the raiders", filled: int = 0) -> ClockData:
     return make_clock(name=name, segments=4, filled=filled, creation_source="complication:gather_information:3")
 
 
@@ -137,7 +135,7 @@ def test_the_brain_sees_open_complications_and_may_aim_at_one() -> None:
     [call] = provider.calls
     assert "<dangers>\n  A beacon calls the raiders 1/4\n</dangers>" in call.messages[-1]["content"]
     assert "Old danger" not in call.messages[-1]["content"]
-    assert schema_of(call)["properties"]["target_clock"]["anyOf"][0]["enum"] == ["A beacon calls the raiders"]
+    assert json_at(schema_of(call), "properties", "target_clock", "anyOf", 0, "enum") == ["A beacon calls the raiders"]
     assert result.target_clock == "A beacon calls the raiders"
 
 

@@ -4,7 +4,6 @@ from collections.abc import Callable
 from dataclasses import fields
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 
 import pytest
 
@@ -18,7 +17,7 @@ from straightjacket.engine.gamemaster import mythic_data
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.mythic_data import load_mythic
 from straightjacket.engine.ruleset import config as ruleset_config
-from tests._helpers import change_config
+from tests._helpers import change_config, json_object
 
 
 def test_miss_clock_ticks_cover_every_position() -> None:
@@ -56,8 +55,8 @@ def test_dice_sizes_cover_the_tables_they_roll() -> None:
 def test_a_move_gate_on_a_track_type_that_does_not_exist_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, gate: str
 ) -> None:
-    def gate_on_a_missing_type(section: dict[str, Any]) -> None:
-        section["adventure/reach_your_destination"]["available"] = [{gate: "has_journey"}]
+    def gate_on_a_missing_type(section: dict[str, object]) -> None:
+        json_object(section, "adventure/reach_your_destination")["available"] = [{gate: "has_journey"}]
 
     change_config(monkeypatch, tmp_path, ruleset_config, "move_availability", gate_on_a_missing_type)
     with pytest.raises(ValueError, match="'has_journey', which is no track type"):
@@ -77,7 +76,7 @@ def test_a_move_gate_on_a_track_type_that_does_not_exist_is_refused(
 def test_a_move_availability_rule_of_the_wrong_shape_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, rule: dict[str, object], message: str
 ) -> None:
-    def reshape(section: dict[str, Any]) -> None:
+    def reshape(section: dict[str, object]) -> None:
         section["adventure/face_danger"] = rule
 
     change_config(monkeypatch, tmp_path, ruleset_config, "move_availability", reshape)
@@ -85,25 +84,19 @@ def test_a_move_availability_rule_of_the_wrong_shape_is_refused(
         ruleset_config.rules()
 
 
-_WrongValue = tuple[ModuleType, str, Callable[[dict[str, Any]], None], str]
+_WrongValue = tuple[ModuleType, str, Callable[[dict[str, object]], None], str]
 
 
-def _set(*path: str, value: object) -> Callable[[dict[str, Any]], None]:
-    def change(section: dict[str, Any]) -> None:
-        holder = section
-        for key in path[:-1]:
-            holder = holder[key]
-        holder[path[-1]] = value
+def _set(*path: str, value: object) -> Callable[[dict[str, object]], None]:
+    def change(section: dict[str, object]) -> None:
+        json_object(section, *path[:-1])[path[-1]] = value
 
     return change
 
 
-def _unset(*path: str) -> Callable[[dict[str, Any]], None]:
-    def change(section: dict[str, Any]) -> None:
-        holder = section
-        for key in path[:-1]:
-            holder = holder[key]
-        del holder[path[-1]]
+def _unset(*path: str) -> Callable[[dict[str, object]], None]:
+    def change(section: dict[str, object]) -> None:
+        del json_object(section, *path[:-1])[path[-1]]
 
     return change
 

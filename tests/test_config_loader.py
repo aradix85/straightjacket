@@ -3,16 +3,15 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
 
 from straightjacket.engine import config_loader
-from tests._helpers import config_data, every_role
+from tests._helpers import config_data, every_role, json_object
 
 
-def _full_config_data() -> dict[str, Any]:
+def _full_config_data() -> dict[str, object]:
     return config_data(
         providers={
             "local": {
@@ -38,8 +37,8 @@ def _full_config_data() -> dict[str, Any]:
 
 
 @pytest.fixture(name="read_config")
-def fixture_read_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[[dict[str, Any]], None]:
-    def read(data: dict[str, Any]) -> None:
+def fixture_read_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[[dict[str, object]], None]:
+    def read(data: dict[str, object]) -> None:
         path = tmp_path / "config.yaml"
         path.write_text(yaml.safe_dump(data), encoding="utf-8")
         monkeypatch.setattr(config_loader, "_CONFIG_PATH", path)
@@ -48,7 +47,9 @@ def fixture_read_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Call
     return read
 
 
-def test_a_role_reaches_the_settings_of_its_cluster_and_provider(read_config: Callable[[dict[str, Any]], None]) -> None:
+def test_a_role_reaches_the_settings_of_its_cluster_and_provider(
+    read_config: Callable[[dict[str, object]], None],
+) -> None:
     read_config(_full_config_data())
     assert (config_loader.provider_for_role("recap"), config_loader.model_for_role("recap")) == ("local", "qwen")
     assert config_loader.sampling_params("recap") == {
@@ -62,17 +63,16 @@ def test_a_role_reaches_the_settings_of_its_cluster_and_provider(read_config: Ca
     assert (provider.type, provider.api_key_env, provider.timeout_seconds) == ("openai_compatible", "LOCAL_KEY", 30.0)
 
 
-def test_a_sampling_value_set_to_null_stays_unset(read_config: Callable[[dict[str, Any]], None]) -> None:
+def test_a_sampling_value_set_to_null_stays_unset(read_config: Callable[[dict[str, object]], None]) -> None:
     data = _full_config_data()
-    data["ai"]["clusters"]["classification"].update(temperature=None, top_p=None)
+    _cluster(data).update(temperature=None, top_p=None)
     read_config(data)
     params = config_loader.sampling_params("recap")
     assert (params["temperature"], params["top_p"]) == (None, None)
 
 
-def _cluster(data: dict[str, Any]) -> dict[str, Any]:
-    cluster: dict[str, Any] = data["ai"]["clusters"]["classification"]
-    return cluster
+def _cluster(data: dict[str, object]) -> dict[str, object]:
+    return json_object(data, "ai", "clusters", "classification")
 
 
 @pytest.mark.parametrize(
@@ -85,19 +85,31 @@ def _cluster(data: dict[str, Any]) -> dict[str, Any]:
             r"ai\.clusters\.classification: unknown keys \['temprature'\]",
         ),
         (lambda data: _cluster(data).pop("provider"), r"ai\.clusters\.classification: missing keys \['provider'\]"),
-        (lambda data: data["ai"]["clusters"].update(classification="qwen"), "classification: expected dict"),
-        (lambda data: data["server"].update(port="8081"), r"server\.port: expected <class 'int'>, got '8081'"),
-        (lambda data: data["server"].update(stream_narration="yes"), r"server\.stream_narration: expected"),
+        (
+            lambda data: json_object(data, "ai", "clusters").update(classification="qwen"),
+            "classification: expected dict",
+        ),
+        (
+            lambda data: json_object(data, "server").update(port="8081"),
+            r"server\.port: expected <class 'int'>, got '8081'",
+        ),
+        (
+            lambda data: json_object(data, "server").update(stream_narration="yes"),
+            r"server\.stream_narration: expected",
+        ),
         (lambda data: _cluster(data).update(temperature="0.7"), r"classification\.temperature: expected"),
         (lambda data: _cluster(data).update(extra_body=[]), r"classification\.extra_body: expected dict"),
         (lambda data: _cluster(data).update(provider="elsewhere"), r"not defined under ai\.providers"),
-        (lambda data: data["ai"]["role_cluster"].update(recap="creative"), r"not defined under ai\.clusters"),
         (
-            lambda data: data["ai"]["role_cluster"].update(narator="classification"),
+            lambda data: json_object(data, "ai", "role_cluster").update(recap="creative"),
+            r"not defined under ai\.clusters",
+        ),
+        (
+            lambda data: json_object(data, "ai", "role_cluster").update(narator="classification"),
             r"config\.yaml\.ai\.role_cluster: unknown keys \['narator'\]",
         ),
         (
-            lambda data: data["ai"]["role_cluster"].pop("recap"),
+            lambda data: json_object(data, "ai", "role_cluster").pop("recap"),
             r"config\.yaml\.ai\.role_cluster: missing keys \['recap'\]",
         ),
     ],
@@ -165,8 +177,10 @@ def test_a_config_file_that_is_not_a_mapping_stops_loading(monkeypatch: pytest.M
 
 def test_a_role_whose_cluster_names_no_model_is_refused(read_config: Callable[[dict[str, object]], None]) -> None:
     data = _full_config_data()
-    data["ai"]["clusters"]["classification"]["model"] = ""
+    _cluster(data)["model"] = ""
     read_config(data)
-    role = next(name for name, cluster in data["ai"]["role_cluster"].items() if cluster == "classification")
+    role = next(
+        name for name, cluster in json_object(data, "ai", "role_cluster").items() if cluster == "classification"
+    )
     with pytest.raises(ValueError, match=f"No model configured for role '{role}'"):
         config_loader.model_for_role(role)

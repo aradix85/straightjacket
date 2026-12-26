@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import inspect
 from types import SimpleNamespace
-from typing import Any, Self
+from typing import TYPE_CHECKING, Self
 
 import anthropic
 import openai
@@ -16,35 +16,38 @@ from openai.types.chat.chat_completion_message_function_tool_call import Functio
 from straightjacket.engine.ai import provider_anthropic, provider_base, provider_openai
 from straightjacket.engine.ai.provider_base import AIUnavailableError, ToolCall, create_with_retry
 from straightjacket.engine.tools import ToolDefinition
-from tests._helpers import make_ai_call_spec
+from tests._helpers import json_object, make_ai_call_spec
 from tests.model_compare.replay import MeasuredProvider
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class _FakeEndpoint:
     def __init__(self) -> None:
-        self.response: Any = None
-        self.calls: list[dict[str, Any]] = []
-        self.init_args: dict[str, Any] = {}
+        self.response: object = None
+        self.calls: list[dict[str, object]] = []
+        self.init_args: dict[str, object] = {}
         self.models: list[SimpleNamespace] = []
-        self.listing: Any = None
+        self.listing: object = None
         self.listing_paths: list[str] = []
 
-    def create(self, **kwargs: Any) -> Any:
+    def create(self, **kwargs: object) -> object:
         self.calls.append(kwargs)
         return self.response
 
-    def stream(self, **kwargs: Any) -> Any:
+    def stream(self, **kwargs: object) -> object:
         self.calls.append(kwargs)
         return self.response
 
 
 def _anthropic_usage(input_tokens: int = 5, output_tokens: int = 7, **cache: int) -> SimpleNamespace:
-    fields: dict[str, Any] = {"cache_read_input_tokens": None, "cache_creation_input_tokens": None, **cache}
+    fields: dict[str, int | None] = {"cache_read_input_tokens": None, "cache_creation_input_tokens": None, **cache}
     return SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens, **fields)
 
 
-def _openai_usage(prompt_tokens: int, completion_tokens: int, **extra: Any) -> SimpleNamespace:
-    fields: dict[str, Any] = {"prompt_tokens_details": None, "completion_tokens_details": None, **extra}
+def _openai_usage(prompt_tokens: int, completion_tokens: int, **extra: object) -> SimpleNamespace:
+    fields: dict[str, object] = {"prompt_tokens_details": None, "completion_tokens_details": None, **extra}
     return SimpleNamespace(prompt_tokens=prompt_tokens, completion_tokens=completion_tokens, **fields)
 
 
@@ -68,7 +71,7 @@ def _openai() -> provider_openai.OpenAICompatibleProvider:
 def fixture_anthropic_endpoint(monkeypatch: pytest.MonkeyPatch) -> _FakeEndpoint:
     endpoint = _FakeEndpoint()
 
-    def fake_client(**kwargs: Any) -> SimpleNamespace:
+    def fake_client(**kwargs: object) -> SimpleNamespace:
         endpoint.init_args = kwargs
         return SimpleNamespace(messages=endpoint, models=SimpleNamespace(list=lambda: endpoint.models))
 
@@ -80,10 +83,10 @@ def fixture_anthropic_endpoint(monkeypatch: pytest.MonkeyPatch) -> _FakeEndpoint
 def fixture_openai_endpoint(monkeypatch: pytest.MonkeyPatch) -> _FakeEndpoint:
     endpoint = _FakeEndpoint()
 
-    def fake_client(**kwargs: Any) -> SimpleNamespace:
+    def fake_client(**kwargs: object) -> SimpleNamespace:
         endpoint.init_args = kwargs
 
-        def get(path: str, **_kwargs: object) -> Any:
+        def get(path: str, **_kwargs: object) -> object:
             endpoint.listing_paths.append(path)
             return endpoint.listing
 
@@ -114,7 +117,7 @@ class TestAnthropicProvider:
     @staticmethod
     def test_request_carries_system_sampling_schema_and_converted_tools(anthropic_endpoint: _FakeEndpoint) -> None:
         anthropic_endpoint.response = _anthropic_reply()
-        schema = {"title": "brain_output", "type": "object"}
+        schema: dict[str, object] = {"title": "brain_output", "type": "object"}
         spec = make_ai_call_spec(temperature=0.5, top_p=0.9, json_schema=schema, tools=[_tool()])
         _anthropic().create_message(spec)
         sent = anthropic_endpoint.calls[0]
@@ -206,7 +209,7 @@ class TestOpenAICompatibleProvider:
     @staticmethod
     def test_request_prepends_system_and_builds_schema_format(openai_endpoint: _FakeEndpoint) -> None:
         openai_endpoint.response = _openai_response("{}", "stop", None)
-        schema = {"title": "brain_output", "type": "object"}
+        schema: dict[str, object] = {"title": "brain_output", "type": "object"}
         spec = make_ai_call_spec(temperature=0.7, top_p=0.95, json_schema=schema, tools=[_tool()])
         _openai().create_message(spec)
         sent = openai_endpoint.calls[0]
@@ -263,15 +266,11 @@ class TestOpenAICompatibleProvider:
         }
 
 
-def _accepted(create: Any) -> set[str]:
-    return set(inspect.signature(create).parameters)
-
-
 def test_anthropic_request_uses_only_parameters_the_installed_sdk_accepts(anthropic_endpoint: _FakeEndpoint) -> None:
     anthropic_endpoint.response = _anthropic_reply()
     spec = make_ai_call_spec(temperature=0.5, top_p=0.9, json_schema={"title": "t", "type": "object"}, tools=[_tool()])
     _anthropic().create_message(spec)
-    accepted = _accepted(Messages.create)
+    accepted = set(inspect.signature(Messages.create).parameters)
     assert set(anthropic_endpoint.calls[0]) <= accepted
 
 
@@ -285,7 +284,7 @@ def test_openai_request_uses_only_parameters_the_installed_sdk_accepts(openai_en
         tools=[_tool()],
     )
     _openai().create_message(spec)
-    accepted = _accepted(Completions.create)
+    accepted = set(inspect.signature(Completions.create).parameters)
     assert set(openai_endpoint.calls[0]) <= accepted
 
 
@@ -439,9 +438,11 @@ def test_anthropic_moves_array_limits_it_cannot_enforce_into_the_description(ant
     boasts = {"type": "array", "items": {"type": "string", "enum": ["a", "b"]}, "maxItems": 2}
     schema = {"type": "object", "properties": {"boasts": boasts}, "required": ["boasts"], "additionalProperties": False}
     _anthropic().create_message(make_ai_call_spec(json_schema=schema))
-    sent_boasts = anthropic_endpoint.calls[0]["output_config"]["format"]["schema"]["properties"]["boasts"]
+    sent_boasts = json_object(anthropic_endpoint.calls[0], "output_config", "format", "schema", "properties", "boasts")
     assert "maxItems" not in sent_boasts
-    assert "maxItems: 2" in sent_boasts["description"]
+    description = sent_boasts["description"]
+    assert isinstance(description, str)
+    assert "maxItems: 2" in description
     assert boasts["maxItems"] == 2
 
 
@@ -485,7 +486,7 @@ class _FakeAnthropicStream:
     def __exit__(self, *exc: object) -> None:
         return None
 
-    def __iter__(self) -> Any:
+    def __iter__(self) -> Iterator[SimpleNamespace]:
         return iter(self.events)
 
     def get_final_message(self) -> SimpleNamespace:
@@ -510,7 +511,7 @@ def test_anthropic_stream_passes_only_text_deltas(anthropic_endpoint: _FakeEndpo
     result = _anthropic().stream_message(make_ai_call_spec(), received.append)
     assert received == ["The door ", "holds."]
     assert result.content == "The door holds."
-    accepted = _accepted(Messages.stream)
+    accepted = set(inspect.signature(Messages.stream).parameters)
     assert set(anthropic_endpoint.calls[0]) <= accepted
 
 
@@ -529,7 +530,7 @@ def test_openai_stream_collects_text_finish_reason_and_usage(openai_endpoint: _F
     assert result.usage == {"input_tokens": 3, "output_tokens": 2}
     assert openai_endpoint.calls[0]["stream"] is True
     assert openai_endpoint.calls[0]["stream_options"] == {"include_usage": True}
-    assert set(openai_endpoint.calls[0]) <= _accepted(Completions.create)
+    assert set(openai_endpoint.calls[0]) <= set(inspect.signature(Completions.create).parameters)
 
 
 def test_openai_usage_reports_cached_prompt_tokens(openai_endpoint: _FakeEndpoint) -> None:

@@ -9,7 +9,7 @@ from straightjacket.engine.ai.provider_base import AICallSpec, AIResponse
 from straightjacket.engine.game import process_turn
 from straightjacket.engine.models import DeceasedNpc, GameState, NarratorMetadata
 from tests._creation import TurnProvider, brain_answer, force_result, library_game
-from tests._helpers import friendly_kira, make_brain_result, make_game_state, make_memory, make_npc, schema_of
+from tests._helpers import friendly_kira, json_object, make_brain_result, make_game_state, make_memory, make_npc
 from tests._mocks import MockProvider, make_test_game
 
 
@@ -113,7 +113,7 @@ def test_a_turn_whose_extraction_brings_a_value_of_another_type_adds_nothing_and
     class Provider(TurnProvider):
         @override
         def create_message(self, spec: AICallSpec) -> AIResponse:
-            if spec.json_schema is not None and "lore_npcs" in schema_of(spec)["properties"]:
+            if spec.json_schema is not None and "lore_npcs" in json_object(spec.json_schema, "properties"):
                 reply = _answer(lore_npcs=[{"name": "Ancient King", "description": 7}])
                 return AIResponse(content=json.dumps(reply), usage={"input_tokens": 1, "output_tokens": 1})
             return super().create_message(spec)

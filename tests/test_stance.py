@@ -5,10 +5,9 @@ from straightjacket.engine.models import (
     GameState,
     NpcData,
 )
-from straightjacket.engine.prompt_dialog import build_dialog_prompt
 from tests._helpers import (
     action_prompt,
-    dialog_prompt_kwargs,
+    dialog_prompt,
     docks_game,
     friendly_kira,
     make_brain_result,
@@ -180,9 +179,5 @@ def test_dialog_prompt_uses_social_stance() -> None:
     npc = _npc("distrustful")
     game = _game(npc, bond=1)
     brain = make_brain_result(move="dialog", dialog_only=True, target_npc="npc_1", player_intent="ask a question")
-    prompt = build_dialog_prompt(
-        game,
-        brain,
-        **dialog_prompt_kwargs(player_words="What happened last night?", activated_npcs=[npc]),
-    )
+    prompt = dialog_prompt(game, brain, player_words="What happened last night?", activated_npcs=[npc])
     assert 'stance="guarded"' in prompt

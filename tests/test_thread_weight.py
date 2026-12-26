@@ -1,14 +1,12 @@
-from typing import Any
-
 from straightjacket.engine.game.scene_finalization import invoked_threads
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.random_events import add_thread_weight
-from straightjacket.engine.models import RandomEvent, ThreatEvent
+from straightjacket.engine.models import BrainResult, GameState, RandomEvent, ThreatEvent
 from straightjacket.engine.ruleset.progress import new_track
 from tests._helpers import make_brain_result, make_game_state, make_random_event, make_thread, make_threat
 
 
-def _sworn_game() -> Any:
+def _sworn_game() -> GameState:
     game = make_game_state(setting_id="starforged")
     game.progress_tracks = [
         new_track(track_id="vow_bell", name="Ring the bell", track_type="vow", rank="dangerous"),
@@ -35,7 +33,9 @@ def _event(target_id: str) -> RandomEvent:
     )
 
 
-def _invoked(game: Any, brain: Any, events: list[Any], threat_events: list[Any]) -> list[str]:
+def _invoked(
+    game: GameState, brain: BrainResult, events: list[RandomEvent], threat_events: list[ThreatEvent]
+) -> list[str]:
     return invoked_threads(game, brain, events, threat_events)
 
 

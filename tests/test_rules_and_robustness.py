@@ -19,7 +19,8 @@ from straightjacket.engine.models import NarratorMetadata, NpcDetail
 from straightjacket.engine.ruleset.meters import reset_momentum
 from tests._creation import library_game
 from tests._helpers import (
-    keyed_reflections,
+    json_at,
+    json_object,
     make_director_guidance,
     make_game_state,
     make_memory,
@@ -65,7 +66,7 @@ def test_momentum_reset_follows_impacts_and_stops_at_reset_floor() -> None:
 
 
 def _reflect_on_npc_1(game: GameState) -> None:
-    apply_director_guidance(game, make_director_guidance(npc_reflections=keyed_reflections(make_npc_reflection())))
+    apply_director_guidance(game, make_director_guidance(npc_reflections={"npc_1": make_npc_reflection()}))
 
 
 def test_reflection_for_deceased_npc_is_rejected() -> None:
@@ -87,9 +88,7 @@ def test_reflection_for_npc_the_engine_did_not_select_is_rejected() -> None:
 def test_reflection_for_an_npc_the_game_does_not_know_is_rejected() -> None:
     npc = _profiled_npc("active", needs_reflection=True)
     game = _game_with(npc)
-    apply_director_guidance(
-        game, make_director_guidance(npc_reflections=keyed_reflections(make_npc_reflection(npc_id="npc_9")))
-    )
+    apply_director_guidance(game, make_director_guidance(npc_reflections={"npc_9": make_npc_reflection()}))
     assert [m for m in npc.memory if m.type == "reflection"] == []
 
 
@@ -230,13 +229,13 @@ def test_blueprint_voicing_fixes_the_counts_in_its_schema_and_asks_again_once() 
     result = call_blueprint_voicing(good, game, seed)
     assert result is not None
     assert len(good.specs) == 1
-    props = schema_of(good.specs[0])["properties"]
+    props = json_object(schema_of(good.specs[0]), "properties")
     for key, count in (
         ("acts", len(seed.acts)),
         ("revelations", len(seed.acts)),
         ("possible_endings", blueprint.possible_endings_per_blueprint),
     ):
-        assert (props[key]["minItems"], props[key]["maxItems"]) == (count, count)
+        assert (json_at(props, key, "minItems"), json_at(props, key, "maxItems")) == (count, count)
 
     short = Scripted(voicing(blueprint.possible_endings_per_blueprint - 1))
     assert call_blueprint_voicing(short, game, seed) is None

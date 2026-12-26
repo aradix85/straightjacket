@@ -19,6 +19,7 @@ from tests._creation import TurnProvider, brain_answer
 from tests._helpers import (
     dialog_prompt,
     fix_dice,
+    json_at,
     make_brain_result,
     make_game_state,
     make_outcome,
@@ -187,7 +188,7 @@ class TestAdvancesReachTheNarrator:
         assert threats.take_pending_threat_events(game) == [event]
         assert not game.world.pending_threat_events
         assert '<threat_advance name="The Beast Awakens" menace_full="False" offscreen="true"/>' in dialog_prompt(
-            game, threat_events=[event]
+            game, make_brain_result(), threat_events=[event]
         )
 
     @staticmethod
@@ -196,7 +197,7 @@ class TestAdvancesReachTheNarrator:
         advance_threat_by_id(game, "threat_beast")
         [event] = take_pending_threat_events(game)
         assert event.source == "random_event"
-        assert "offscreen" not in dialog_prompt(game, threat_events=[event])
+        assert "offscreen" not in dialog_prompt(game, make_brain_result(), threat_events=[event])
 
     @staticmethod
     def test_delve_tells_what_the_threat_does_from_its_category() -> None:
@@ -205,7 +206,9 @@ class TestAdvancesReachTheNarrator:
         game.setting_id = "delve"
         [event] = advance_menace_on_miss(game)
         assert any(event.development.endswith(f". {row}") for row in rows)
-        assert f">{event.development}</threat_advance>" in dialog_prompt(game, threat_events=[event])
+        assert f">{event.development}</threat_advance>" in dialog_prompt(
+            game, make_brain_result(), threat_events=[event]
+        )
         game.setting_id = "starforged"
         game.threats[0].menace_ticks = 0
         assert not advance_menace_on_miss(game)[0].development
@@ -312,7 +315,7 @@ class TestResolveForsakeVow:
             True,
             rules().threats.goal_achieved,
         )
-        assert rules().threats.goal_achieved in dialog_prompt(game, threat_events=[event])
+        assert rules().threats.goal_achieved in dialog_prompt(game, make_brain_result(), threat_events=[event])
 
         assert game.resources.meters["spirit"] == 5
 
@@ -378,7 +381,7 @@ class TestAVowSwornAgainstAThreat:
         message = call.messages[-1]["content"]
         assert "The Beast Awakens (id:threat_beast) menace 0/10, the vow Hunt the beast is sworn against it" in message
         assert "The Hollow Choir (id:threat_ac_1) menace 0/10" in message
-        assert schema_of(call)["properties"]["target_threat"]["anyOf"][0]["enum"] == ["threat_ac_1"]
+        assert json_at(schema_of(call), "properties", "target_threat", "anyOf", 0, "enum") == ["threat_ac_1"]
         assert result.target_threat == "threat_ac_1"
 
 

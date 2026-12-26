@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import random
 import re
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 from defusedxml.ElementTree import fromstring
@@ -15,7 +15,6 @@ from straightjacket.engine.crafters.blueprint import assemble_blueprint_seed_fro
 from straightjacket.engine.game import process_turn, run_deferred_director, start_new_game
 from straightjacket.engine.prompt_blocks import story_context_block, truths_block
 from straightjacket.engine.prompt_boundary import build_new_game_prompt
-from straightjacket.engine.prompt_dialog import build_dialog_prompt
 from straightjacket.engine.ruleset.bond import connection_track_id
 from straightjacket.engine.ruleset.bonuses import bonus_block
 from tests._creation import (
@@ -28,7 +27,7 @@ from tests._creation import (
     library_game,
 )
 from tests._helpers import (
-    dialog_prompt_kwargs,
+    dialog_prompt,
     friendly_kira,
     make_brain_result,
     make_game_state,
@@ -42,7 +41,7 @@ if TYPE_CHECKING:
     from straightjacket.engine.models import GameState
 
 
-def _narrator_prompt(monkeypatch: pytest.MonkeyPatch, result: str, brain: dict[str, Any]) -> str:
+def _narrator_prompt(monkeypatch: pytest.MonkeyPatch, result: str, brain: dict[str, object]) -> str:
     force_result(monkeypatch, result)
     provider = TurnProvider(brain)
     process_turn(provider, library_game(), "I try to take the ledger from the counter.", stream=None)
@@ -138,11 +137,7 @@ def test_the_target_npcs_memories_are_escaped() -> None:
         make_progress_track(id=connection_track_id("npc_1"), name="Kira", track_type="connection", ticks=40)
     )
 
-    prompt = build_dialog_prompt(
-        game,
-        make_brain_result(move="dialog", target_npc="npc_1"),
-        **dialog_prompt_kwargs(player_words="she said"),
-    )
+    prompt = dialog_prompt(game, make_brain_result(move="dialog", target_npc="npc_1"), player_words="she said")
 
     assert "recent:" in prompt
     assert "insight:" in prompt

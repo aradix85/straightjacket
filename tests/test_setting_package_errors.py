@@ -1,33 +1,33 @@
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
 
 from straightjacket.engine.setting import packages
 from straightjacket.engine.setting.packages import load_package
+from tests._helpers import json_object
 
 _STARFORGED = Path(__file__).resolve().parent.parent / "data" / "settings" / "starforged.yaml"
 
 
-def _drop(key: str) -> Callable[[dict[str, Any]], None]:
-    def change(data: dict[str, Any]) -> None:
+def _drop(key: str) -> Callable[[dict[str, object]], None]:
+    def change(data: dict[str, object]) -> None:
         del data[key]
 
     return change
 
 
-def _put(key: str, value: object) -> Callable[[dict[str, Any]], None]:
-    def change(data: dict[str, Any]) -> None:
+def _put(key: str, value: object) -> Callable[[dict[str, object]], None]:
+    def change(data: dict[str, object]) -> None:
         data[key] = value
 
     return change
 
 
-def _put_in(section: str, key: str, value: object) -> Callable[[dict[str, Any]], None]:
-    def change(data: dict[str, Any]) -> None:
-        data[section][key] = value
+def _put_in(section: str, key: str, value: object) -> Callable[[dict[str, object]], None]:
+    def change(data: dict[str, object]) -> None:
+        json_object(data, section)[key] = value
 
     return change
 
@@ -87,7 +87,7 @@ def test_a_setting_yaml_of_the_wrong_shape_refuses_to_load(
     message: str,
 ) -> None:
     data = yaml.safe_load(_STARFORGED.read_text(encoding="utf-8"))
-    change(data)
+    change(json_object(data))
     (tmp_path / "starforged.yaml").write_text(
         yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8"
     )

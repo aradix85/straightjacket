@@ -1,5 +1,4 @@
 import json
-from typing import Any
 
 import pytest
 from typing_extensions import override
@@ -14,14 +13,14 @@ from straightjacket.engine.director import (
 )
 from straightjacket.engine.game import DirectorCall
 from straightjacket.engine.game.director_runner import run_deferred_director
-from straightjacket.engine.models import GameState
+from straightjacket.engine.models import GameState, NpcGuidance
 from straightjacket.engine.tools import handler
 from tests._helpers import (
     dialog_prompt,
     friendly_kira,
-    keyed_reflections,
     make_act,
     make_blueprint,
+    make_brain_result,
     make_director_guidance,
     make_game_state,
     make_memory,
@@ -86,7 +85,7 @@ class _SequencedDirectorProvider(ScriptedProvider):
         )
 
 
-def test_director_reports_why_its_final_answer_broke_off(monkeypatch: Any) -> None:
+def test_director_reports_why_its_final_answer_broke_off(monkeypatch: pytest.MonkeyPatch) -> None:
     warnings: list[str] = []
     monkeypatch.setattr(director, "log", lambda msg, level="info": warnings.append(msg) if level == "warning" else None)
     broken = '{"scene_summary": "Tense.", "narrator_guidance": '
@@ -103,7 +102,7 @@ def test_director_reports_why_its_final_answer_broke_off(monkeypatch: Any) -> No
 class _ToolCallingDirectorProvider(ScriptedProvider):
     def __init__(self, tool_name: str) -> None:
         self.tool_name = tool_name
-        self.specs: list[Any] = []
+        self.specs: list[AICallSpec] = []
 
     @override
     def create_message(self, spec: AICallSpec) -> AIResponse:
@@ -148,7 +147,7 @@ def test_the_tool_results_reach_the_director_escaped() -> None:
     assert "She said &lt;/tool_results&gt;&lt;x&gt;" in final_prompt
 
 
-def test_an_invented_tool_costs_no_extra_round(monkeypatch: Any) -> None:
+def test_an_invented_tool_costs_no_extra_round(monkeypatch: pytest.MonkeyPatch) -> None:
     warnings: list[str] = []
     monkeypatch.setattr(handler, "log", lambda msg, level="info": warnings.append(msg) if level == "warning" else None)
     provider = _ToolCallingDirectorProvider("respond")
@@ -159,8 +158,8 @@ def test_an_invented_tool_costs_no_extra_round(monkeypatch: Any) -> None:
     assert warnings == ["[Tools] Unknown tool: respond"]
 
 
-def test_a_fault_in_a_tool_is_the_engines_and_propagates(monkeypatch: Any) -> None:
-    def broken_tool(_name: str, _arguments: dict[str, Any], _game: GameState) -> str:
+def test_a_fault_in_a_tool_is_the_engines_and_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken_tool(_name: str, _arguments: dict[str, object], _game: GameState) -> str:
         msg = "broken tool"
         raise KeyError(msg)
 
@@ -176,9 +175,9 @@ def test_stores_narrator_guidance() -> None:
         make_director_guidance(
             narrator_guidance="Build tension slowly.",
             npc_guidance=[
-                {"npc_id": "npc_1", "guidance": "Kira should test loyalty."},
-                {"npc_id": "npc_2", "guidance": ""},
-                {"npc_id": "", "guidance": "For nobody."},
+                NpcGuidance(npc_id="npc_1", guidance="Kira should test loyalty."),
+                NpcGuidance(npc_id="npc_2", guidance=""),
+                NpcGuidance(npc_id="", guidance="For nobody."),
             ],
             arc_notes="Story progressing.",
         ),
@@ -195,12 +194,12 @@ def test_the_narrator_reads_npc_guidance_under_the_npc_name() -> None:
         make_director_guidance(
             narrator_guidance="Build tension slowly.",
             npc_guidance=[
-                {"npc_id": "npc_1", "guidance": "Kira should test loyalty."},
-                {"npc_id": "npc_9", "guidance": "Nobody we know."},
+                NpcGuidance(npc_id="npc_1", guidance="Kira should test loyalty."),
+                NpcGuidance(npc_id="npc_9", guidance="Nobody we know."),
             ],
         ),
     )
-    block = dialog_prompt(game)
+    block = dialog_prompt(game, make_brain_result())
     assert '<npc_note for="Kira">Kira should test loyalty.</npc_note>' in block
     assert "npc_1" not in block
     assert "Nobody we know" not in block
@@ -217,14 +216,13 @@ def test_reflection_adds_memory_and_resets_flag() -> None:
     apply_director_guidance(
         game,
         make_director_guidance(
-            npc_reflections=keyed_reflections(
-                make_npc_reflection(
-                    npc_id="npc_1",
+            npc_reflections={
+                "npc_1": make_npc_reflection(
                     reflection="Kira is beginning to trust the player.",
                     tone="reluctant_trust",
                     tone_key="conflicted",
                 )
-            ),
+            },
         ),
     )
     kira = game.npcs[0]
@@ -243,14 +241,13 @@ def test_a_reflection_without_a_closing_mark_is_kept() -> None:
     apply_director_guidance(
         game,
         make_director_guidance(
-            npc_reflections=keyed_reflections(
-                make_npc_reflection(
-                    npc_id="npc_1",
+            npc_reflections={
+                "npc_1": make_npc_reflection(
                     reflection="Kira is beginning to trust the player",
                     tone_key="conflicted",
                     updated_description="Archivist with ink on her hands",
                 )
-            ),
+            },
         ),
     )
     kira = game.npcs[0]
@@ -263,15 +260,14 @@ def test_reflection_fills_empty_agenda_instinct() -> None:
     apply_director_guidance(
         game,
         make_director_guidance(
-            npc_reflections=keyed_reflections(
-                make_npc_reflection(
-                    npc_id="npc_2",
+            npc_reflections={
+                "npc_2": make_npc_reflection(
                     reflection="Borin is watching carefully.",
                     tone_key="neutral",
                     agenda="survive at any cost",
                     instinct="goes quiet when cornered",
                 )
-            ),
+            },
         ),
     )
     borin = game.npcs[1]
@@ -284,14 +280,13 @@ def test_reflection_does_not_overwrite_existing_agenda() -> None:
     apply_director_guidance(
         game,
         make_director_guidance(
-            npc_reflections=keyed_reflections(
-                make_npc_reflection(
-                    npc_id="npc_1",
+            npc_reflections={
+                "npc_1": make_npc_reflection(
                     reflection="Kira reconsiders her goals.",
                     tone_key="conflicted",
                     agenda="new agenda",
                 )
-            ),
+            },
         ),
     )
     assert game.npcs[0].agenda == "protect archives"
@@ -302,14 +297,13 @@ def test_reflection_updates_stale_agenda() -> None:
     apply_director_guidance(
         game,
         make_director_guidance(
-            npc_reflections=keyed_reflections(
-                make_npc_reflection(
-                    npc_id="npc_1",
+            npc_reflections={
+                "npc_1": make_npc_reflection(
                     reflection="Kira shifts her priorities.",
                     tone_key="conflicted",
                     updated_agenda="find the truth",
                 )
-            ),
+            },
         ),
     )
     assert game.npcs[0].agenda == "find the truth"
@@ -320,14 +314,13 @@ def test_reflection_updates_arc() -> None:
     apply_director_guidance(
         game,
         make_director_guidance(
-            npc_reflections=keyed_reflections(
-                make_npc_reflection(
-                    npc_id="npc_1",
+            npc_reflections={
+                "npc_1": make_npc_reflection(
                     reflection="Kira is conflicted.",
                     tone_key="conflicted",
                     updated_arc="Torn between loyalty and self-preservation.",
                 )
-            ),
+            },
         ),
     )
     assert game.npcs[0].arc == "Torn between loyalty and self-preservation."
@@ -338,14 +331,13 @@ def test_reflection_updates_description() -> None:
     apply_director_guidance(
         game,
         make_director_guidance(
-            npc_reflections=keyed_reflections(
-                make_npc_reflection(
-                    npc_id="npc_1",
+            npc_reflections={
+                "npc_1": make_npc_reflection(
                     reflection="Kira has changed.",
                     tone_key="conflicted",
                     updated_description="Battle-scarred archivist with haunted eyes.",
                 )
-            ),
+            },
         ),
     )
     assert "Battle-scarred" in game.npcs[0].description
@@ -357,13 +349,12 @@ def test_unreflected_npcs_get_reset() -> None:
     apply_director_guidance(
         game,
         make_director_guidance(
-            npc_reflections=keyed_reflections(
-                make_npc_reflection(
-                    npc_id="npc_1",
+            npc_reflections={
+                "npc_1": make_npc_reflection(
                     reflection="Kira is evolving.",
                     tone_key="conflicted",
                 )
-            ),
+            },
         ),
     )
 

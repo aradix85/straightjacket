@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import dataclasses
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -35,7 +36,7 @@ class _FakeAdapter:
         return self.models
 
 
-def _cluster(provider: str, model: str) -> dict[str, Any]:
+def _cluster(provider: str, model: str) -> dict[str, object]:
     return {
         "provider": provider,
         "model": model,
@@ -70,14 +71,13 @@ def fixture_two_providers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> di
     return adapters
 
 
-def _spec(role: str, **fields: Any) -> AICallSpec:
+def _spec(role: str) -> AICallSpec:
     return make_ai_call_spec(
         model="m",
         system="You are the Brain.",
         messages=[{"role": "user", "content": "hi"}],
         max_tokens=8,
         log_role=role,
-        **fields,
     )
 
 
@@ -98,8 +98,8 @@ def test_call_without_a_known_role_raises() -> None:
 def test_a_call_with_a_schema_carries_the_schema_at_the_end_of_its_last_message(
     two_providers: dict[str, _FakeAdapter],
 ) -> None:
-    schema = {"type": "object", "required": ["move"], "properties": {"move": {"type": "string"}}}
-    api_client.get_provider().create_message(_spec("brain", json_schema=schema))
+    schema: dict[str, object] = {"type": "object", "required": ["move"], "properties": {"move": {"type": "string"}}}
+    api_client.get_provider().create_message(dataclasses.replace(_spec("brain"), json_schema=schema))
     [sent] = two_providers["fast"].specs
     assert sent.system == "You are the Brain."
     assert sent.messages[-1]["content"].startswith("hi\n\n")

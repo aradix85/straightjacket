@@ -1,7 +1,6 @@
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
@@ -17,6 +16,7 @@ from straightjacket.engine.ruleset.stats import stat_descriptions
 from straightjacket.engine.setting import loader, packages
 from straightjacket.engine.setting.loader import load_setting
 from straightjacket.engine.setting.packages import load_package
+from tests._helpers import json_object
 
 _REAL_SETTINGS = PROJECT_ROOT / "data" / "settings"
 
@@ -230,7 +230,7 @@ def test_a_datasworn_value_of_another_type_than_the_engine_reads_refuses_to_load
         read()
 
 
-def _probe() -> dict[str, Any]:
+def _probe() -> dict[str, object]:
     return {
         "id": "probe",
         "title": "Probe",
@@ -244,7 +244,7 @@ def _probe() -> dict[str, Any]:
     }
 
 
-def _write(settings_dir: Path, file_name: str, data: dict[str, Any]) -> None:
+def _write(settings_dir: Path, file_name: str, data: dict[str, object]) -> None:
     (settings_dir / f"{file_name}.yaml").write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
 
@@ -259,7 +259,7 @@ def test_a_generator_role_names_only_earlier_roles(settings_dir: Path) -> None:
 @pytest.mark.parametrize("section", [None, "oracle_paths", "vocabulary", "creation_flow"])
 def test_a_key_the_setting_yaml_does_not_know_raises(settings_dir: Path, section: str | None) -> None:
     data = _probe()
-    target = data if section is None else data[section]
+    target = data if section is None else json_object(data, section)
     target["factions"] = "factions"
     _write(settings_dir, "probe", data)
     with pytest.raises(KeyError, match=r"Unknown key\(s\) \['factions'\]"):

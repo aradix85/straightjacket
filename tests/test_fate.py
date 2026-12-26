@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 
@@ -93,7 +92,7 @@ def test_resolve_fate_asks_the_configured_method_with_the_games_chaos_factor(mon
     game.world.chaos_factor = 7
     asked: list[tuple[str, str, int]] = []
 
-    def answering(method: str) -> Any:
+    def answering(method: str) -> Callable[[str, int], FateResult]:
         def resolve(odds: str, chaos_factor: int) -> FateResult:
             asked.append((method, odds, chaos_factor))
             return FateResult(answer="yes", random_event_triggered=False)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from itertools import starmap
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from typing_extensions import override
 
@@ -12,7 +12,7 @@ from straightjacket.engine.models import RollResult
 from straightjacket.engine.ruleset import make_move
 from straightjacket.engine.ruleset.character import CreationData
 from straightjacket.engine.setting.packages import load_package
-from tests._helpers import make_scene_setup, schema_of
+from tests._helpers import json_at, json_object, make_scene_setup
 from tests._mocks import ScriptedProvider
 
 if TYPE_CHECKING:
@@ -27,24 +27,28 @@ OPENING_TEXT = "The opening scene settles around you."
 STAT_ORDER = ("edge", "heart", "iron", "shadow", "wits")
 
 
+def _json(payload: dict[str, object]) -> AIResponse:
+    return AIResponse(content=json.dumps(payload), usage={"input_tokens": 10, "output_tokens": 10})
+
+
+def _properties(spec: AICallSpec) -> dict[str, object]:
+    return json_object(spec.json_schema, "properties") if spec.json_schema else {}
+
+
 class OpeningProvider(ScriptedProvider):
     def __init__(self, npcs: Sequence[tuple[str, str, str]], location: str) -> None:
         self.npcs = list(npcs)
         self.location = location
         self.calls: list[AICallSpec] = []
 
-    @staticmethod
-    def _json(payload: dict[str, Any]) -> AIResponse:
-        return AIResponse(content=json.dumps(payload), usage={"input_tokens": 10, "output_tokens": 10})
-
     @override
     def create_message(self, spec: AICallSpec) -> AIResponse:
         self.calls.append(spec)
-        props = schema_of(spec)["properties"] if spec.json_schema else {}
+        props = _properties(spec)
         if "central_conflict" in props:
-            return self._json(_voicing(props))
+            return _json(_voicing(props))
         if "scene_context" in props:
-            return self._json(
+            return _json(
                 {
                     "npcs": list(starmap(opening_npc, self.npcs)),
                     "location": self.location,
@@ -56,7 +60,7 @@ class OpeningProvider(ScriptedProvider):
         return AIResponse(content=OPENING_TEXT, usage={"input_tokens": 10, "output_tokens": 10})
 
 
-def opening_npc(name: str, description: str, disposition: str) -> dict[str, Any]:
+def opening_npc(name: str, description: str, disposition: str) -> dict[str, object]:
     return {
         "name": name,
         "description": description,
@@ -67,24 +71,30 @@ def opening_npc(name: str, description: str, disposition: str) -> dict[str, Any]
     }
 
 
-def _voicing(props: dict[str, Any]) -> dict[str, Any]:
+def _min_items(props: dict[str, object], name: str) -> int:
+    count = json_at(props, name, "minItems")
+    assert isinstance(count, int)
+    return count
+
+
+def _voicing(props: dict[str, object]) -> dict[str, object]:
     return {
         "central_conflict": "A buried record threatens the settlement",
         "antagonist_force": "The ones who buried it",
         "thematic_thread": "What a place chooses to remember",
         "acts": [
             {"title": f"Act {i}", "goal": "g", "mood": "cold", "transition_trigger": "t"}
-            for i in range(props["acts"]["minItems"])
+            for i in range(_min_items(props, "acts"))
         ],
-        "revelations": [{"content": f"Revelation {i}"} for i in range(props["revelations"]["minItems"])],
+        "revelations": [{"content": f"Revelation {i}"} for i in range(_min_items(props, "revelations"))],
         "possible_endings": [
-            {"type": "earned", "description": f"Ending {i}"} for i in range(props["possible_endings"]["minItems"])
+            {"type": "earned", "description": f"Ending {i}"} for i in range(_min_items(props, "possible_endings"))
         ],
     }
 
 
-def brain_answer(**overrides: Any) -> dict[str, Any]:
-    brain: dict[str, Any] = {
+def brain_answer(**overrides: object) -> dict[str, object]:
+    return {
         "move": "adventure/face_danger",
         "stat": "wits",
         "approach": "quietly",
@@ -101,49 +111,39 @@ def brain_answer(**overrides: Any) -> dict[str, Any]:
         "bonus_id": None,
         "undetermined_facts": [],
         "boasts": [],
-    }
-    brain.update(overrides)
-    return brain
+    } | overrides
 
 
-def correction_answer(**overrides: Any) -> dict[str, Any]:
-    correction: dict[str, Any] = {
+def correction_answer(**overrides: object) -> dict[str, object]:
+    return {
         "correction_source": "input_misread",
         "corrected_input": "I shoulder the vault door",
         "narrator_guidance": "The player used force, not finesse.",
         "director_useful": False,
         "state_ops": [],
-    }
-    correction.update(overrides)
-    return correction
+    } | overrides
 
 
 class TurnProvider(ScriptedProvider):
-    def __init__(self, *brains: dict[str, Any]) -> None:
+    def __init__(self, *brains: dict[str, object]) -> None:
         self.brains = list(brains)
         self.correction = correction_answer()
         self.calls: list[AICallSpec] = []
         self.narrations: list[str] = []
         self.prompts: list[str] = []
 
-    @staticmethod
-    def _json(payload: dict[str, Any]) -> AIResponse:
-        return AIResponse(content=json.dumps(payload), usage={"input_tokens": 10, "output_tokens": 10})
-
     @override
     def create_message(self, spec: AICallSpec) -> AIResponse:
         self.calls.append(spec)
-        props = schema_of(spec)["properties"] if spec.json_schema else {}
+        props = _properties(spec)
         if "move" in props:
-            return self._json(self.brains.pop(0) if len(self.brains) > 1 else self.brains[0])
+            return _json(self.brains.pop(0) if len(self.brains) > 1 else self.brains[0])
         if "correction_source" in props:
-            return self._json(self.correction)
+            return _json(self.correction)
         if "new_npcs" in props:
-            return self._json(
-                {"new_npcs": [], "npc_renames": [], "npc_details": [], "deceased_npcs": [], "lore_npcs": []}
-            )
+            return _json({"new_npcs": [], "npc_renames": [], "npc_details": [], "deceased_npcs": [], "lore_npcs": []})
         if "scene_summary" in props:
-            return self._json(
+            return _json(
                 {
                     "scene_summary": "",
                     "narrator_guidance": "",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 import pytest
@@ -12,9 +13,9 @@ from straightjacket.engine.models_base import SceneSetup
 from tests._helpers import (
     dialog_prompt,
     fix_dice,
+    make_brain_result,
     make_clock,
     make_game_state,
-    make_keyed_scene,
     make_narrative,
     make_npc,
     make_progress_track,
@@ -27,17 +28,20 @@ if TYPE_CHECKING:
     from straightjacket.engine.models import GameState
 
 
-def _seed_game(**world_kwargs: object) -> GameState:
-    return make_game_state(world=make_world_state(**world_kwargs))
+def _seed_game(chaos_factor: int = 5) -> GameState:
+    return make_game_state(world=make_world_state(chaos_factor=chaos_factor))
 
 
-def _ks(**kwargs: object) -> KeyedScene:
-    kwargs.setdefault("id", "ks_test")
-    kwargs.setdefault("trigger_type", "scene_count")
-    kwargs.setdefault("trigger_value", "1")
-    kwargs.setdefault("priority", 1)
-    kwargs.setdefault("narrative_hint", "test hint")
-    return make_keyed_scene(**kwargs)
+_ks = partial(
+    KeyedScene,
+    id="ks_test",
+    trigger_type="scene_count",
+    trigger_value="1",
+    priority=1,
+    narrative_hint="test hint",
+    bound_entity_id=None,
+    source="",
+)
 
 
 def test_keyed_scene_unknown_trigger_type_raises() -> None:
@@ -265,14 +269,14 @@ def test_keyed_scene_serialization_roundtrip() -> None:
 def test_a_keyed_scene_reaches_the_narrator() -> None:
     game = _seed_game()
     setup = make_scene_setup(scene_type="keyed", narrative_hint="The cult moves at dawn.")
-    block = dialog_prompt(game, scene_setup=setup)
+    block = dialog_prompt(game, make_brain_result(), scene_setup=setup)
     assert "<keyed_scene>The cult moves at dawn.</keyed_scene>" in block
 
 
 def test_a_keyed_scenes_hint_reaches_the_narrator_escaped() -> None:
     game = _seed_game()
     setup = make_scene_setup(scene_type="keyed", narrative_hint="A & B < C")
-    block = dialog_prompt(game, scene_setup=setup)
+    block = dialog_prompt(game, make_brain_result(), scene_setup=setup)
     assert "<keyed_scene>" in block
 
     inner = block.split("<keyed_scene>")[1].split("</keyed_scene>")[0]

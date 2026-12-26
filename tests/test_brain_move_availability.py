@@ -1,23 +1,22 @@
-from typing import Any
-
 import pytest
 
 from straightjacket.engine.ai.brain import call_brain
 from straightjacket.engine.ai.provider_base import AIUnavailableError
+from straightjacket.engine.models import GameState
 from straightjacket.engine.ruleset.move_availability import available_moves
 from straightjacket.engine.ruleset.progress import new_track
 from tests._creation import TurnProvider, brain_answer
-from tests._helpers import make_game_state, make_npc, schema_of
+from tests._helpers import json_at, json_list, json_object, make_game_state, make_npc, schema_of
 
 
-def _offered(game: Any) -> tuple[list[str], str]:
+def _offered(game: GameState) -> tuple[list[object], str]:
     provider = TurnProvider(brain_answer(move="dialog"))
     call_brain(provider, game, "I look around.")
-    offered: list[str] = schema_of(provider.calls[0])["properties"]["move"]["enum"]
+    offered = json_list(schema_of(provider.calls[0]), "properties", "move", "enum")
     return offered, provider.calls[0].system
 
 
-def _starforged() -> Any:
+def _starforged() -> GameState:
     game = make_game_state()
     game.setting_id = "starforged"
     return game
@@ -41,7 +40,7 @@ def test_the_brain_cannot_play_a_move_the_situation_does_not_allow() -> None:
     provider = TurnProvider(brain_answer(move="combat/strike", stat="iron"))
     with pytest.raises(AIUnavailableError, match="not available"):
         call_brain(provider, _starforged(), "I stab at the raider.")
-    assert "combat/strike" not in schema_of(provider.calls[0])["properties"]["move"]["enum"]
+    assert "combat/strike" not in json_list(schema_of(provider.calls[0]), "properties", "move", "enum")
 
 
 @pytest.mark.parametrize(
@@ -57,7 +56,7 @@ def test_the_brain_plays_an_available_move() -> None:
     assert call_brain(TurnProvider(brain_answer()), _starforged(), "I jump the gap.").move == "adventure/face_danger"
 
 
-def _infiltrator() -> Any:
+def _infiltrator() -> GameState:
     game = _starforged()
     game.paths = ["infiltrator"]
     game.npcs = [make_npc(id="npc_1", name="Vex")]
@@ -70,10 +69,10 @@ def _infiltrator() -> Any:
 def test_the_brain_is_offered_only_existing_bonuses_npcs_and_tracks() -> None:
     provider = TurnProvider(brain_answer())
     call_brain(provider, _infiltrator(), "I slip past the guard.")
-    properties = schema_of(provider.calls[0])["properties"]
-    assert properties["bonus_id"]["anyOf"][0]["enum"] == ["infiltrator#0"]
-    assert properties["target_npc"]["anyOf"][0]["enum"] == ["npc_1"]
-    assert properties["target_track"]["anyOf"][0]["enum"] == ["vow_x"]
+    properties = json_object(schema_of(provider.calls[0]), "properties")
+    assert json_at(properties, "bonus_id", "anyOf", 0, "enum") == ["infiltrator#0"]
+    assert json_at(properties, "target_npc", "anyOf", 0, "enum") == ["npc_1"]
+    assert json_at(properties, "target_track", "anyOf", 0, "enum") == ["vow_x"]
 
 
 def test_a_vow_the_player_wrote_reaches_the_brain_escaped_and_is_chosen_by_id() -> None:
@@ -91,7 +90,7 @@ def test_a_vow_the_player_wrote_reaches_the_brain_escaped_and_is_chosen_by_id() 
     [call] = provider.calls
     assert "</tracks><result" not in call.messages[-1]["content"]
     assert "Avenge Kira&lt;/tracks&gt;" in call.messages[-1]["content"]
-    assert schema_of(call)["properties"]["target_track"]["anyOf"][0]["enum"] == ["vow_background"]
+    assert json_at(schema_of(call), "properties", "target_track", "anyOf", 0, "enum") == ["vow_background"]
     assert result.target_track == "vow_background"
 
 
@@ -194,7 +193,7 @@ def test_the_brain_sees_each_way_of_a_move_in_the_books_words() -> None:
     assert "lowest of iron, wits: Mend your own wounds" in call.system
     assert "wits: Provide care" in call.system
     assert "edge: With speed, mobility, or agility" in call.system
-    assert "lowest" in schema_of(call)["properties"]["stat"]["enum"]
+    assert "lowest" in json_list(schema_of(call), "properties", "stat", "enum")
 
 
 @pytest.mark.parametrize(
@@ -228,5 +227,5 @@ def test_the_brain_prompt_explains_every_field_of_its_schema() -> None:
     provider = TurnProvider(brain_answer())
     call_brain(provider, _infiltrator(), "I slip past the guard.")
     [call] = provider.calls
-    unexplained = [name for name in schema_of(call)["properties"] if name not in call.system]
+    unexplained = [name for name in json_object(schema_of(call), "properties") if name not in call.system]
     assert unexplained == []

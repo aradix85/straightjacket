@@ -23,7 +23,11 @@ def test_a_recap_is_asked_with_the_story_so_far_and_returns_the_answer() -> None
     game = _game()
     game.narrative.story_blueprint = make_blueprint(
         central_conflict="x",
-        acts=[make_act(phase="setup", title="Act 1", goal="g", mood="tense", transition_trigger="trigger")],
+        acts=[
+            make_act(
+                phase="setup", title="Act 1", goal="g", scene_range=[1, 5], mood="tense", transition_trigger="trigger"
+            )
+        ],
     )
     game.narrative.scene_count = 3
     game.npcs = [friendly_kira(status="active", introduced=True)]
@@ -34,7 +38,7 @@ def test_a_recap_is_asked_with_the_story_so_far_and_returns_the_answer() -> None
 
     assert call_recap(provider, game) == "Last time, Aria fled."
     [call] = provider.calls
-    request = call["messages"][0]["content"]
+    request = call.messages[0]["content"]
     for told in ("Aria", "Tavern", "Quiet morning.", "Kira", "Met Kira", "setup"):
         assert told in request
 

@@ -2,7 +2,6 @@ import json
 import random
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -35,7 +34,7 @@ from straightjacket.engine.models import (
 from straightjacket.engine.prompt_loader import get_prompt
 from straightjacket.engine.ruleset.progress import new_track
 from tests._creation import OpeningProvider, TurnProvider, brain_answer, creation_data, force_result, library_game
-from tests._helpers import brain_schema, change_config, fix_dice, make_state_op
+from tests._helpers import brain_schema, change_config, fix_dice, json_at, json_list, json_object, make_state_op
 from tests._mocks import MockProvider
 
 
@@ -67,7 +66,7 @@ def _fate(answer: str) -> FateResult:
 def fixture_counted_fate(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     calls: list[str] = []
 
-    def _resolve(_game: Any, odds: str) -> FateResult:
+    def _resolve(_game: GameState, odds: str) -> FateResult:
         calls.append(odds)
         return _fate("yes")
 
@@ -206,19 +205,21 @@ def test_a_doublet_queues_a_random_event(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_the_brain_schema_offers_only_known_types_and_subjects() -> None:
-    fact_schema = brain_schema(["adventure/face_danger"], npc_ids=["npc_1"])["properties"]["undetermined_facts"]
-    place, npc = fact_schema["items"]["anyOf"]
-    assert place["properties"]["fact_type"]["enum"] == ["locked", "occupied", "useful"]
-    assert place["properties"]["about"]["enum"] == ["here"]
-    assert npc["properties"]["fact_type"]["enum"] == ["alert", "present"]
-    assert npc["properties"]["about"]["enum"] == ["npc_1"]
+    fact_schema = json_object(
+        brain_schema(["adventure/face_danger"], npc_ids=["npc_1"]), "properties", "undetermined_facts"
+    )
+    place, npc = json_list(fact_schema, "items", "anyOf")
+    assert json_at(place, "properties", "fact_type", "enum") == ["locked", "occupied", "useful"]
+    assert json_at(place, "properties", "about", "enum") == ["here"]
+    assert json_at(npc, "properties", "fact_type", "enum") == ["alert", "present"]
+    assert json_at(npc, "properties", "about", "enum") == ["npc_1"]
     assert fact_schema["maxItems"] == gm().fact_resolution.max_per_turn
 
-    alone = brain_schema(["adventure/face_danger"])["properties"]["undetermined_facts"]
-    assert len(alone["items"]["anyOf"]) == 1
+    alone = brain_schema(["adventure/face_danger"])
+    assert len(json_list(alone, "properties", "undetermined_facts", "items", "anyOf")) == 1
 
 
-def _brain(**overrides: Any) -> dict[str, Any]:
+def _brain(**overrides: object) -> dict[str, object]:
     forcing = {
         "player_intent": "I force the vault door",
         "location_change": None,
@@ -247,7 +248,7 @@ def test_the_brain_rejects_a_progress_roll_on_a_track_of_another_kind() -> None:
 def test_the_brain_prompt_lists_the_fact_types() -> None:
     provider = MockProvider(response_content=json.dumps(_brain()))
     call_brain(provider, _game(), "I force the vault door")
-    system = provider.calls[0]["system"]
+    system = provider.calls[0].system
     assert "<fact_types>" in system
     assert "locked [place]" in system
 
@@ -310,7 +311,7 @@ def test_an_interrupt_event_is_shown_once(monkeypatch: pytest.MonkeyPatch) -> No
 def test_an_oracle_question_covered_by_a_fact_skips_the_oracle_roll(monkeypatch: pytest.MonkeyPatch) -> None:
     _force(monkeypatch, "MISS")
 
-    def _no_oracle(_game: Any) -> str:
+    def _no_oracle(_game: GameState) -> str:
         msg = "the oracle table must not be rolled"
         raise AssertionError(msg)
 

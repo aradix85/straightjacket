@@ -1,5 +1,4 @@
 import asyncio
-from typing import Any
 
 import pytest
 
@@ -16,7 +15,7 @@ from tests._mocks import MockProvider, RecordingWebSocket
 
 
 def test_a_failed_chapter_opening_leaves_the_game_as_it_was(monkeypatch: pytest.MonkeyPatch) -> None:
-    def narrator_down(*_args: Any, **_kwargs: Any) -> str:
+    def narrator_down(*_args: object, **_kwargs: object) -> str:
         msg = "narrator: down"
         raise AIUnavailableError(msg)
 
@@ -35,7 +34,7 @@ def test_a_failed_chapter_opening_leaves_the_game_as_it_was(monkeypatch: pytest.
 
 
 def test_a_fault_outside_the_ai_calls_is_not_swallowed_by_the_handler(monkeypatch: pytest.MonkeyPatch) -> None:
-    def broken(*_args: Any) -> None:
+    def broken(*_args: object) -> None:
         msg = "broken succession"
         raise KeyError(msg)
 

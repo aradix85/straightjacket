@@ -30,6 +30,30 @@ def validate_creation(creation: CreationData, pkg: SettingPackage) -> None:
         raise ValueError(msg)
 
 
+def new_game_state(setting_id: str) -> GameState:
+    return GameState(
+        player_name="",
+        character_concept="",
+        pronouns="",
+        background_vow="",
+        setting_id=setting_id,
+        setting_genre="",
+        setting_tone="",
+        setting_description="",
+        stats={},
+        backstory="",
+        resources=starting_resources(setting_id),
+        world=new_world(),
+        narrative=NarrativeState(scene_count=0, story_blueprint=None, director_guidance=new_guidance()),
+        campaign=new_campaign(setting_id),
+        preferences=PlayerPreferences(player_wishes="", content_lines=""),
+        crisis_mode=False,
+        end_reason="",
+        last_turn_snapshot=None,
+        post_epilogue_director_done=False,
+    )
+
+
 def take_up_character(game: GameState, character: Character, creation: CreationData, pkg: SettingPackage) -> None:
     validate_creation(creation, pkg)
     game.player_name = creation.player_name
@@ -70,27 +94,10 @@ def start_new_game(provider: AIProvider, creation: CreationData) -> tuple[GameSt
     pkg = load_package(setting_id)
     character = make_character(creation, pkg)
 
-    game = GameState(
-        player_name="",
-        character_concept="",
-        pronouns="",
-        background_vow="",
-        setting_id=pkg.id,
-        setting_genre=pkg.id,
-        setting_tone=creation.tone,
-        setting_description=pkg.description,
-        stats={},
-        backstory="",
-        resources=starting_resources(setting_id),
-        world=new_world(),
-        narrative=NarrativeState(scene_count=1, story_blueprint=None, director_guidance=new_guidance()),
-        campaign=new_campaign(setting_id),
-        preferences=PlayerPreferences(player_wishes="", content_lines=""),
-        crisis_mode=False,
-        end_reason="",
-        last_turn_snapshot=None,
-        post_epilogue_director_done=False,
-    )
+    game = new_game_state(setting_id)
+    game.setting_tone = creation.tone
+    game.setting_description = pkg.description
+    game.narrative.scene_count = 1
     take_up_character(game, character, creation, pkg)
 
     game.world.chaos_factor = _compute_chaos_start(game.background_vow)

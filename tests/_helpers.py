@@ -4,7 +4,9 @@ import dataclasses
 import logging
 import random
 import shutil
-from typing import TYPE_CHECKING, Any
+from functools import partial
+from types import MappingProxyType
+from typing import TYPE_CHECKING, TypedDict, Unpack
 
 import yaml
 
@@ -13,7 +15,7 @@ from straightjacket.engine.ai.schemas import get_brain_output_schema
 from straightjacket.engine.config_loader import PROJECT_ROOT
 from straightjacket.engine.crafters.adventure_crafter import PlotPointHit, TurningPoint
 from straightjacket.engine.director import new_guidance
-from straightjacket.engine.gamemaster.world import new_world
+from straightjacket.engine.game import new_game_state
 from straightjacket.engine.models import (
     BrainResult,
     ChapterSummary,
@@ -21,7 +23,6 @@ from straightjacket.engine.models import (
     ClockData,
     CorrectionOp,
     DirectorAnswer,
-    GameState,
     InheritanceRollResult,
     KeyedScene,
     MemoryEntry,
@@ -29,11 +30,10 @@ from straightjacket.engine.models import (
     NpcData,
     NpcDetail,
     NpcEdit,
+    NpcReflection,
     NpcRename,
-    PlayerPreferences,
     PlotlineEntry,
     PredecessorRecord,
-    ProgressTrack,
     RandomEvent,
     RollResult,
     SceneLogEntry,
@@ -43,27 +43,59 @@ from straightjacket.engine.models import (
     WorldState,
     consequence,
 )
-from straightjacket.engine.models_story import PossibleEnding, Revelation, StoryAct, StoryBlueprint
+from straightjacket.engine.models_story import Revelation, StoryAct, StoryBlueprint
 from straightjacket.engine.prompt_action import build_action_prompt
 from straightjacket.engine.prompt_dialog import build_dialog_prompt
 from straightjacket.engine.prompt_shared import PromptScene, TurnEvents
 from straightjacket.engine.ruleset import move_effects
-from straightjacket.engine.ruleset.legacy import new_campaign
-from straightjacket.engine.ruleset.meters import starting_resources
 from straightjacket.engine.ruleset.outcome_result import new_outcome
+from straightjacket.engine.ruleset.progress import new_track
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping, Sequence
     from pathlib import Path
     from types import ModuleType
 
     import pytest
 
+    from straightjacket.engine.ai.provider_base import Message
     from straightjacket.engine.models import (
+        ClockFillResult,
         Consequence,
+        GameState,
+        LocationChange,
+        NpcGuidance,
+        ProgressTrack,
+        ResolvedFact,
+        ThreatEvent,
     )
     from straightjacket.engine.ruleset.datasworn import Asset, RulesFile
     from straightjacket.engine.ruleset.outcome_result import OutcomeResult
+    from straightjacket.engine.setting.loader import OracleTable
+    from straightjacket.engine.tools import ToolDefinition
+
+
+def json_at(node: object, *path: str | int) -> object:
+    for key in path:
+        if isinstance(key, int):
+            assert isinstance(node, list)
+            node = node[key]
+        else:
+            assert isinstance(node, dict)
+            node = node[key]
+    return node
+
+
+def json_object(node: object, *path: str | int) -> dict[str, object]:
+    found = json_at(node, *path)
+    assert isinstance(found, dict)
+    return found
+
+
+def json_list(node: object, *path: str | int) -> list[object]:
+    found = json_at(node, *path)
+    assert isinstance(found, list)
+    return found
 
 
 def change_config(
@@ -71,14 +103,14 @@ def change_config(
     tmp_path: Path,
     layer: ModuleType,
     section: str,
-    change: Callable[[dict[str, Any]], None],
+    change: Callable[[dict[str, object]], None],
 ) -> None:
     layer_folder = layer.__name__.split(".")[-2]
     folder = tmp_path / layer_folder
     shutil.copytree(PROJECT_ROOT / layer_folder, folder)
     path = folder / f"{section}.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    change(data[section])
+    change(json_object(data, section))
     path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
     monkeypatch.setattr(layer, "_CONFIG_DIR", folder)
 
@@ -93,7 +125,7 @@ def record_price_tables(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     rolled: list[str] = []
     real = move_effects.roll_oracle_result
 
-    def recording(table: Any) -> tuple[list[str], Consequence]:
+    def recording(table: OracleTable) -> tuple[list[str], Consequence]:
         rolled.append(table.title)
         return real(table)
 
@@ -120,61 +152,40 @@ def use_users_dir(monkeypatch: pytest.MonkeyPatch, users: Path) -> None:
         monkeypatch.setattr(target, users)
 
 
-def make_game_state(**kwargs: Any) -> GameState:
-    kwargs.setdefault("setting_id", "starforged")
-    for name in ("player_name", "character_concept", "pronouns", "background_vow", "setting_genre"):
-        kwargs.setdefault(name, "")
-    for name in ("setting_tone", "setting_description", "backstory", "end_reason"):
-        kwargs.setdefault(name, "")
-    kwargs.setdefault("stats", {"edge": 1, "heart": 2, "iron": 1, "shadow": 1, "wits": 2})
-    kwargs.setdefault("resources", starting_resources(kwargs["setting_id"]))
-    kwargs.setdefault("world", new_world())
-    kwargs.setdefault("narrative", make_narrative())
-    kwargs.setdefault("campaign", new_campaign(kwargs["setting_id"]))
-    kwargs.setdefault("preferences", PlayerPreferences(player_wishes="", content_lines=""))
-    kwargs.setdefault("crisis_mode", False)
-    kwargs.setdefault("last_turn_snapshot", None)
-    kwargs.setdefault("post_epilogue_director_done", False)
-    return GameState(**kwargs)
+class _GameChanges(TypedDict, total=False):
+    background_vow: str
+    backstory: str
+    character_concept: str
+    impacts: list[str]
+    npcs: list[NpcData]
+    paths: list[str]
+    player_name: str
+    pronouns: str
+    setting_description: str
+    setting_genre: str
+    setting_tone: str
+    stats: dict[str, int]
+    truths: dict[str, str]
+    world: WorldState
 
 
-def make_narrative(**kwargs: Any) -> NarrativeState:
-    kwargs.setdefault("scene_count", 0)
-    kwargs.setdefault("story_blueprint", None)
-    kwargs.setdefault("director_guidance", new_guidance())
-    return NarrativeState(**kwargs)
+def make_game_state(*, setting_id: str = "starforged", **changes: Unpack[_GameChanges]) -> GameState:
+    game = new_game_state(setting_id)
+    game.stats = {"edge": 1, "heart": 2, "iron": 1, "shadow": 1, "wits": 2}
+    return dataclasses.replace(game, **changes)
 
 
-def make_thread(**kwargs: Any) -> ThreadEntry:
-    kwargs.setdefault("thread_type", "vow")
-    kwargs.setdefault("source", "creation")
-    kwargs.setdefault("weight", 1)
-    kwargs.setdefault("linked_track_id", None)
-    kwargs.setdefault("active", True)
-    return ThreadEntry(**kwargs)
+def make_narrative() -> NarrativeState:
+    return NarrativeState(scene_count=0, story_blueprint=None, director_guidance=new_guidance())
 
 
-def make_character_entry(**kwargs: Any) -> CharacterListEntry:
-    kwargs.setdefault("entry_type", "npc")
-    kwargs.setdefault("weight", 1)
-    kwargs.setdefault("active", True)
-    kwargs.setdefault("ac_status", "")
-    return CharacterListEntry(**kwargs)
+make_thread = partial(ThreadEntry, thread_type="vow", source="creation", weight=1, linked_track_id=None, active=True)
 
+make_character_entry = partial(CharacterListEntry, entry_type="npc", weight=1, active=True, ac_status="")
 
-def make_plotline(**kwargs: Any) -> PlotlineEntry:
-    kwargs.setdefault("status", "advancement")
-    kwargs.setdefault("turning_point_count", 0)
-    return PlotlineEntry(**kwargs)
+make_plotline = partial(PlotlineEntry, status="advancement", turning_point_count=0)
 
-
-def make_keyed_scene(**kwargs: Any) -> KeyedScene:
-    kwargs.setdefault("id", "ks_1")
-    kwargs.setdefault("priority", 1)
-    kwargs.setdefault("narrative_hint", "")
-    kwargs.setdefault("bound_entity_id", None)
-    kwargs.setdefault("source", "")
-    return KeyedScene(**kwargs)
+make_keyed_scene = partial(KeyedScene, id="ks_1", priority=1, narrative_hint="", bound_entity_id=None, source="")
 
 
 def make_turning_point(*plot_point_names: str) -> TurningPoint:
@@ -186,49 +197,70 @@ def make_turning_point(*plot_point_names: str) -> TurningPoint:
     )
 
 
-def make_npc(**kwargs: Any) -> NpcData:
-    kwargs.setdefault("disposition", "neutral")
-    kwargs.setdefault("status", "active")
-    kwargs.setdefault("name_rolled", False)
-    for name in ("description", "agenda", "instinct", "arc", "last_location"):
-        kwargs.setdefault(name, "")
-    kwargs.setdefault("introduced", False)
-    kwargs.setdefault("importance_accumulator", 0)
-    kwargs.setdefault("last_reflection_scene", 0)
-    kwargs.setdefault("needs_reflection", False)
-    kwargs.setdefault("gather_count", 0)
-    return NpcData(**kwargs)
+make_npc = partial(
+    NpcData,
+    disposition="neutral",
+    status="active",
+    name_rolled=False,
+    description="",
+    agenda="",
+    instinct="",
+    arc="",
+    last_location="",
+    introduced=False,
+    importance_accumulator=0,
+    last_reflection_scene=0,
+    needs_reflection=False,
+    gather_count=0,
+)
 
 
-def friendly_kira(**kwargs: Any) -> NpcData:
-    return make_npc(id="npc_1", name="Kira", disposition="friendly", **kwargs)
+class _KiraChanges(TypedDict, total=False):
+    agenda: str
+    aliases: list[str]
+    description: str
+    gather_count: int
+    importance_accumulator: int
+    instinct: str
+    introduced: bool
+    last_location: str
+    memory: list[MemoryEntry]
+    needs_reflection: bool
+    status: str
 
 
-def make_clock(**kwargs: Any) -> ClockData:
-    kwargs.setdefault("clock_type", "threat")
-    kwargs.setdefault("segments", 6)
-    kwargs.setdefault("trigger_description", "")
-    kwargs.setdefault("owner_kind", "world")
-    kwargs.setdefault("creation_source", "setup")
-    kwargs.setdefault("filled", 0)
-    kwargs.setdefault("owner_id", None)
-    kwargs.setdefault("fired", False)
-    kwargs.setdefault("fired_at_scene", 0)
-    return ClockData(**kwargs)
+def friendly_kira(**changes: Unpack[_KiraChanges]) -> NpcData:
+    return dataclasses.replace(make_npc(id="npc_1", name="Kira", disposition="friendly"), **changes)
 
 
-def make_progress_track(**kwargs: Any) -> ProgressTrack:
-    kwargs.setdefault("id", "track_test")
-    kwargs.setdefault("name", "Test Track")
-    kwargs.setdefault("track_type", "vow")
-    kwargs.setdefault("rank", "dangerous")
-    kwargs.setdefault("max_ticks", 40)
-    kwargs.setdefault("bound_impact", "")
-    kwargs.setdefault("vowed_to", None)
-    kwargs.setdefault("ticks", 0)
-    kwargs.setdefault("status", "active")
-    kwargs.setdefault("completions", 0)
-    return ProgressTrack(**kwargs)
+make_clock = partial(
+    ClockData,
+    clock_type="threat",
+    segments=6,
+    trigger_description="",
+    owner_kind="world",
+    creation_source="setup",
+    filled=0,
+    owner_id=None,
+    fired=False,
+    fired_at_scene=0,
+)
+
+
+class _TrackChanges(TypedDict, total=False):
+    bound_impact: str
+    id: str
+    max_ticks: int
+    name: str
+    rank: str
+    status: str
+    ticks: int
+    track_type: str
+
+
+def make_progress_track(**changes: Unpack[_TrackChanges]) -> ProgressTrack:
+    track = new_track(track_id="track_test", name="Test Track", track_type="vow", rank="dangerous")
+    return dataclasses.replace(track, **changes)
 
 
 def docks_game(npc: NpcData | None, *, scene: int, bond: int) -> GameState:
@@ -246,180 +278,185 @@ def docks_game(npc: NpcData | None, *, scene: int, bond: int) -> GameState:
     return game
 
 
-def make_threat(**kwargs: Any) -> ThreatData:
-    kwargs.setdefault("id", "threat_test")
-    kwargs.setdefault("name", "Test Threat")
-    kwargs.setdefault("category", "scheming_leader")
-    kwargs.setdefault("linked_vow_id", None)
-    kwargs.setdefault("rank", "dangerous")
-    kwargs.setdefault("max_menace_ticks", 40)
-    kwargs.setdefault("description", "")
-    kwargs.setdefault("creation_source", "setup")
-    kwargs.setdefault("menace_ticks", 0)
-    kwargs.setdefault("status", "active")
-    return ThreatData(**kwargs)
+make_threat = partial(
+    ThreatData,
+    id="threat_test",
+    name="Test Threat",
+    category="scheming_leader",
+    linked_vow_id=None,
+    rank="dangerous",
+    max_menace_ticks=40,
+    description="",
+    creation_source="setup",
+    menace_ticks=0,
+    status="active",
+)
+
+make_memory = partial(
+    MemoryEntry,
+    scene=1,
+    event="",
+    emotional_weight="neutral",
+    importance=3,
+    type="observation",
+    tone="",
+    tone_key="",
+    about_npc=None,
+)
+
+make_random_event = partial(
+    RandomEvent,
+    focus="npc_action",
+    meaning_action="Act",
+    meaning_subject="Thing",
+    source="fate_doublet",
+    target="",
+    target_id="",
+)
 
 
-def make_memory(**kwargs: Any) -> MemoryEntry:
-    kwargs.setdefault("scene", 1)
-    kwargs.setdefault("event", "")
-    kwargs.setdefault("emotional_weight", "neutral")
-    kwargs.setdefault("importance", 3)
-    kwargs.setdefault("type", "observation")
-    kwargs.setdefault("tone", "")
-    kwargs.setdefault("tone_key", "")
-    kwargs.setdefault("about_npc", None)
-    return MemoryEntry(**kwargs)
+class _OutcomeChanges(TypedDict, total=False):
+    follow_up_moves: list[str]
+    legacy_track: str
+    progress_marks: int
 
 
-def make_random_event(**kwargs: Any) -> RandomEvent:
-    kwargs.setdefault("focus", "npc_action")
-    kwargs.setdefault("meaning_action", "Act")
-    kwargs.setdefault("meaning_subject", "Thing")
-    kwargs.setdefault("source", "fate_doublet")
-    kwargs.setdefault("target", "")
-    kwargs.setdefault("target_id", "")
-    return RandomEvent(**kwargs)
+def make_outcome(**changes: Unpack[_OutcomeChanges]) -> OutcomeResult:
+    return dataclasses.replace(new_outcome(), **changes)
 
 
-def make_outcome(**kwargs: Any) -> OutcomeResult:
-    return dataclasses.replace(new_outcome(), **kwargs)
+class _BrainChanges(TypedDict, total=False):
+    approach: str
+    boasts: list[str]
+    dialog_only: bool
+    location_change: LocationChange | None
+    move: str
+    player_intent: str
+    stat: str
+    target_npc: str | None
+    target_threat: str | None
+    target_track: str | None
+    track_name: str | None
+    track_rank: str | None
 
 
-def make_brain_result(**kwargs: Any) -> BrainResult:
-    kwargs.setdefault("move", "dialog")
-    kwargs.setdefault("stat", "none")
-    kwargs.setdefault("approach", "")
-    kwargs.setdefault("dialog_only", False)
-    kwargs.setdefault("player_intent", "")
-    for name in ("target_npc", "world_addition", "location_change", "track_name", "track_rank"):
-        kwargs.setdefault(name, None)
-    for name in ("target_track", "target_clock", "target_threat", "bonus_id"):
-        kwargs.setdefault(name, None)
-    kwargs.setdefault("undetermined_facts", [])
-    kwargs.setdefault("boasts", [])
-    return BrainResult(**kwargs)
+def make_brain_result(**changes: Unpack[_BrainChanges]) -> BrainResult:
+    brain = BrainResult(
+        move="dialog",
+        stat="none",
+        approach="",
+        target_npc=None,
+        dialog_only=False,
+        player_intent="",
+        world_addition=None,
+        location_change=None,
+        track_name=None,
+        track_rank=None,
+        target_track=None,
+        target_clock=None,
+        target_threat=None,
+        bonus_id=None,
+        undetermined_facts=[],
+        boasts=[],
+    )
+    return dataclasses.replace(brain, **changes)
 
 
-def make_world_state(**kwargs: Any) -> WorldState:
-    kwargs.setdefault("chaos_factor", 5)
-    kwargs.setdefault("current_location", "")
-    kwargs.setdefault("current_scene_context", "")
-    kwargs.setdefault("time_of_day", "")
-    kwargs.setdefault("combat_position", "")
-    return WorldState(**kwargs)
+make_world_state = partial(
+    WorldState, chaos_factor=5, current_location="", current_scene_context="", time_of_day="", combat_position=""
+)
+
+make_scene_setup = partial(SceneSetup, scene_type="expected", interrupt_event=None, narrative_hint="")
+
+make_scene_log_entry = partial(
+    SceneLogEntry,
+    scene=1,
+    scene_type="expected",
+    summary="",
+    move="dialog",
+    result="dialog",
+    position="",
+    effect="",
+    rich_summary="",
+    oracle_answer="",
+)
 
 
-def make_scene_setup(**kwargs: Any) -> SceneSetup:
-    kwargs.setdefault("scene_type", "expected")
-    kwargs.setdefault("interrupt_event", None)
-    kwargs.setdefault("narrative_hint", "")
-    return SceneSetup(**kwargs)
+def make_chapter_summary(summary: str) -> ChapterSummary:
+    return ChapterSummary(chapter=1, title="", summary=summary, unresolved_threads=[])
 
 
-def make_scene_log_entry(**kwargs: Any) -> SceneLogEntry:
-    kwargs.setdefault("scene", 1)
-    kwargs.setdefault("scene_type", "expected")
-    kwargs.setdefault("summary", "")
-    kwargs.setdefault("move", "dialog")
-    kwargs.setdefault("result", "dialog")
-    for name in ("position", "effect", "rich_summary", "oracle_answer"):
-        kwargs.setdefault(name, "")
-    return SceneLogEntry(**kwargs)
+make_inheritance_roll = partial(InheritanceRollResult, track_name="quests", result="MISS", new_filled_boxes=0)
+
+make_predecessor = partial(
+    PredecessorRecord,
+    player_name="Aria",
+    pronouns="she/her",
+    character_concept="",
+    background_vow="",
+    setting_id="classic",
+    chapters_played=1,
+    scenes_played=1,
+    end_reason="death",
+)
+
+make_npc_reflection = partial(
+    NpcReflection,
+    reflection="Reflection text.",
+    tone="",
+    tone_key="neutral",
+    updated_description="",
+    about_npc="",
+    agenda="",
+    instinct="",
+    updated_agenda="",
+    updated_arc="",
+)
+
+make_npc_detail = partial(NpcDetail, npc_id="npc_1", full_name=None, description=None)
+
+make_npc_rename = partial(NpcRename, npc_id="npc_1", new_name="")
 
 
-def make_chapter_summary(**kwargs: Any) -> ChapterSummary:
-    kwargs.setdefault("chapter", 1)
-    kwargs.setdefault("title", "")
-    kwargs.setdefault("summary", "")
-    kwargs.setdefault("unresolved_threads", [])
-    return ChapterSummary(**kwargs)
-
-
-def make_inheritance_roll(**kwargs: Any) -> InheritanceRollResult:
-    kwargs.setdefault("track_name", "quests")
-    kwargs.setdefault("result", "MISS")
-    kwargs.setdefault("new_filled_boxes", 0)
-    return InheritanceRollResult(**kwargs)
-
-
-def make_predecessor(**kwargs: Any) -> PredecessorRecord:
-    kwargs.setdefault("player_name", "Aria")
-    kwargs.setdefault("pronouns", "she/her")
-    kwargs.setdefault("character_concept", "")
-    kwargs.setdefault("background_vow", "")
-    kwargs.setdefault("setting_id", "classic")
-    kwargs.setdefault("chapters_played", 1)
-    kwargs.setdefault("scenes_played", 1)
-    kwargs.setdefault("end_reason", "death")
-    kwargs.setdefault("legacy_filled_boxes", {})
-    kwargs.setdefault("inheritance_rolls", [])
-    return PredecessorRecord(**kwargs)
-
-
-def make_npc_reflection(**kwargs: Any) -> dict[str, Any]:
-    kwargs.setdefault("npc_id", "npc_1")
-    kwargs.setdefault("reflection", "Reflection text.")
-    kwargs.setdefault("tone", "")
-    kwargs.setdefault("tone_key", "neutral")
-    kwargs.setdefault("updated_description", "")
-    kwargs.setdefault("about_npc", "")
-    kwargs.setdefault("agenda", "")
-    kwargs.setdefault("instinct", "")
-    kwargs.setdefault("updated_agenda", "")
-    kwargs.setdefault("updated_arc", "")
-    return kwargs
-
-
-def keyed_reflections(*refs: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    return {ref["npc_id"]: {k: v for k, v in ref.items() if k != "npc_id"} for ref in refs}
-
-
-def make_npc_detail(**kwargs: Any) -> NpcDetail:
-    kwargs.setdefault("npc_id", "npc_1")
-    kwargs.setdefault("full_name", None)
-    kwargs.setdefault("description", None)
-    return NpcDetail(**kwargs)
-
-
-def make_npc_rename(**kwargs: Any) -> NpcRename:
-    kwargs.setdefault("npc_id", "npc_1")
-    kwargs.setdefault("new_name", "")
-    return NpcRename(**kwargs)
-
-
-def _prompt_kwargs(overrides: dict[str, Any], **defaults: Any) -> dict[str, Any]:
-    scene: dict[str, Any] = {
-        "player_words": "",
-        "scene_setup": make_scene_setup(),
-        "activated_npcs": [],
-        "mentioned_npcs": [],
-    }
-    events: dict[str, Any] = {
-        "random_events": [],
-        "threat_events": [],
-        "clock_fill_results": [],
-        "npc_agency": [],
-        "revelation": None,
-    }
-    rest = dict(defaults)
-    for key, value in overrides.items():
-        target = scene if key in scene else events if key in events else rest
-        target[key] = value
-    return {"scene": PromptScene(**scene), "events": TurnEvents(**events), **rest}
-
-
-def action_prompt_kwargs(**kwargs: Any) -> dict[str, Any]:
-    return _prompt_kwargs(
-        kwargs, consequences=[], consequence_sentences=[], position="risky", effect="standard", facts=[]
+def _prompt_scene(player_words: str, activated_npcs: Sequence[NpcData], scene_setup: SceneSetup | None) -> PromptScene:
+    return PromptScene(
+        player_words=player_words,
+        scene_setup=make_scene_setup() if scene_setup is None else scene_setup,
+        activated_npcs=list(activated_npcs),
+        mentioned_npcs=[],
     )
 
 
-def dialog_prompt_kwargs(**kwargs: Any) -> dict[str, Any]:
-    return _prompt_kwargs(kwargs, result="dialog", oracle_answer="", consequence_texts=[], facts=[])
+def dialog_prompt(
+    game: GameState,
+    brain: BrainResult,
+    *,
+    player_words: str = "",
+    activated_npcs: Sequence[NpcData] = (),
+    scene_setup: SceneSetup | None = None,
+    threat_events: Sequence[ThreatEvent] = (),
+    clock_fill_results: Sequence[ClockFillResult] = (),
+) -> str:
+    events = TurnEvents(
+        random_events=[],
+        threat_events=list(threat_events),
+        clock_fill_results=list(clock_fill_results),
+        npc_agency=[],
+        revelation=None,
+    )
+    return build_dialog_prompt(
+        game,
+        brain,
+        _prompt_scene(player_words, activated_npcs, scene_setup),
+        events,
+        result="dialog",
+        oracle_answer="",
+        consequence_texts=[],
+        facts=[],
+    )
 
 
-def brain_schema(move_keys: list[str], **choices: list[str]) -> dict[str, Any]:
+def brain_schema(move_keys: list[str], **choices: list[str]) -> dict[str, object]:
     lists: dict[str, list[str]] = {
         "stat_names": [],
         "bonus_ids": [],
@@ -431,11 +468,17 @@ def brain_schema(move_keys: list[str], **choices: list[str]) -> dict[str, Any]:
     return get_brain_output_schema(move_keys=move_keys, **(lists | choices))
 
 
-def dialog_prompt(game: Any, **kwargs: Any) -> str:
-    return build_dialog_prompt(game, make_brain_result(), **dialog_prompt_kwargs(**kwargs))
-
-
-def action_prompt(game: GameState, brain: BrainResult, result: str, **kwargs: Any) -> str:
+def action_prompt(
+    game: GameState,
+    brain: BrainResult,
+    result: str,
+    *,
+    player_words: str,
+    activated_npcs: Sequence[NpcData] = (),
+    consequences: Sequence[Consequence] = (),
+    consequence_sentences: Sequence[str] = (),
+    facts: Sequence[ResolvedFact] = (),
+) -> str:
     roll = RollResult(
         d1=3,
         c1=6,
@@ -447,7 +490,19 @@ def action_prompt(game: GameState, brain: BrainResult, result: str, **kwargs: An
         move=brain.move,
         match=False,
     )
-    return build_action_prompt(game, brain, roll, **action_prompt_kwargs(**kwargs))
+    events = TurnEvents(random_events=[], threat_events=[], clock_fill_results=[], npc_agency=[], revelation=None)
+    return build_action_prompt(
+        game,
+        brain,
+        roll,
+        _prompt_scene(player_words, activated_npcs, None),
+        events,
+        consequences=list(consequences),
+        consequence_sentences=consequence_sentences,
+        position="risky",
+        effect="standard",
+        facts=facts,
+    )
 
 
 def weak_hit_prompt(game: GameState, brain: BrainResult, player_words: str) -> str:
@@ -461,89 +516,101 @@ def weak_hit_prompt(game: GameState, brain: BrainResult, player_words: str) -> s
     )
 
 
-def state_op_answer(**kwargs: Any) -> dict[str, Any]:
-    for name in ("npc_id", "fields", "split_name", "split_description", "merge_source_id", "value"):
-        kwargs.setdefault(name, None)
-    if kwargs["fields"] is not None:
-        kwargs["fields"] = dict.fromkeys(f.name for f in dataclasses.fields(NpcEdit)) | kwargs["fields"]
-    return kwargs
+def state_op_answer(**given: object) -> dict[str, object]:
+    answer = dict.fromkeys(("npc_id", "fields", "split_name", "split_description", "merge_source_id", "value")) | given
+    fields = answer["fields"]
+    if isinstance(fields, dict):
+        answer["fields"] = dict.fromkeys(f.name for f in dataclasses.fields(NpcEdit)) | fields
+    return answer
 
 
-def make_state_op(**kwargs: Any) -> CorrectionOp:
-    return CorrectionOp.from_dict(state_op_answer(**kwargs))
+make_npc_edit = partial(
+    NpcEdit, name=None, description=None, disposition=None, agenda=None, instinct=None, aliases=None, status=None
+)
+
+make_state_op = partial(
+    CorrectionOp, npc_id=None, split_name=None, split_description=None, merge_source_id=None, fields=None, value=None
+)
 
 
-def make_director_guidance(**kwargs: Any) -> DirectorAnswer:
-    kwargs.setdefault("scene_summary", "")
-    kwargs.setdefault("narrator_guidance", "")
-    kwargs.setdefault("npc_guidance", [])
-    kwargs.setdefault("npc_reflections", {})
-    kwargs.setdefault("arc_notes", "")
-    return DirectorAnswer.from_dict(kwargs)
+class _GuidanceChanges(TypedDict, total=False):
+    arc_notes: str
+    narrator_guidance: str
+    npc_guidance: list[NpcGuidance]
+    npc_reflections: dict[str, NpcReflection]
+    scene_summary: str
 
 
-def make_act(**kwargs: Any) -> StoryAct:
-    kwargs.setdefault("phase", "setup")
-    kwargs.setdefault("title", "")
-    kwargs.setdefault("goal", "")
-    kwargs.setdefault("scene_range", [1, 5])
-    kwargs.setdefault("mood", "")
-    kwargs.setdefault("transition_trigger", "")
-    return StoryAct(**kwargs)
+def make_director_guidance(**changes: Unpack[_GuidanceChanges]) -> DirectorAnswer:
+    answer = DirectorAnswer(scene_summary="", narrator_guidance="", npc_guidance=[], npc_reflections={}, arc_notes="")
+    return dataclasses.replace(answer, **changes)
 
 
-def make_revelation(**kwargs: Any) -> Revelation:
-    kwargs.setdefault("id", "r1")
-    kwargs.setdefault("content", "")
-    kwargs.setdefault("act_number", 1)
-    kwargs.setdefault("keyed_scene_source", "")
-    kwargs.setdefault("dramatic_weight", "medium")
-    return Revelation(**kwargs)
+make_act = partial(StoryAct, phase="setup", title="", goal="", mood="", transition_trigger="")
+
+make_revelation = partial(
+    Revelation, id="r1", content="", act_number=1, keyed_scene_source="", dramatic_weight="medium"
+)
+
+make_blueprint = partial(
+    StoryBlueprint, central_conflict="", antagonist_force="", thematic_thread="", story_complete=False
+)
 
 
-def make_ending(**kwargs: Any) -> PossibleEnding:
-    kwargs.setdefault("type", "")
-    kwargs.setdefault("description", "")
-    return PossibleEnding(**kwargs)
-
-
-def make_blueprint(**kwargs: Any) -> StoryBlueprint:
-    kwargs.setdefault("central_conflict", "")
-    kwargs.setdefault("antagonist_force", "")
-    kwargs.setdefault("thematic_thread", "")
-    kwargs.setdefault("story_complete", False)
-    return StoryBlueprint(**kwargs)
-
-
-def schema_of(spec: AICallSpec) -> dict[str, Any]:
+def schema_of(spec: AICallSpec) -> dict[str, object]:
     assert spec.json_schema is not None
     return spec.json_schema
 
 
-def make_ai_call_spec(**kwargs: Any) -> AICallSpec:
-    kwargs.setdefault("model", "test-model")
-    kwargs.setdefault("system", "system text")
-    kwargs.setdefault("messages", [{"role": "user", "content": "hello"}])
-    kwargs["sampling"] = {
-        "max_tokens": kwargs.pop("max_tokens", 64),
-        "max_retries": kwargs.pop("max_retries", 0),
-        "temperature": kwargs.pop("temperature", None),
-        "top_p": kwargs.pop("top_p", None),
-        "extra_body": kwargs.pop("extra_body", {}),
-    }
-    for name in ("json_schema", "tools"):
-        kwargs.setdefault(name, None)
-    kwargs.setdefault("log_role", "narrator")
-    kwargs.setdefault("cached_system_prefix", "")
-    return AICallSpec(**kwargs)
+_NO_EXTRA_BODY: Mapping[str, object] = MappingProxyType({})
+
+
+class _SpecChanges(TypedDict, total=False):
+    cached_system_prefix: str | None
+    json_schema: dict[str, object] | None
+    log_role: str
+    messages: list[Message]
+    model: str
+    system: str
+    tools: list[ToolDefinition] | None
+
+
+def make_ai_call_spec(
+    *,
+    max_tokens: int = 64,
+    max_retries: int = 0,
+    temperature: float | None = None,
+    top_p: float | None = None,
+    extra_body: Mapping[str, object] = _NO_EXTRA_BODY,
+    **changes: Unpack[_SpecChanges],
+) -> AICallSpec:
+    spec = AICallSpec(
+        model="test-model",
+        system="system text",
+        messages=[{"role": "user", "content": "hello"}],
+        sampling={
+            "max_tokens": max_tokens,
+            "max_retries": max_retries,
+            "temperature": temperature,
+            "top_p": top_p,
+            "extra_body": extra_body if isinstance(extra_body, dict) else {},
+        },
+        json_schema=None,
+        tools=None,
+        log_role="narrator",
+        cached_system_prefix="",
+    )
+    return dataclasses.replace(spec, **changes)
 
 
 def every_role(cluster: str) -> dict[str, str]:
     shipped = yaml.safe_load((PROJECT_ROOT / "config.yaml").read_text(encoding="utf-8"))
-    return dict.fromkeys(shipped["ai"]["role_cluster"], cluster)
+    return dict.fromkeys(json_object(shipped, "ai", "role_cluster"), cluster)
 
 
-def config_data(*, providers: dict[str, Any], clusters: dict[str, Any], role_cluster: dict[str, str]) -> dict[str, Any]:
+def config_data(
+    *, providers: Mapping[str, object], clusters: Mapping[str, object], role_cluster: Mapping[str, str]
+) -> dict[str, object]:
     return {
         "server": {"host": "127.0.0.1", "port": 8081, "stream_narration": True},
         "language": {"narration_language": "English"},

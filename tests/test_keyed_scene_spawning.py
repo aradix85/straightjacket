@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+from functools import partial
 from typing import TYPE_CHECKING
 
 import pytest
@@ -16,6 +17,7 @@ from straightjacket.engine.gamemaster.keyed_scenes import (
     evaluate_keyed_scenes,
 )
 from straightjacket.engine.gamemaster.random_events import generate_random_event, spawn_keyed_scene_from_random_event
+from straightjacket.engine.models import KeyedScene
 from tests._creation import library_game
 from tests._helpers import (
     make_character_entry,
@@ -33,11 +35,11 @@ from tests._helpers import (
 )
 
 if TYPE_CHECKING:
-    from straightjacket.engine.models import GameState, KeyedScene, ProgressTrack
+    from straightjacket.engine.models import GameState, ProgressTrack
 
 
-def _seed_game(**world_kwargs: object) -> GameState:
-    return make_game_state(world=make_world_state(**world_kwargs))
+def _seed_game() -> GameState:
+    return make_game_state(world=make_world_state())
 
 
 def _bond_track(npc_id: str, filled_boxes: int) -> ProgressTrack:
@@ -60,11 +62,7 @@ def _seed_bond(
     game.progress_tracks.append(_bond_track(npc_id, filled_boxes))
 
 
-def _ks_pattern(trigger_type: str, trigger_value: str, **kwargs: object) -> KeyedScene:
-    kwargs.setdefault("id", "ks_test")
-    kwargs.setdefault("priority", 5)
-    kwargs.setdefault("narrative_hint", "test hint")
-    return make_keyed_scene(trigger_type=trigger_type, trigger_value=trigger_value, **kwargs)
+_ks_pattern = partial(KeyedScene, priority=5, narrative_hint="test hint", bound_entity_id=None, source="")
 
 
 def test_bond_threshold_any_pattern_validates() -> None:
@@ -138,7 +136,7 @@ def test_bond_threshold_any_fires_when_some_npc_meets_threshold() -> None:
     game = _seed_game()
     _seed_bond(game, "npc_a", filled_boxes=2)
     _seed_bond(game, "npc_b", filled_boxes=6)
-    scene = _ks_pattern("bond_threshold", "any:5", id="ks_a")
+    scene = _ks_pattern(trigger_type="bond_threshold", trigger_value="any:5", id="ks_a")
     game.narrative.keyed_scenes.append(scene)
     fired = evaluate_keyed_scenes(game)
     assert fired is scene
@@ -149,7 +147,7 @@ def test_bond_threshold_any_does_not_fire_when_no_npc_meets_threshold() -> None:
     game = _seed_game()
     _seed_bond(game, "npc_a", filled_boxes=2)
     _seed_bond(game, "npc_b", filled_boxes=3)
-    game.narrative.keyed_scenes.append(_ks_pattern("bond_threshold", "any:5", id="ks_a"))
+    game.narrative.keyed_scenes.append(_ks_pattern(trigger_type="bond_threshold", trigger_value="any:5", id="ks_a"))
     assert evaluate_keyed_scenes(game) is None
 
 
@@ -158,7 +156,7 @@ def test_bond_threshold_any_picks_highest_bond() -> None:
     _seed_bond(game, "npc_low", filled_boxes=5)
     _seed_bond(game, "npc_mid", filled_boxes=6)
     _seed_bond(game, "npc_high", filled_boxes=8)
-    scene = _ks_pattern("bond_threshold", "any:5", id="ks_a")
+    scene = _ks_pattern(trigger_type="bond_threshold", trigger_value="any:5", id="ks_a")
     game.narrative.keyed_scenes.append(scene)
     fired = evaluate_keyed_scenes(game)
     assert fired is not None
@@ -169,9 +167,9 @@ def test_bond_threshold_any_excludes_already_bound_npcs() -> None:
     game = _seed_game()
     _seed_bond(game, "npc_a", filled_boxes=8)
     _seed_bond(game, "npc_b", filled_boxes=6)
-    earlier_scene = _ks_pattern("bond_threshold", "any:5", id="ks_earlier", priority=10)
+    earlier_scene = _ks_pattern(trigger_type="bond_threshold", trigger_value="any:5", id="ks_earlier", priority=10)
     earlier_scene.bound_entity_id = "npc_a"
-    later_scene = _ks_pattern("bond_threshold", "any:5", id="ks_later", priority=1)
+    later_scene = _ks_pattern(trigger_type="bond_threshold", trigger_value="any:5", id="ks_later", priority=1)
     game.narrative.keyed_scenes.extend([earlier_scene, later_scene])
 
     bond_track_for_a = next(t for t in game.progress_tracks if t.id == "connection_npc_a")
@@ -186,7 +184,7 @@ def test_bond_threshold_disposition_filter_only_matches_npcs_with_that_dispositi
     game = _seed_game()
     _seed_bond(game, "friend", filled_boxes=8, disposition="friendly")
     _seed_bond(game, "neutral_one", filled_boxes=9, disposition="neutral")
-    scene = _ks_pattern("bond_threshold", "disposition_friendly:5", id="ks_a")
+    scene = _ks_pattern(trigger_type="bond_threshold", trigger_value="disposition_friendly:5", id="ks_a")
     game.narrative.keyed_scenes.append(scene)
     fired = evaluate_keyed_scenes(game)
     assert fired is scene
@@ -196,14 +194,16 @@ def test_bond_threshold_disposition_filter_only_matches_npcs_with_that_dispositi
 def test_bond_threshold_disposition_filter_does_not_fire_without_matching_disposition() -> None:
     game = _seed_game()
     _seed_bond(game, "neutral_one", filled_boxes=9, disposition="neutral")
-    game.narrative.keyed_scenes.append(_ks_pattern("bond_threshold", "disposition_friendly:5", id="ks_a"))
+    game.narrative.keyed_scenes.append(
+        _ks_pattern(trigger_type="bond_threshold", trigger_value="disposition_friendly:5", id="ks_a")
+    )
     assert evaluate_keyed_scenes(game) is None
 
 
 def test_bond_threshold_concrete_id_still_works() -> None:
     game = _seed_game()
     _seed_bond(game, "npc_kira", filled_boxes=7)
-    scene = _ks_pattern("bond_threshold", "npc_kira:5", id="ks_a")
+    scene = _ks_pattern(trigger_type="bond_threshold", trigger_value="npc_kira:5", id="ks_a")
     game.narrative.keyed_scenes.append(scene)
     fired = evaluate_keyed_scenes(game)
     assert fired is scene
@@ -217,7 +217,7 @@ def test_threat_menace_phase_any_fires_when_some_threat_meets_threshold() -> Non
     strong.menace_ticks = 16
     weak.menace_ticks = 4
     game.threats.extend([weak, strong])
-    scene = _ks_pattern("threat_menace_phase", "any:3", id="ks_a")
+    scene = _ks_pattern(trigger_type="threat_menace_phase", trigger_value="any:3", id="ks_a")
     game.narrative.keyed_scenes.append(scene)
     fired = evaluate_keyed_scenes(game)
     assert fired is scene
@@ -233,7 +233,7 @@ def test_threat_menace_phase_any_picks_highest_menace() -> None:
     c = make_threat(id="t_c", name="C")
     c.menace_ticks = 16
     game.threats.extend([a, b, c])
-    scene = _ks_pattern("threat_menace_phase", "any:3", id="ks_a")
+    scene = _ks_pattern(trigger_type="threat_menace_phase", trigger_value="any:3", id="ks_a")
     game.narrative.keyed_scenes.append(scene)
     fired = evaluate_keyed_scenes(game)
     assert fired is not None
@@ -244,7 +244,7 @@ def test_clock_fills_any_fires_when_some_clock_meets_threshold() -> None:
     game = _seed_game()
     game.world.clocks.append(make_clock(name="Slow Clock", segments=6, filled=1))
     game.world.clocks.append(make_clock(name="Fast Clock", segments=6, filled=4))
-    scene = _ks_pattern("clock_fills", "any:3", id="ks_a")
+    scene = _ks_pattern(trigger_type="clock_fills", trigger_value="any:3", id="ks_a")
     game.narrative.keyed_scenes.append(scene)
     fired = evaluate_keyed_scenes(game)
     assert fired is scene
@@ -256,7 +256,7 @@ def test_clock_fills_any_picks_highest_filled() -> None:
     game.world.clocks.append(make_clock(name="A", segments=6, filled=3))
     game.world.clocks.append(make_clock(name="B", segments=6, filled=5))
     game.world.clocks.append(make_clock(name="C", segments=6, filled=4))
-    scene = _ks_pattern("clock_fills", "any:3", id="ks_a")
+    scene = _ks_pattern(trigger_type="clock_fills", trigger_value="any:3", id="ks_a")
     game.narrative.keyed_scenes.append(scene)
     fired = evaluate_keyed_scenes(game)
     assert fired is not None

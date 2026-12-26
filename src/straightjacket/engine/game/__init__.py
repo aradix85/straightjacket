@@ -5,6 +5,7 @@ __all__ = [
     "check_startup",
     "generate_epilogue",
     "narrate_scene",
+    "new_game_state",
     "prepare_succession",
     "process_momentum_burn",
     "process_turn",
@@ -19,7 +20,7 @@ __all__ = [
 from straightjacket.engine.game.chapters import generate_epilogue, start_new_chapter
 from straightjacket.engine.game.director_runner import run_deferred_director
 from straightjacket.engine.game.finalization import apply_post_narration, narrate_scene
-from straightjacket.engine.game.game_start import start_new_game
+from straightjacket.engine.game.game_start import new_game_state, start_new_game
 from straightjacket.engine.game.momentum_burn import process_momentum_burn
 from straightjacket.engine.game.startup import check_startup
 from straightjacket.engine.game.succession import prepare_succession, start_succession_with_character

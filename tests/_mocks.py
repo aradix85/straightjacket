@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from starlette.websockets import WebSocket, WebSocketState
 from typing_extensions import override
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 class RecordingWebSocket(WebSocket):
     def __init__(self) -> None:
         super().__init__({"type": "websocket"}, self._client_leaves, self._record)
-        self.sent: list[dict[str, Any]] = []
+        self.sent: list[dict[str, object]] = []
         self.client_state = WebSocketState.CONNECTED
         self.application_state = WebSocketState.CONNECTED
 
@@ -31,7 +31,9 @@ class RecordingWebSocket(WebSocket):
         return {"type": "websocket.disconnect", "code": 1000}
 
     async def _record(self, message: Message) -> None:
-        self.sent.append(json.loads(message["text"]))
+        sent = json.loads(message["text"])
+        assert isinstance(sent, dict)
+        self.sent.append(sent)
 
 
 class DroppedWebSocket(RecordingWebSocket):
@@ -54,11 +56,11 @@ class MockProvider(ScriptedProvider):
     def __init__(self, response_content: str = "", *, fail: bool = False) -> None:
         self._content = response_content
         self._fail = fail
-        self.calls: list[dict[str, Any]] = []
+        self.calls: list[AICallSpec] = []
 
     @override
     def create_message(self, spec: AICallSpec) -> AIResponse:
-        self.calls.append({"system": spec.system, "json_schema": spec.json_schema, "messages": spec.messages})
+        self.calls.append(spec)
         if self._fail:
             msg = "mock fail"
             raise ConnectionError(msg)

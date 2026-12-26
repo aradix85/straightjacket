@@ -1,5 +1,3 @@
-from typing import Any
-
 import pytest
 
 from straightjacket.engine.ai.provider_base import AIUnavailableError
@@ -36,12 +34,15 @@ def _game(setting_id: str) -> GameState:
     return library_game() if setting_id == "classic" else _starship_game()
 
 
-def _milestone(**overrides: Any) -> dict[str, Any]:
+_MILESTONE_INTENT = "With the map deciphered, the way to the thief is clear"
+
+
+def _milestone(**overrides: object) -> dict[str, object]:
     return brain_answer(
         move=MILESTONE,
         stat="none",
         location_change=None,
-        player_intent="With the map deciphered, the way to the thief is clear",
+        player_intent=_MILESTONE_INTENT,
         **overrides,
     )
 
@@ -52,7 +53,7 @@ def _swear(monkeypatch: pytest.MonkeyPatch, game: GameState, provider: TurnProvi
     return next(t for t in game.progress_tracks if t.name == "Find the thief")
 
 
-def _swear_answer() -> dict[str, Any]:
+def _swear_answer() -> dict[str, object]:
     return brain_answer(
         move="quest/swear_an_iron_vow",
         stat="heart",
@@ -112,8 +113,7 @@ def test_a_milestone_is_told_and_remembered_as_a_move_not_a_dialog(monkeypatch: 
     stance = resolve_npc_stance(game, mira, action_kind(MILESTONE), miss=False, hit=False).stance
     assert stance != resolve_npc_stance(game, mira, "social", miss=False, hit=False).stance
 
-    brain = _milestone(target_track=vow.id, target_npc=mira.id)
-    provider.brains = [brain]
+    provider.brains = [_milestone(target_track=vow.id, target_npc=mira.id)]
     process_turn(provider, game, "With Mira's help the map is read", stream=None)
 
     prompt = provider.prompts[-1]
@@ -124,7 +124,7 @@ def test_a_milestone_is_told_and_remembered_as_a_move_not_a_dialog(monkeypatch: 
     memory = mira.memory[-1].event
     assert action_phrase(MILESTONE) in memory
     assert gm().memory_result_text["unrolled_move"] in memory
-    intent = brain["player_intent"][: eng().truncations.log_medium]
+    intent = _MILESTONE_INTENT[: eng().truncations.log_medium]
     assert game.narrative.narration_history[-1].prompt_summary == get_prompt("history_unrolled_move", intent=intent)
 
 

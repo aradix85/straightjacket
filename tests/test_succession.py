@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import random
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -164,7 +164,9 @@ def test_seed_successor_legacy_preserves_xp(aria: GameState) -> None:
     assert aria.campaign.xp_spent == 4
 
 
-def _carry_over(game: GameState, npcs: list[NpcData], tracks: list[ProgressTrack]) -> tuple[Any, Any]:
+def _carry_over(
+    game: GameState, npcs: list[NpcData], tracks: list[ProgressTrack]
+) -> tuple[list[NpcData], list[ProgressTrack]]:
     game.npcs = npcs
     game.progress_tracks = tracks
     return apply_npc_carryover(game)

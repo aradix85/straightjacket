@@ -1,8 +1,7 @@
-from typing import Any
-
 import pytest
 
 from straightjacket.engine.game import process_turn
+from straightjacket.engine.models import GameState
 from straightjacket.engine.ruleset.make_move import roll_move
 from straightjacket.engine.ruleset.moves import get_moves
 from straightjacket.engine.ruleset.progress import new_track
@@ -11,7 +10,7 @@ from tests._creation import TurnProvider, brain_answer, create_game
 from tests._helpers import make_brain_result, make_game_state, make_npc
 
 
-def _starforged() -> Any:
+def _starforged() -> GameState:
     game = make_game_state(setting_id="starforged")
     game.last_turn_snapshot = game.snapshot()
     return game

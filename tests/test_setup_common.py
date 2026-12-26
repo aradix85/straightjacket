@@ -11,7 +11,7 @@ from straightjacket.engine.game.setup_common import apply_opening_setup, seed_op
 from straightjacket.engine.models import GameState, OpeningMemory, OpeningSetup
 from straightjacket.engine.serialization import read_key
 from tests._creation import OpeningProvider, creation_data, opening_npc
-from tests._helpers import make_clock, make_game_state, make_npc, schema_of
+from tests._helpers import json_object, make_clock, make_game_state, make_npc
 from tests._mocks import MockProvider
 
 
@@ -95,7 +95,7 @@ def test_an_opening_whose_answers_bring_values_of_another_type_starts_plain_and_
         @override
         def create_message(self, spec: AICallSpec) -> AIResponse:
             response = super().create_message(spec)
-            props = schema_of(spec)["properties"] if spec.json_schema is not None else {}
+            props = json_object(spec.json_schema, "properties") if spec.json_schema is not None else {}
             if "scene_context" in props or "central_conflict" in props:
                 answer = json.loads(response.content)
                 if "npcs" in answer:

@@ -13,7 +13,6 @@ from straightjacket.engine.gamemaster.scene import check_scene
 from straightjacket.engine.models import CorrectionAnalysis, CorrectionOp, RollResult, labels_of
 from straightjacket.engine.models_story import StoryAct, StoryBlueprint
 from straightjacket.engine.prompt_blocks import get_narrator_system
-from straightjacket.engine.prompt_dialog import build_dialog_prompt
 from straightjacket.engine.ruleset import move_outcome
 from straightjacket.engine.ruleset.move_outcome import resolve_move_outcome
 from straightjacket.engine.ruleset.progress import menace_per_mark, ticks_per_mark
@@ -31,13 +30,15 @@ from tests._creation import (
 )
 from tests._helpers import (
     action_prompt,
-    dialog_prompt_kwargs,
+    dialog_prompt,
     fix_dice,
+    json_object,
     make_blueprint,
     make_brain_result,
     make_clock,
     make_memory,
     make_npc,
+    make_npc_edit,
     make_scene_setup,
     make_state_op,
     make_threat,
@@ -266,7 +267,7 @@ def test_dialog_prompt_contains_world_and_character() -> None:
         target_npc="npc_1",
         player_intent="Ask about the archives",
     )
-    prompt = build_dialog_prompt(game, brain, **dialog_prompt_kwargs(player_words="I ask Mira about the archives"))
+    prompt = dialog_prompt(game, brain, player_words="I ask Mira about the archives")
 
     assert '<world genre="classic"' in prompt
     assert "Kael" in prompt
@@ -337,8 +338,8 @@ def test_a_correction_analysis_reads_the_fields_its_schema_offers() -> None:
     provider = TurnProvider()
     game = library_game()
     call_correction_brain(provider, game, "x", game.snapshot(), brain=make_brain_result(), narration="y")
-    op_schema = schema_of(provider.calls[-1])["properties"]["state_ops"]["items"]["properties"]
-    offered: dict[str, object] = dict.fromkeys(op_schema["fields"]["anyOf"][0]["properties"])
+    op_schema = json_object(schema_of(provider.calls[-1]), "properties", "state_ops", "items", "properties")
+    offered: dict[str, object] = dict.fromkeys(json_object(op_schema, "fields", "anyOf", 0, "properties"))
     op = state_op_answer(op="npc_edit", npc_id="npc_1") | {"fields": offered | {"aliases": ["the archivist"]}}
     analysis = _analysis_of(correction_answer(correction_source="state_error", state_ops=[op]))
     [read] = analysis.state_ops
@@ -458,7 +459,9 @@ def test_correction_state_ops_npc_edit() -> None:
         game,
         [
             make_state_op(
-                op="npc_edit", npc_id="npc_1", fields={"description": "Updated description", "disposition": "hostile"}
+                op="npc_edit",
+                npc_id="npc_1",
+                fields=make_npc_edit(description="Updated description", disposition="hostile"),
             )
         ],
     )
@@ -472,7 +475,7 @@ def test_correction_state_ops_npc_rename() -> None:
 
     apply_correction_ops(
         game,
-        [make_state_op(op="npc_edit", npc_id="npc_1", fields={"name": "Captain Voss"})],
+        [make_state_op(op="npc_edit", npc_id="npc_1", fields=make_npc_edit(name="Captain Voss"))],
     )
     assert game.npcs[0].name == "Captain Voss"
     assert "Mira" in game.npcs[0].aliases
@@ -510,7 +513,7 @@ def test_a_correction_keeps_the_name_when_it_is_given_an_empty_one(monkeypatch: 
     monkeypatch.setattr(ops, "log", lambda msg, level="info": warnings.append(msg) if level == "warning" else None)
     game = library_game()
     ops.apply_correction_ops(
-        game, [make_state_op(op="npc_edit", npc_id="npc_1", fields={"name": " ", "agenda": "hide"})]
+        game, [make_state_op(op="npc_edit", npc_id="npc_1", fields=make_npc_edit(name=" ", agenda="hide"))]
     )
     assert (game.npcs[0].name, game.npcs[0].agenda) == ("Mira", "hide")
     assert warnings == ["[Correction] npc_edit: Mira keeps its name, the analysis gave an empty one"]
@@ -519,7 +522,7 @@ def test_a_correction_keeps_the_name_when_it_is_given_an_empty_one(monkeypatch: 
 def test_a_correction_that_marks_an_npc_dead_leaves_the_description_whole() -> None:
     game = library_game()
     game.npcs[0].description = "A tall woman who guards the totem of the dead king"
-    apply_correction_ops(game, [make_state_op(op="npc_edit", npc_id="npc_1", fields={"status": "deceased"})])
+    apply_correction_ops(game, [make_state_op(op="npc_edit", npc_id="npc_1", fields=make_npc_edit(status="deceased"))])
     assert game.npcs[0].status == "deceased"
     assert game.npcs[0].description == "A tall woman who guards the totem of the dead king"
 
@@ -564,7 +567,7 @@ def test_an_npc_edit_that_names_no_value_is_reported(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(ops, "log", lambda msg, level="info": warnings.append(msg) if level == "warning" else None)
     game = library_game()
     before = game.to_dict()
-    ops.apply_correction_ops(game, [make_state_op(op="npc_edit", npc_id="npc_1", fields={})])
+    ops.apply_correction_ops(game, [make_state_op(op="npc_edit", npc_id="npc_1", fields=make_npc_edit())])
     assert game.to_dict() == before
     assert warnings == ["[Correction] npc_edit skipped: no NPC or no fields named"]
 

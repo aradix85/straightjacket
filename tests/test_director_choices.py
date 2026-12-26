@@ -1,15 +1,14 @@
 import json
-from typing import Any
 
 from typing_extensions import override
 
 from straightjacket.engine.ai.provider_base import AICallSpec, AIResponse
 from straightjacket.engine.ai.schemas import get_director_output_schema
 from straightjacket.engine.director import call_director
-from tests._helpers import make_game_state, make_npc
+from tests._helpers import json_list, json_object, make_game_state, make_npc
 from tests._mocks import ScriptedProvider
 
-_SCALAR_MINIMUMS: dict[str, Any] = {
+_SCALAR_MINIMUMS: dict[str, object] = {
     "array": [],
     "integer": 0,
     "number": 0,
@@ -19,21 +18,22 @@ _SCALAR_MINIMUMS: dict[str, Any] = {
 }
 
 
-def _minimal(schema: dict[str, Any]) -> Any:
+def _minimal(schema: dict[str, object]) -> object:
     if "anyOf" in schema:
-        options = schema["anyOf"]
-        return None if {"type": "null"} in options else _minimal(options[0])
+        options = json_list(schema, "anyOf")
+        return None if {"type": "null"} in options else _minimal(json_object(options, 0))
     if "enum" in schema:
-        return schema["enum"][0]
+        return json_list(schema, "enum")[0]
     kind = schema["type"]
     if kind == "object":
-        return {key: _minimal(value) for key, value in schema["properties"].items()}
+        return {key: _minimal(json_object(value)) for key, value in json_object(schema, "properties").items()}
+    assert isinstance(kind, str)
     return _SCALAR_MINIMUMS[kind]
 
 
 class _Director(ScriptedProvider):
     def __init__(self) -> None:
-        self.schemas: list[dict[str, Any]] = []
+        self.schemas: list[dict[str, object]] = []
 
     @override
     def create_message(self, spec: AICallSpec) -> AIResponse:
@@ -43,8 +43,8 @@ class _Director(ScriptedProvider):
         return AIResponse(content=json.dumps(_minimal(spec.json_schema)), usage={"input_tokens": 0, "output_tokens": 0})
 
 
-def _reflections(schema: dict[str, Any]) -> Any:
-    return schema["properties"]["npc_reflections"]
+def _reflections(schema: dict[str, object]) -> dict[str, object]:
+    return json_object(schema, "properties", "npc_reflections")
 
 
 def test_the_director_may_reflect_only_on_the_npcs_chosen_for_reflection() -> None:
@@ -56,10 +56,10 @@ def test_the_director_may_reflect_only_on_the_npcs_chosen_for_reflection() -> No
     provider = _Director()
     call_director(provider, game, "Kira watches the pass while Borin counts coins.")
     reflections = _reflections(provider.schemas[-1])
-    assert list(reflections["properties"]) == ["npc_1"]
+    assert list(json_object(reflections, "properties")) == ["npc_1"]
     assert reflections["required"] == ["npc_1"]
     assert reflections["additionalProperties"] is False
-    assert "npc_id" not in reflections["properties"]["npc_1"]["properties"]
+    assert "npc_id" not in json_object(reflections, "properties", "npc_1", "properties")
 
 
 def test_without_chosen_npcs_there_is_no_reflection_to_write() -> None:

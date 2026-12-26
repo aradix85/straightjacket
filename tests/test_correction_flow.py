@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -22,7 +22,7 @@ _LOYAL = correction_answer(
 )
 
 
-def _provider(correction: dict[str, Any], *brains: dict[str, Any]) -> TurnProvider:
+def _provider(correction: dict[str, object], *brains: dict[str, object]) -> TurnProvider:
     provider = TurnProvider(*brains)
     provider.correction = correction
     return provider
