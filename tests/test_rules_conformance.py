@@ -488,7 +488,7 @@ def test_test_your_relationship_marks_progress_on_a_connection_without_a_bond() 
     action = resolve_action_consequences(game, brain, roll, "risky")
     assert track.ticks == ticks_per_mark(track)
     assert not any(c.startswith("follow-up move") for c in labels_of(action.consequences))
-    assert action.outcome.legacy_fixed_ticks == 0
+    assert game.campaign.legacy["bonds"].ticks == 0
 
 
 def test_test_your_relationship_chains_develop_your_relationship_with_a_bond(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -505,7 +505,7 @@ def test_test_your_relationship_chains_develop_your_relationship_with_a_bond(mon
     brain = make_brain_result(move="connection/test_your_relationship", target_npc="npc_1")
     action = resolve_action_consequences(game, brain, roll, "risky")
     assert any(c.startswith("follow-up move") and c.endswith("STRONG_HIT") for c in labels_of(action.consequences))
-    assert action.outcome.legacy_fixed_ticks == 2
+    assert game.campaign.legacy["bonds"].ticks == 2
 
 
 def test_a_chain_without_a_connection_is_skipped() -> None:

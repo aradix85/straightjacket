@@ -355,7 +355,7 @@ def make_brain_result(**changes: Unpack[_BrainChanges]) -> BrainResult:
         target_track=None,
         target_clock=None,
         target_threat=None,
-        bonus_id=None,
+        bonus_ids=[],
         undetermined_facts=[],
         boasts=[],
     )

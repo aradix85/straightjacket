@@ -6,15 +6,16 @@ from typing import TYPE_CHECKING
 
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.prompt_loader import get_prompt
-from straightjacket.engine.ruleset.assets import asset_data, enabled_abilities
+from straightjacket.engine.ruleset.assets import enabled_abilities, held_assets
 from straightjacket.engine.ruleset.bond import connection_track, is_bonded
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
-from straightjacket.engine.ruleset.meters import adjust_momentum
 from straightjacket.engine.setting.oracle_rolls import plain_text
 from straightjacket.engine.xml_utils import xe as _xe
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from straightjacket.engine.models import GameState
 
 _CONNECTION = "connection:"
@@ -25,6 +26,7 @@ _MOMENTUM_ON_HIT = re.compile(r"add \+\d and take \+(\d) momentum on a hit", re.
 @dataclass(frozen=True)
 class RollBonus:
     id: str
+    giver: str
     source: str
     condition: str
     add: int
@@ -34,10 +36,7 @@ class RollBonus:
 def roll_bonuses(game: GameState) -> list[RollBonus]:
     cfg = rules().roll_bonuses
     options: list[RollBonus] = []
-    for asset_id in [*game.paths, *game.assets]:
-        data = asset_data(game, asset_id)
-        if data is None:
-            continue
+    for asset_id, data in held_assets(game):
         flags = enabled_abilities(game, asset_id)
         for index, (ability, enabled) in enumerate(zip(data.abilities, flags, strict=True)):
             text = plain_text(ability.text)
@@ -48,6 +47,7 @@ def roll_bonuses(game: GameState) -> list[RollBonus]:
             options.append(
                 RollBonus(
                     id=f"{asset_id}#{index}",
+                    giver=asset_id,
                     source=data.name,
                     condition=text[: cfg.condition_chars],
                     add=int(add.group(1)),
@@ -58,6 +58,7 @@ def roll_bonuses(game: GameState) -> list[RollBonus]:
     options.extend(
         RollBonus(
             id=f"{_CONNECTION}{track.id.removeprefix('connection_')}",
+            giver=_CONNECTION,
             source=track.name,
             condition=aid.condition.format(name=track.name),
             add=aid.bonded_add if track.status == "bonded" else aid.add,
@@ -69,29 +70,28 @@ def roll_bonuses(game: GameState) -> list[RollBonus]:
     return options
 
 
-def chosen_bonus(game: GameState, bonus_id: str | None) -> RollBonus | None:
-    if bonus_id is None:
-        return None
+def chosen_bonuses(game: GameState, bonus_ids: Sequence[str]) -> list[RollBonus]:
+    best: dict[str, RollBonus] = {}
     for option in roll_bonuses(game):
-        if option.id == bonus_id:
-            log(f"[Bonus] {option.source}: +{option.add}")
-            return option
-    msg = f"Bonus {bonus_id!r} is not on offer"
-    raise ValueError(msg)
+        if option.id in bonus_ids and (option.giver not in best or option.add > best[option.giver].add):
+            best[option.giver] = option
+    return list(best.values())
 
 
-def bond_of_bonus(game: GameState, bonus_id: str | None) -> str | None:
-    if bonus_id is None or not bonus_id.startswith(_CONNECTION):
-        return None
-    npc_id = bonus_id.removeprefix(_CONNECTION)
-    track = connection_track(game, npc_id)
-    return npc_id if track is not None and is_bonded(track) else None
+def adds_of(game: GameState, bonus_ids: Sequence[str]) -> int:
+    chosen = chosen_bonuses(game, bonus_ids)
+    for option in chosen:
+        log(f"[Bonus] {option.source}: +{option.add}")
+    return sum(option.add for option in chosen)
 
 
-def apply_momentum_on_hit(game: GameState, bonus: RollBonus, result: str) -> None:
-    if bonus.momentum_on_hit and result in rules().dice.hit_results:
-        adjust_momentum(game, bonus.momentum_on_hit)
-        log(f"[Bonus] {bonus.source}: +{bonus.momentum_on_hit} momentum on a hit")
+def bond_of_bonuses(game: GameState, bonus_ids: Sequence[str]) -> str | None:
+    for bonus_id in bonus_ids:
+        npc_id = bonus_id.removeprefix(_CONNECTION)
+        track = connection_track(game, npc_id) if bonus_id.startswith(_CONNECTION) else None
+        if track is not None and is_bonded(track):
+            return npc_id
+    return None
 
 
 def bonus_block(game: GameState) -> str:

@@ -66,11 +66,18 @@ def _infiltrator() -> GameState:
     return game
 
 
+def test_the_brain_can_name_no_bonus_where_none_is_offered() -> None:
+    provider = TurnProvider(brain_answer())
+    call_brain(provider, _starforged(), "I jump the gap.")
+    offered = json_at(schema_of(provider.calls[0]), "properties", "bonus_ids")
+    assert offered == {"type": "array", "items": {"type": "null"}, "maxItems": 0}
+
+
 def test_the_brain_is_offered_only_existing_bonuses_npcs_and_tracks() -> None:
     provider = TurnProvider(brain_answer())
     call_brain(provider, _infiltrator(), "I slip past the guard.")
     properties = json_object(schema_of(provider.calls[0]), "properties")
-    assert json_at(properties, "bonus_id", "anyOf", 0, "enum") == ["infiltrator#0"]
+    assert json_at(properties, "bonus_ids", "items", "enum") == ["infiltrator#0"]
     assert json_at(properties, "target_npc", "anyOf", 0, "enum") == ["npc_1"]
     assert json_at(properties, "target_track", "anyOf", 0, "enum") == ["vow_x"]
 
@@ -110,10 +117,12 @@ def test_a_connection_needs_the_npc_it_is_made_with() -> None:
 
 
 def test_a_bonus_the_game_does_not_offer_is_refused() -> None:
-    with pytest.raises(AIUnavailableError, match="bonus_id"):
-        call_brain(TurnProvider(brain_answer(bonus_id="infiltrator#0{")), _infiltrator(), "I slip past the guard.")
-    chosen = call_brain(TurnProvider(brain_answer(bonus_id="infiltrator#0")), _infiltrator(), "I slip past the guard.")
-    assert chosen.bonus_id == "infiltrator#0"
+    with pytest.raises(AIUnavailableError, match="bonus_ids"):
+        call_brain(TurnProvider(brain_answer(bonus_ids=["infiltrator#0{"])), _infiltrator(), "I slip past the guard.")
+    chosen = call_brain(
+        TurnProvider(brain_answer(bonus_ids=["infiltrator#0"])), _infiltrator(), "I slip past the guard."
+    )
+    assert chosen.bonus_ids == ["infiltrator#0"]
 
 
 def _stats_answered(*stats: str, move: str) -> TurnProvider:

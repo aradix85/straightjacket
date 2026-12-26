@@ -22,11 +22,11 @@ def _bonded_library(monkeypatch: pytest.MonkeyPatch) -> GameState:
     return game
 
 
-def _swear(game: GameState, bonus_id: str | None) -> ProgressTrack:
+def _swear(game: GameState, *bonus_ids: str) -> ProgressTrack:
     brain = brain_answer(
         move="quest/swear_an_iron_vow",
         stat="heart",
-        bonus_id=bonus_id,
+        bonus_ids=list(bonus_ids),
         track_name=VOW,
         track_rank="dangerous",
         player_intent="I swear to Mira to find the lost page",
@@ -87,7 +87,7 @@ def test_a_missed_test_after_a_forsaken_vow_clears_the_bond(monkeypatch: pytest.
 
 def test_a_vow_sworn_without_a_bonds_aid_asks_no_test(monkeypatch: pytest.MonkeyPatch) -> None:
     game = _bonded_library(monkeypatch)
-    vow = _swear(game, None)
+    vow = _swear(game)
     assert vow.vowed_to is None
     _forsake(game, vow)
     assert TESTED not in _meet_mira(game, monkeypatch, "WEAK_HIT")[0]

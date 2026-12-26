@@ -77,7 +77,7 @@ def test_a_sojourn_aided_by_a_bond_takes_its_extra_pick_through_a_turn(monkeypat
     brain = brain_answer(
         move="relationship/sojourn",
         stat="heart",
-        bonus_id="connection:npc_1",
+        bonus_ids=["connection:npc_1"],
         player_intent="I rest a while in Mira's village",
         location_change=None,
     )

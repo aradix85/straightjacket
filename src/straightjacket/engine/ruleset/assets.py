@@ -21,13 +21,22 @@ def asset_data(game: GameState, asset_id: str) -> Asset | None:
     return None
 
 
+def _held_asset(game: GameState, asset_id: str) -> Asset:
+    data = asset_data(game, asset_id)
+    if data is None:
+        msg = f"Held asset {asset_id!r} is not in setting {game.setting_id!r}"
+        raise ValueError(msg)
+    return data
+
+
+def held_assets(game: GameState) -> list[tuple[str, Asset]]:
+    return [(asset_id, _held_asset(game, asset_id)) for asset_id in (*game.paths, *game.assets)]
+
+
 def enabled_abilities(game: GameState, asset_id: str) -> list[bool]:
     if asset_id in game.asset_abilities:
         return list(game.asset_abilities[asset_id])
-    data = asset_data(game, asset_id)
-    if data is None:
-        return []
-    return [ability.enabled for ability in data.abilities]
+    return [ability.enabled for ability in _held_asset(game, asset_id).abilities]
 
 
 def enable_next_ability(game: GameState, asset_id: str) -> None:

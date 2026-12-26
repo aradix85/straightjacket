@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import CampaignState
-from straightjacket.engine.ruleset.assets import asset_data, enable_next_ability, enabled_abilities
+from straightjacket.engine.ruleset.assets import asset_data, enable_next_ability, enabled_abilities, held_assets
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
 from straightjacket.engine.ruleset.progress import filled_boxes, new_track, ranks
@@ -107,14 +107,7 @@ def advance_cost(kind: str) -> int:
 
 
 def _held_id(game: GameState, data: Asset) -> str | None:
-    for held in (*game.paths, *game.assets):
-        held_data = asset_data(game, held)
-        if held_data is None:
-            msg = f"Held asset {held!r} is not in setting {game.setting_id!r}"
-            raise ValueError(msg)
-        if held_data.id == data.id:
-            return held
-    return None
+    return next((asset_id for asset_id, held in held_assets(game) if held.id == data.id), None)
 
 
 def advance_asset(game: GameState, asset_id: str, kind: str) -> str | None:

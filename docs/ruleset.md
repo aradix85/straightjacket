@@ -24,7 +24,7 @@ The availability rules:
 
 ### Rolling a move
 
-A turn makes its move through `ruleset/make_move.py`, so the game package names neither a Datasworn roll type nor a Datasworn move. `roll_move` rolls it: a progress roll on its track, or an action roll with its stat, bonus, and adds. `resolve_move` resolves its outcome with any chained move and boasts.
+A turn makes its move through `ruleset/make_move.py`, so the game package names neither a Datasworn roll type nor a Datasworn move. `roll_move` rolls it: a progress roll on its track, or an action roll with its stat and adds. `resolve_move` resolves its outcome with any chained move and boasts.
 
 - **Action roll.** `ruleset/rolls.py` → `roll_action`: one d6 plus the stat, at most 10, against two d10. `roll_progress` rolls a progress track.
 - **Momentum burn.** After a roll the player is offered a burn when the move's Datasworn data allows it (`allow_momentum_burn`: every action roll, no progress roll) and momentum would better the result (`ruleset/rolls.py` → `can_burn_momentum`).
@@ -164,7 +164,7 @@ Classic's Sojourn lets the player choose two of its recover actions on a strong 
 2. Recover, for the condition meters below their maximum, the lowest first (+2).
 3. Plan's +2 momentum last. It never takes a quest.
 
-A shared bond is the bond whose aid the Brain gave the roll (`ruleset/bonuses.py` → `bond_of_bonus`); it also adds +1 to the second roll. That roll is for the first pick: a strong hit takes +2 more for it, a weak hit +1 more, and a miss loses its benefit, so a condition it would have cleared stays and keeps its meter from the later picks. Starforged's Sojourn still takes fixed gains (roadmap 9t.2).
+A shared bond is the bond whose aid the Brain gave the roll (`ruleset/bonuses.py` → `bond_of_bonuses`); it also adds +1 to the second roll. That roll is for the first pick: a strong hit takes +2 more for it, a weak hit +1 more, and a miss loses its benefit, so a condition it would have cleared stays and keeps its meter from the later picks. Starforged's Sojourn still takes fixed gains (roadmap 9t.2).
 
 ## Harm, stress, and death
 
@@ -205,7 +205,7 @@ Draw the Circle takes the boasts the player declares, which the Brain reads into
 
 ## Assets
 
-A path or asset has the abilities Datasworn enables by default, until an upgrade enables the next in order; `GameState.asset_abilities` records them (`ruleset/assets.py`). `ruleset/bonuses.py` offers, in a `<bonuses>` block of the Brain's prompt, every enabled ability whose text grants an add and the aid of every active or bonded connection (from `ruleset/roll_bonuses.yaml`). The Brain names at most one by id in `bonus_id` when the action clearly meets its condition. The engine checks the id and takes the number from the rule text, counting momentum on a hit only when the text ties it to the same add. Only adds are modelled (`docs/divergences.md`).
+A path or asset has the abilities Datasworn enables by default, until an upgrade enables the next in order; `GameState.asset_abilities` records them (`ruleset/assets.py`). `ruleset/bonuses.py` offers, in a `<bonuses>` block of the Brain's prompt, every enabled ability whose text grants an add and the aid of every active or bonded connection (from `ruleset/roll_bonuses.yaml`). The Brain names by id in `bonus_ids` every one whose condition the action clearly meets, and their adds stack, as the books give a roll any adds its moves and assets offer. One asset gives a roll its highest add, since an ability may replace another's (Masked's "instead"), and one connection aids it (`ruleset/bonuses.py` → `chosen_bonuses`). The engine checks the ids and takes each number from the rule text, counting momentum on a hit only when the text ties it to the same add; that momentum comes with the outcome of an action roll, joined to the momentum the move itself gives, so a hit bought by burning momentum brings it too. Only adds are modelled (`docs/divergences.md`).
 
 ## Threats
 

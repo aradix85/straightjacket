@@ -27,7 +27,7 @@ They were tuned on Claude Sonnet 5.5, the blind comparison measured them unchang
 
 ### The Brain
 
-The Brain turns the player's input into a move, a stat, a roll bonus, a target NPC, a track by id, a complication clock to head off, the threat a vow it swears is against, a new track's name and rank, the undetermined facts the action or question turns on, and the boasts the player declares in a duel. The game state is injected into its prompt. It names a fact; the engine decides it (`docs/gamemaster.md`, Facts).
+The Brain turns the player's input into a move, a stat, the roll bonuses it meets, a target NPC, a track by id, a complication clock to head off, the threat a vow it swears is against, a new track's name and rank, the undetermined facts the action or question turns on, and the boasts the player declares in a duel. The game state is injected into its prompt. It names a fact; the engine decides it (`docs/gamemaster.md`, Facts).
 
 **Its free text** that reaches the world:
 

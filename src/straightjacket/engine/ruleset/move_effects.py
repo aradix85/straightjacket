@@ -14,7 +14,7 @@ from straightjacket.engine.models import consequence
 from straightjacket.engine.ruleset.bond import connection_track, seal_bond
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.impacts import blocks_recovery
-from straightjacket.engine.ruleset.legacy import shifted_rank
+from straightjacket.engine.ruleset.legacy import mark_legacy_ticks, shifted_rank
 from straightjacket.engine.ruleset.meters import adjust_momentum, condition_meters, gain, is_condition_meter
 from straightjacket.engine.ruleset.moves import get_moves, move_table, offers_table
 from straightjacket.engine.ruleset.outcome_result import new_outcome
@@ -276,10 +276,9 @@ def _apply_legacy_reward_lower_effect(
 
 
 def _apply_legacy_ticks_effect(
-    _game: GameState, effect: MoveEffect, result: OutcomeResult, _target: NpcData | None
+    game: GameState, effect: MoveEffect, result: OutcomeResult, _target: NpcData | None
 ) -> None:
-    result.legacy_track = effect.target
-    result.legacy_fixed_ticks = effect.value
+    mark_legacy_ticks(game, effect.target, effect.value)
     result.consequences.append(consequence("legacy_reward", track=effect.target))
 
 

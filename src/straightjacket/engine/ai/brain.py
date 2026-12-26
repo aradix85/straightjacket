@@ -155,13 +155,17 @@ def _refuse(reason: str) -> NoReturn:
     raise AIUnavailableError(msg)
 
 
-def _check_choices(result: BrainResult, move_keys: list[str], choices: dict[str, list[str]]) -> None:
+def _check_choices(
+    result: BrainResult, move_keys: list[str], choices: dict[str, list[str]], bonus_ids: list[str]
+) -> None:
     if result.move not in move_keys:
         _refuse(f"move {result.move!r} is not available in this situation")
     for field_name, allowed in choices.items():
         value = getattr(result, field_name)
         if value is not None and value not in allowed:
             _refuse(f"{field_name} {value!r} is not one of the choices offered")
+    if strangers := set(result.bonus_ids) - set(bonus_ids):
+        _refuse(f"bonus_ids {sorted(strangers)} are not among the offered bonuses")
     _check_fact_requests(result, choices["target_npc"])
     change = result.location_change
     if change is not None and change.kind not in gm().generation.place_categories:
@@ -293,7 +297,6 @@ def _build_user_message(game: GameState, player_message: str) -> str:
 
 def _choices(game: GameState) -> dict[str, list[str]]:
     return {
-        "bonus_id": [b.id for b in roll_bonuses(game)],
         "target_npc": [n.id for n in _listed_npcs(game)],
         "target_track": [tr.id for tr in active_tracks(game)],
         "target_clock": [c.name for c in open_complications(game)],
@@ -316,10 +319,11 @@ def call_brain(provider: AIProvider, game: GameState, player_message: str) -> Br
     system, cached_prefix = _system_prompt(game)
     move_keys = list(_offered_moves(game))
     choices = _choices(game)
+    bonus_ids = [bonus.id for bonus in roll_bonuses(game)]
     schema = get_brain_output_schema(
         move_keys=move_keys,
         stat_names=list(stat_descriptions(game.setting_id)),
-        bonus_ids=choices["bonus_id"],
+        bonus_ids=bonus_ids,
         npc_ids=choices["target_npc"],
         track_ids=choices["target_track"],
         clock_names=choices["target_clock"],
@@ -339,7 +343,7 @@ def call_brain(provider: AIProvider, game: GameState, player_message: str) -> Br
             sampling=sampling_params("brain"),
         )
         content, result = _ask_brain(provider, spec)
-        _check_choices(result, move_keys, choices)
+        _check_choices(result, move_keys, choices, bonus_ids)
         _check_target_npc(game, result)
         _check_target_track(game, result)
         stats = _wrong_stat(game, result)

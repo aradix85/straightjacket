@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING
 
 import pytest
 
 from straightjacket.engine.ruleset.assets import asset_data, enable_next_ability
-from straightjacket.engine.ruleset.bonuses import chosen_bonus, roll_bonuses
-from straightjacket.engine.ruleset.make_move import roll_move
+from straightjacket.engine.ruleset.bonuses import adds_of, roll_bonuses
+from straightjacket.engine.ruleset.make_move import resolve_move, roll_move
 from tests._helpers import make_brain_result, make_game_state, make_progress_track
 
 if TYPE_CHECKING:
@@ -50,16 +51,47 @@ def test_a_bonded_connection_aids_with_more() -> None:
     assert (option.add, option.momentum_on_hit) == (2, 1)
 
 
-def test_a_bonus_not_on_offer_raises() -> None:
-    with pytest.raises(ValueError, match="combat_bot#7"):
-        chosen_bonus(_game_with("companion/combat_bot"), "companion/combat_bot#7")
+def test_an_asset_that_replaces_its_own_add_counts_the_higher_one() -> None:
+    game = make_game_state(setting_id="classic")
+    game.paths = ["masked"]
+    enable_next_ability(game, "masked")
+    assert [o.add for o in roll_bonuses(game)] == [1, 2]
+    assert adds_of(game, ["masked#0", "masked#1"]) == 2
 
 
-@pytest.mark.parametrize(("dice", "momentum_after"), [([3, 9, 9], 2), ([6, 1, 1], 3)])
-def test_a_chosen_bonus_adds_to_the_roll_and_momentum_on_a_hit(
+def test_one_connection_aids_a_roll_however_many_are_named() -> None:
+    game = make_game_state(setting_id="classic")
+    game.progress_tracks += [
+        make_progress_track(id=f"connection_npc_{n}", name=f"Friend {n}", track_type="connection", status="bonded")
+        for n in (1, 2, 3)
+    ]
+    assert adds_of(game, [o.id for o in roll_bonuses(game)]) == 1
+
+
+def test_a_held_asset_the_setting_does_not_know_raises() -> None:
+    with pytest.raises(ValueError, match="no_such_asset"):
+        roll_bonuses(_game_with("no_such_asset"))
+
+
+def test_a_bonus_gives_no_momentum_on_a_progress_roll() -> None:
+    game = _game_with()
+    game.progress_tracks += [
+        make_progress_track(id="connection_npc_1", name="Mira", track_type="connection"),
+        make_progress_track(id="vow_x", name="Find her", track_type="vow", ticks=40),
+    ]
+    momentum = game.resources.meters["momentum"]
+    brain = make_brain_result(move="quest/fulfill_your_vow", target_track="vow_x")
+    brain.bonus_ids = ["connection:npc_1"]
+    roll = dataclasses.replace(roll_move(game, brain, None).roll, result="STRONG_HIT")
+    resolve_move(game, brain, roll)
+    assert game.resources.meters["momentum"] == momentum
+
+
+@pytest.mark.parametrize(("dice", "momentum_after"), [([3, 9, 10], 2), ([6, 1, 2], 4)])
+def test_every_chosen_bonus_adds_to_the_roll_and_its_momentum_comes_on_a_hit(
     monkeypatch: pytest.MonkeyPatch, dice: list[int], momentum_after: int
 ) -> None:
-    game = _game_with()
+    game = _game_with("companion/combat_bot")
     game.progress_tracks.append(
         make_progress_track(id="connection_npc_1", name="Mira", track_type="connection", rank="dangerous", ticks=0)
     )
@@ -67,10 +99,13 @@ def test_a_chosen_bonus_adds_to_the_roll_and_momentum_on_a_hit(
     sequence = list(dice)
     monkeypatch.setattr("straightjacket.engine.ruleset.rolls.random.randint", lambda _low, _high: sequence.pop(0))
     brain = make_brain_result(move="adventure/face_danger", stat="wits")
-    brain.bonus_id = "connection:npc_1"
+    brain.bonus_ids = ["connection:npc_1", "companion/combat_bot#0", "connection:npc_1"]
     game.last_turn_snapshot = game.snapshot()
-    outcome = roll_move(game, brain, None)
-    assert outcome.roll.action_score == min(dice[0] + game.stats["wits"] + 1, 10)
+    roll = roll_move(game, brain, None).roll
+    assert roll.action_score == min(dice[0] + game.stats["wits"] + 2, 10)
+    assert game.resources.meters["momentum"] == 2
+    monkeypatch.setattr("straightjacket.engine.ruleset.move_effects.pay_the_price", lambda _game, _result: None)
+    resolve_move(game, brain, roll)
     assert game.resources.meters["momentum"] == momentum_after
 
 

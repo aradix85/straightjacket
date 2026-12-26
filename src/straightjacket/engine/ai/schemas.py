@@ -55,6 +55,14 @@ def _nullable_enum(values: list[str]) -> dict[str, object]:
     return {"anyOf": [{"type": "string", "enum": sorted(set(values))}, {"type": "null"}]}
 
 
+def _no_items() -> dict[str, object]:
+    return {"type": "array", "items": {"type": "null"}, "maxItems": 0}
+
+
+def _choice_list(values: list[str]) -> dict[str, object]:
+    return _arr(_str_enum(sorted(set(values)))) if values else _no_items()
+
+
 def _fact_requests(npc_ids: list[str]) -> dict[str, object]:
     cfg = gm().fact_resolution
     place_types = sorted(name for name, spec in cfg.types.items() if spec.subject == "place")
@@ -65,7 +73,7 @@ def _fact_requests(npc_ids: list[str]) -> dict[str, object]:
     if npc_types and npc_ids:
         branches.append(_obj({"fact_type": _str_enum(npc_types), "about": _str_enum(sorted(set(npc_ids)))}))
     if not branches:
-        return {"type": "array", "items": {"type": "null"}, "maxItems": 0}
+        return _no_items()
     return {"type": "array", "items": {"anyOf": branches}, "maxItems": cfg.max_per_turn}
 
 
@@ -97,7 +105,7 @@ def get_brain_output_schema(
             "target_track": _nullable_enum(track_ids),
             "target_clock": _nullable_enum(clock_names),
             "target_threat": _nullable_enum(threat_ids),
-            "bonus_id": _nullable_enum(bonus_ids),
+            "bonus_ids": _choice_list(bonus_ids),
             "undetermined_facts": _fact_requests(npc_ids),
             "boasts": {
                 "type": "array",
@@ -176,7 +184,7 @@ def get_blueprint_voicing_schema(acts: int, endings: int) -> dict[str, object]:
 
 def _about_known_npcs(npc_ids: list[str], props: dict[str, object]) -> dict[str, object]:
     if not npc_ids:
-        return {"type": "array", "items": {"type": "null"}, "maxItems": 0}
+        return _no_items()
     return _arr(_obj({"npc_id": _str_enum(sorted(set(npc_ids))), **props}))
 
 

@@ -33,7 +33,7 @@ class BrainResult(SerializableMixin):
     target_track: str | None
     target_clock: str | None
     target_threat: str | None
-    bonus_id: str | None
+    bonus_ids: list[str]
     undetermined_facts: list[FactRequest]
     boasts: list[str]
 

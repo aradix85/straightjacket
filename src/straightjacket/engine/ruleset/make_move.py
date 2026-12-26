@@ -8,14 +8,14 @@ from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import consequence, labels_of
 from straightjacket.engine.ruleset.boasts import apply_boasts
 from straightjacket.engine.ruleset.bond import connection_track, is_bonded
-from straightjacket.engine.ruleset.bonuses import apply_momentum_on_hit, bond_of_bonus, chosen_bonus
+from straightjacket.engine.ruleset.bonuses import adds_of, bond_of_bonuses, chosen_bonuses
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.legacy import mark_legacy_ticks
 from straightjacket.engine.ruleset.meters import momentum
 from straightjacket.engine.ruleset.move_effects import apply_effects, parse_effects
 from straightjacket.engine.ruleset.move_outcome import resolve_move_outcome
 from straightjacket.engine.ruleset.moves import PICK_METHODS, get_moves
-from straightjacket.engine.ruleset.outcome_result import move_outcome_config
+from straightjacket.engine.ruleset.outcome_result import add_consequences, move_outcome_config
 from straightjacket.engine.ruleset.progress import filled_boxes
 from straightjacket.engine.ruleset.roll_sources import best_roll_option, roll_by_method, roll_source_without_stat
 from straightjacket.engine.ruleset.rolls import (
@@ -62,8 +62,7 @@ def roll_move(game: GameState, brain: BrainResult, earlier: RollResult | None) -
         )
     else:
         stat_name, stat_value = _roll_source(game, brain, ds_move)
-        bonus = chosen_bonus(game, brain.bonus_id)
-        adds = game.resources.next_move_bonus + (bonus.add if bonus else 0)
+        adds = game.resources.next_move_bonus + adds_of(game, brain.bonus_ids)
         rolled_momentum = momentum(game)
         if earlier is None:
             roll = roll_action(stat_name, stat_value, brain.move, rolled_momentum, adds)
@@ -77,8 +76,6 @@ def roll_move(game: GameState, brain: BrainResult, earlier: RollResult | None) -
                 adds=adds,
             )
         game.resources.next_move_bonus = 0
-        if bonus:
-            apply_momentum_on_hit(game, bonus, roll.result)
         _log_action_roll(roll, adds, cancelled=rolled_momentum < 0 and -rolled_momentum == roll.d1)
 
     return RollOutcome(roll=roll, ds_move=ds_move, track=track)
@@ -125,15 +122,25 @@ def _log_action_roll(roll: RollResult, adds: int, *, cancelled: bool) -> None:
     )
 
 
+def _take_momentum_of_bonuses(game: GameState, brain: BrainResult, roll: RollResult, outcome: OutcomeResult) -> None:
+    ds_move = get_moves(game.setting_id).get(brain.move)
+    if roll.result not in rules().dice.hit_results or (ds_move is not None and ds_move.is_progress_roll):
+        return
+    gained = sum(bonus.momentum_on_hit for bonus in chosen_bonuses(game, brain.bonus_ids))
+    if gained:
+        add_consequences(outcome, apply_effects(game, parse_effects([f"momentum +{gained}"])).consequences)
+
+
 def resolve_move(game: GameState, brain: BrainResult, roll: RollResult) -> OutcomeResult:
     outcome = resolve_move_outcome(
         game,
         brain.move,
         roll.result,
         target_npc_id=brain.target_npc,
-        aided_by=bond_of_bonus(game, brain.bonus_id),
+        aided_by=bond_of_bonuses(game, brain.bonus_ids),
         match=roll.match,
     )
+    _take_momentum_of_bonuses(game, brain, roll, outcome)
     if outcome.chained_move:
         _chain_move(game, brain, outcome)
     if outcome.boast_slots:
@@ -207,4 +214,3 @@ def _chain_move(game: GameState, brain: BrainResult, outcome: OutcomeResult) -> 
     if chained.legacy_track and not outcome.legacy_track:
         outcome.legacy_track = chained.legacy_track
         outcome.legacy_rank_shift = chained.legacy_rank_shift
-        outcome.legacy_fixed_ticks = chained.legacy_fixed_ticks

@@ -76,7 +76,7 @@ The roadmap stays short. A later step is a sketch: its aim, its substeps where t
 
 ## NEXT STEP — 18: Asset mechanics beyond adds
 
-Every character starts with paths and assets, and of their abilities only adds take effect, so the rest is lost from the first turn: a Fated path in an Elvira run did nothing. It comes before 9w.1 to 9w.4 (the user's order). It builds on the enabled abilities and the Brain's `bonus_id` (`ruleset/assets.py`, `ruleset/bonuses.py`; `docs/ruleset.md`, Assets).
+Every character starts with paths and assets, and of their abilities only adds take effect, so the rest is lost from the first turn: a Fated path in an Elvira run did nothing. It comes before 9w.1 to 9w.4 (the user's order). It builds on the enabled abilities and the Brain's `bonus_ids` (`ruleset/assets.py`, `ruleset/bonuses.py`; `docs/ruleset.md`, Assets).
 
 **What Datasworn carries** (read 2026-10-24):
 
@@ -97,7 +97,7 @@ Every character starts with paths and assets, and of their abilities only adds t
 
 What this needs: a vow an ability names (the background vow, `vow_background`, or a vow marked when it is sworn), an asset that counts as an impact, and the effects per ability id.
 
-**18.2** The pipeline for every ability: each ability's effects in yaml keyed by its Datasworn id, in the effect vocabulary of `ruleset/move_outcomes.yaml`, with the result it needs and the event it waits on (a move it enhances, a box filled on a vow); the Brain names the abilities whose condition its action meets, generalising `bonus_id`, and is offered only those whose `enhances` holds its move. Step 20 then fills the yaml per setting without Python.
+**18.2** The pipeline for every ability: each ability's effects in yaml keyed by its Datasworn id, in the effect vocabulary of `ruleset/move_outcomes.yaml`, with the result it needs and the event it waits on (a move it enhances, a box filled on a vow); the Brain names in `bonus_ids` the abilities whose condition its action meets, and is offered only those whose `enhances` holds its move. An add that replaces another source's goes in with it: classic Storyweaver 2 gives +2 "instead of" the +1 of a shared bond, and stacks with it until then. Step 20 then fills the yaml per setting without Python.
 
 **18.3** Rerolls, decided by the engine (the user's choice): it rerolls the dice an ability allows when a reroll can better the result, a fixed choice with its register entry.
 
@@ -114,7 +114,7 @@ What this needs: a vow an ability names (the background vow, `vow_background`, o
 
 ### Reference patterns
 
-- An add the Brain picks: `ruleset/bonuses.py` → `roll_bonuses`, `chosen_bonus`.
+- An add the Brain picks: `ruleset/bonuses.py` → `roll_bonuses`, `adds_of`.
 - Effects from yaml: `ruleset/move_effects.py` → `parse_effects`, `apply_effects`.
 - A vow the Brain links: `target_threat`, `ruleset/tracks.py` → `start_track`, `ruleset/threats.py` → `vow_against`.
 - A move without a roll: `ruleset/make_move.py` → `make_move_without_roll`.

@@ -108,7 +108,7 @@ def brain_answer(**overrides: object) -> dict[str, object]:
         "target_track": None,
         "target_clock": None,
         "target_threat": None,
-        "bonus_id": None,
+        "bonus_ids": [],
         "undetermined_facts": [],
         "boasts": [],
     } | overrides

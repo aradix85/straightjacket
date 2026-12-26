@@ -8,6 +8,21 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.26.3] — 2026-12-26
+
+Several bonuses on one roll, the ground step 18 builds on: the Brain names in `bonus_ids` every bonus whose condition the action meets, where `bonus_id` held one, and their adds stack. The classic rules text gives an action roll any adds its move and assets offer ("one or more bonuses called adds"; the Ironsworn SRD, read 2026-12-26), so one bonus a roll was a limit of the engine's own. One asset still gives a roll one add, its highest, since an ability may replace another of the same asset, and one connection aids it, as classic adds +1 "if you share a bond"; whether Starforged lets several connections aid one roll needs its book.
+
+Found on the way and fixed:
+
+- The momentum a bonus gives on a hit was taken as soon as the dice fell, so a miss turned into a hit by burning momentum never brought it, and the narrator was not told. It now comes with the move's outcome, as a consequence like any other.
+- A move's fixed legacy ticks, such as Forge a Bond's, shared the outcome's one legacy field with the reward by rank, so a move that gives both would have lost one. They are marked at once (`OutcomeResult.legacy_fixed_ticks` is gone).
+- A successor who chose the same path or asset as the character before them inherited its upgrades; `GameState.asset_abilities` now starts empty with a succession.
+- A held asset the setting does not know stops with an error wherever the engine reads the assets held (`ruleset/assets.py` → `held_assets`); the bonuses passed over it in silence. Every asset a creation offers in the four settings is known (225, tried).
+
+The checker found that the first version stacked replaced adds and several bonds, and gave a progress roll a bonus's momentum; the rules above came from it. Save format changed: the turn's snapshot holds the Brain's answer. No Elvira run: the change to the Brain's prompt is read in the run that closes step 18.
+
+Quality gate: 2078 tests, coverage 96.37%, mypy clean on 281 files, pylint and ruff clean.
+
 ## [2026.12.26.2] — 2026-12-26
 
 Elvira typed and both checks that ban `Any` on, roadmap 9y.3h, which closes step 9y: mypy runs with `disallow_any_explicit` and ruff with `any-type`, over `src/`, the tests, and Elvira, from the pre-commit hook and the quality gate alike (CONTRIBUTING.md, Code standards). Step 18 is NEXT STEP; DONE keeps 9y's summary, and its releases leave this log.

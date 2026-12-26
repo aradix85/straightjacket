@@ -104,6 +104,7 @@ def _reset_for_successor(
 
     game.impacts = []
     game.assets = []
+    game.asset_abilities = {}
 
     game.progress_tracks = surviving_connection_tracks
 

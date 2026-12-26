@@ -11,7 +11,7 @@
   player_intent: the player's action in {lang}, in your words.
   world_addition: a physical detail that the player's input adds to the scene, such as something they say is there or reach for, which someone could see, hear, or touch; null when the input adds none. It stays within the genre of <world> and never adds anything supernatural or outside it.
   location_change: null when the character stays; otherwise the place they move to, with name its short name in {lang} and kind "settlement" for a place where people live (a village, town, port, station, or outpost) or "location" for any other place.
-  bonus_id: when <bonuses> lists a bonus whose condition this action clearly meets, its id exactly as written; otherwise null. Use only ids from the list.
+  bonus_ids: the id, exactly as written, of every bonus in <bonuses> whose condition this action clearly meets; an empty list when it meets none. Use only ids from the list, and of the connection: ids at most one, the person whose aid the action turns on.
   target_npc: the id of the NPC the action is aimed at, exactly as <npcs> lists it after id:; otherwise null.
   target_track: when the move marks progress on or resolves a track in <tracks>, its id exactly as <tracks> lists it after id:; otherwise null.
   target_clock: when the action works to stop, undo, or escape a complication in <dangers>, a line without id:, its name exactly as <dangers> lists it; otherwise null. Only learning more about the danger does not head it off.

@@ -13,14 +13,13 @@ from straightjacket.engine.models import (
     consequence,
 )
 from straightjacket.engine.ruleset.bond import connection_track, connection_track_id
-from straightjacket.engine.ruleset.bonuses import bond_of_bonus
+from straightjacket.engine.ruleset.bonuses import bond_of_bonuses
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.datasworn import load_ruleset
 from straightjacket.engine.ruleset.impacts import clear_impact
 from straightjacket.engine.ruleset.legacy import (
     apply_threat_overcome_bonus,
     mark_legacy,
-    mark_legacy_ticks,
     shifted_rank,
 )
 from straightjacket.engine.ruleset.moves import get_moves
@@ -94,7 +93,7 @@ def _new_track_base_id(game: GameState, brain: BrainResult, track_type: str, nam
 
 
 def _bind_vow(game: GameState, brain: BrainResult, vow: ProgressTrack) -> None:
-    vow.vowed_to = bond_of_bonus(game, brain.bonus_id)
+    vow.vowed_to = bond_of_bonuses(game, brain.bonus_ids)
     if brain.target_threat is not None:
         threat = next(t for t in game.threats if t.id == brain.target_threat)
         threat.linked_vow_id = vow.id
@@ -218,9 +217,6 @@ def _mark_move_progress(game: GameState, outcome: OutcomeResult, brain: BrainRes
 def _mark_legacy_reward(
     game: GameState, outcome: OutcomeResult, brain: BrainResult, rolled_track: ProgressTrack | None
 ) -> None:
-    if outcome.legacy_fixed_ticks:
-        mark_legacy_ticks(game, outcome.legacy_track, outcome.legacy_fixed_ticks)
-        return
     if rolled_track is None:
         msg = f"{brain.move}: a legacy reward by rank needs the progress track that was rolled"
         raise ValueError(msg)

@@ -20,7 +20,6 @@ class OutcomeResult:
     clock_fills: int
     legacy_track: str
     legacy_rank_shift: int
-    legacy_fixed_ticks: int
     experience_rank_shift: int | None
     boast_slots: int
     chained_move: str
@@ -34,11 +33,19 @@ def new_outcome() -> OutcomeResult:
         clock_fills=0,
         legacy_track="",
         legacy_rank_shift=0,
-        legacy_fixed_ticks=0,
         experience_rank_shift=None,
         boast_slots=0,
         chained_move="",
     )
+
+
+def add_consequences(outcome: OutcomeResult, added: list[Consequence]) -> None:
+    for new in added:
+        told = next((c for c in outcome.consequences if c.kind == new.kind == "momentum_change"), None)
+        if told is not None and told.numbers["n"] * new.numbers["n"] > 0:
+            told.numbers["n"] += new.numbers["n"]
+        else:
+            outcome.consequences.append(new)
 
 
 def move_outcome_config(game: GameState, move_key: str) -> MoveOutcomeConfig:

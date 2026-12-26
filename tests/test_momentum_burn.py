@@ -13,6 +13,7 @@ from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.models import (
     GameState,
     NarrationEntry,
+    labels_of,
 )
 from straightjacket.engine.persistence import load_game
 from straightjacket.engine.ruleset import move_outcome
@@ -21,8 +22,16 @@ from straightjacket.engine.ruleset.suffer import start_dying_clock
 from straightjacket.web import handlers, server
 from straightjacket.web.messages import AdvanceMessage, BurnMessage, EmptyMessage, NameMessage, TextMessage
 from straightjacket.web.session import Session, new_session
-from tests._creation import OPENING_TEXT, TurnProvider, brain_answer, fixed_roll, force_result, library_game
-from tests._helpers import use_users_dir
+from tests._creation import (
+    OPENING_TEXT,
+    TurnProvider,
+    brain_answer,
+    drift_station_game,
+    fixed_roll,
+    force_result,
+    library_game,
+)
+from tests._helpers import make_progress_track, use_users_dir
 from tests._mocks import RecordingWebSocket
 from tests.elvira.elvira_bot.invariants import check_turn_replacement
 
@@ -73,6 +82,18 @@ def test_burn_keeps_the_track_the_turn_created() -> None:
 
     vows = [t for t in game.progress_tracks if t.track_type == "vow"]
     assert [t.name for t in vows] == ["Keep the archive whole", "Recover the codex"]
+
+
+@pytest.mark.usefixtures("forced_miss")
+def test_a_burned_miss_takes_the_momentum_a_bonus_gives_on_a_hit() -> None:
+    game = drift_station_game()
+    game.resources.meters["momentum"] = 6
+    game.progress_tracks.append(make_progress_track(id="connection_npc_1", name="Kira Vance", track_type="connection"))
+    aided, _narration, _director = _turn_then_burn(TurnProvider(brain_answer(bonus_ids=["connection:npc_1"])), game)
+
+    labels = labels_of(aided.narrative.session_log[-1].consequences)
+    assert labels == ["momentum +2"]
+    assert aided.resources.meters["momentum"] == rules().momentum.start + 2
 
 
 @pytest.mark.usefixtures("forced_miss")
