@@ -12,7 +12,7 @@ python tests/elvira/elvira.py --auto --scenario all      # every prepared rare s
 python tests/elvira/elvira.py --ws --auto --turns 5      # through the WebSocket server
 ```
 
-The API keys must be in the environment of the process that starts her: the game's provider key (`docs/ai.md`) and the key of the provider her own player and judge use. `tests/test_elvira_smoke.py` runs both modes against the mock provider in the normal test gate, so she cannot break unnoticed.
+Her config is read by the engine's strict reader (`tests/elvira/elvira_bot/config.py`): a key she does not know, one she lacks, or a value of another type stops her start. The API keys must be in the environment of the process that starts her: the game's provider key (`docs/ai.md`) and the key of the provider her own player and judge use. `tests/test_elvira_smoke.py` runs both modes against the mock provider in the normal test gate, so she cannot break unnoticed.
 
 She runs on the maintainer's laptop, where the API keys are and the sessions work. A session reads of her run the Markdown report, which is short, and of the session log and her console output only what the report points to, rather than the whole run (CLAUDE.md, Sessions with the user).
 
@@ -56,6 +56,7 @@ Each run picks its setting (classic, starforged, or sundered_isles) and its play
 
 `--scenario` prepares a rare situation after character creation, in the setting it names where it names one, and plays in direct mode only. The report says for each of its aims whether the run reached it; a missed aim is a problem. The scenarios live in `tests/elvira/elvira_config.yaml` and their preparation in `tests/elvira/elvira_bot/scenarios.py`.
 
+- A scenario names its `turns` and the aims it `expect`s, and of the other keys only those it needs.
 - **Directives.** A scenario names the directive of each turn in `directive`, the last one standing for the turns after it.
 - **Fixed results.** A scenario can fix the results of its first turns (`results`). While such a turn plays, every action and progress roll in it, follow-up and chained moves included, comes out as named, from dice drawn among those that give it, without a match unless no other dice give it (`tests/elvira/elvira_bot/fixed_results.py`). The engine has no switch for this: Elvira replaces the scoring of `ruleset/rolls.py` for the turn. The rolls on a move's own tables, such as the dying result of Endure Harm, stay random.
 - A scenario that dice cannot bring to its moment starts at it.

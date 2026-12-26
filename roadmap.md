@@ -74,44 +74,9 @@ The roadmap stays short. A later step is a sketch: its aim, its substeps where t
 
 ---
 
-## NEXT STEP — 9y: The strictest linters and type checkers
+## NEXT STEP — 18: Asset mechanics beyond adds
 
-At the user's request (2026-11-06), taken up before step 18: every check of ruff, mypy, and pylint at their default limits, with nothing the game does changed. Each group is a release of its own; the one still off, ruff's `any-type`, stands in `pyproject.toml` under "taken up in later releases" in `[tool.ruff.lint]`. What is done is under DONE.
-
-**9y.3 No explicit `Any`:** ruff's `any-type` and mypy's `disallow_any_explicit`, 88 errors of 557 left, all of them in Elvira (measured 2026-12-26, release 2026.12.26.1, `mypy --config-file pyproject.toml --disallow-any-explicit`): every value from yaml, JSON, and the AI's answers gets a real type where it enters typed code, checked there and not cast. What remains is one release, with the two flags on:
-
-- **9y.3h Elvira** (88 errors, and ruff's `any-type` 3), then both flags on: her config and scenarios bound by the strict reader, her report's records and the judge's verdict as dataclasses, and the messages the server sends her read with their types checked. Her own faults that 9w.1 lists (dataclass defaults, silent fallbacks) stay for 9w.1, apart from what the typing removes.
-
-### Definition of Done
-
-- Every group of the "taken up in later releases" list is on, and the list is gone; what stays off is only what clashes with a project rule, a tool, or a choice of the user, each with its reason.
-- mypy runs with `disallow_any_explicit`, in CONTRIBUTING.md's workflow and the pre-commit hook.
-- Nothing the game does changes; an Elvira run follows only a substep that changes how a turn plays.
-
-### Reference patterns
-
-- An ignore with its reason: `[tool.ruff.lint]` and `[tool.pylint."messages control"]` in `pyproject.toml`.
-- Arguments that belong together as one object: `prompt_shared.py` → `PromptScene`, `TurnEvents`.
-- A value from yaml typed where it enters typed code: the typed binding (ARCHITECTURE.md, Configuration).
-- JSON read as a dataclass by the same reader: `persistence.py` → `SavedGame` in `load_game`.
-- A value of an external structure read with its type checked: `serialization.py` → `read_key`, as in `ruleset/moves.py` → `_parse_move`.
-
----
-
-## Next steps
-
-Sketches, in the order of work.
-
-Steps 11b, 11c, 11d, and 14c take ideas from EdgeTales: reimplement them, do not port code, and credit EdgeTales in the CHANGELOG entry that lands each.
-
-**The Director's tools.** The Director has one tool, `query_game_state`; whether it keeps one at all is decided in 11.0, and a step that wants another decides whether it becomes a new tool or part of that one. A new tool works through the Director's two calls as they stand: the first offers the tools, the second gets their results as text.
-
-- A round in which the model reads its results and calls again needs what was removed: the Anthropic adapter's `tool_use` and `tool_result` blocks and a place for the schema instruction when the last message is not the user's (`ai/provider_anthropic.py` and `ai/api_client.py` before commit 0514fd6), the id of each tool call (`ai/provider_base.py` → `ToolCall`), and a `Message` that holds more than text.
-- A tool with parameters needs the schema built from its type hints and the check of the model's arguments (`tools/registry.py` and `tools/handler.py` before release 2026.10.18.8).
-
-### 18 — Asset mechanics beyond adds
-
-Every character starts with paths and assets, and of their abilities only adds take effect, so the rest is lost from the first turn: a Fated path in an Elvira run did nothing. It comes after 9y and before 9w.1 to 9w.4 (the user's order). It builds on the enabled abilities and the Brain's `bonus_id` (`ruleset/assets.py`, `ruleset/bonuses.py`; `docs/ruleset.md`, Assets).
+Every character starts with paths and assets, and of their abilities only adds take effect, so the rest is lost from the first turn: a Fated path in an Elvira run did nothing. It comes before 9w.1 to 9w.4 (the user's order). It builds on the enabled abilities and the Brain's `bonus_id` (`ruleset/assets.py`, `ruleset/bonuses.py`; `docs/ruleset.md`, Assets).
 
 **What Datasworn carries** (read 2026-10-24):
 
@@ -140,14 +105,14 @@ What this needs: a vow an ability names (the background vow, `vow_background`, o
 
 **18.5** An asset's own state on the game state: its meters and boxes (`controls`; a companion's and a vehicle's with step 19), its options, and what `enhance_asset` changes.
 
-**Definition of Done.**
+### Definition of Done
 
 - Every effect of the abilities 18.1 names takes effect through the real path, each tested with real Datasworn ids as character creation stores them.
 - An ability's effects come from yaml through one pipeline, so step 20 adds assets without Python.
 - Rerolls, upgrades, and starting abilities follow the user's choices; the register entry "Roll bonuses are chosen for the player, and only adds are modelled" leaves, or keeps only what step 20 still adds.
 - An Elvira run where the narrator is told something new, with its cost named first.
 
-**Reference patterns.**
+### Reference patterns
 
 - An add the Brain picks: `ruleset/bonuses.py` → `roll_bonuses`, `chosen_bonus`.
 - Effects from yaml: `ruleset/move_effects.py` → `parse_effects`, `apply_effects`.
@@ -156,16 +121,28 @@ What this needs: a vow an ability names (the background vow, `vow_background`, o
 - A legacy track a rule marks: `ruleset/legacy.py` → `mark_legacy`.
 - Tests through the real path: `tests/_creation.py` → `create_game`, a turn with `TurnProvider` and `force_result`.
 
+---
+
+## Next steps
+
+Sketches, in the order of work.
+
+Steps 11b, 11c, 11d, and 14c take ideas from EdgeTales: reimplement them, do not port code, and credit EdgeTales in the CHANGELOG entry that lands each.
+
+**The Director's tools.** The Director has one tool, `query_game_state`; whether it keeps one at all is decided in 11.0, and a step that wants another decides whether it becomes a new tool or part of that one. A new tool works through the Director's two calls as they stand: the first offers the tools, the second gets their results as text.
+
+- A round in which the model reads its results and calls again needs what was removed: the Anthropic adapter's `tool_use` and `tool_result` blocks and a place for the schema instruction when the last message is not the user's (`ai/provider_anthropic.py` and `ai/api_client.py` before commit 0514fd6), the id of each tool call (`ai/provider_base.py` → `ToolCall`), and a `Message` that holds more than text.
+- A tool with parameters needs the schema built from its type hints and the check of the model's arguments (`tools/registry.py` and `tools/handler.py` before release 2026.10.18.8).
+
 ### 9w — Elvira tests what the engine does
 
-At the user's request, Elvira is to test during a run everything the engine does that a run can show; two hit-lists read her against the codebase (2026-10-23). A run in WebSocket mode records no coverage, and much a run reaches leaves no trace. The user put 9w before what remains of 9j, which waits for books and for their choice of a theme per tone; the order is step 9y (NEXT STEP), then step 18, then 9w.1 to 9w.4.
+At the user's request, Elvira is to test during a run everything the engine does that a run can show; two hit-lists read her against the codebase (2026-10-23). A run in WebSocket mode records no coverage, and much a run reaches leaves no trace. The user put 9w before what remains of 9j, which waits for books and for their choice of a theme per tone; the order is step 18 (NEXT STEP), then 9w.1 to 9w.4.
 
 **9w.1** Faults in Elvira herself.
 
-- In WebSocket mode `collect_turn` counts a turn without narration as an empty success.
 - A scenario's threat is lost when the game already holds as many emergent threats as `threats.max_open_emergent` allows, which the turning points of 5 creations in 1500 bring: `add_threat` then adds none, and `scenarios.py` → `_threat_on_vow` raises StopIteration. That is how `test_a_forsaken_bond_scenario_makes_the_vow_to_the_companion_and_fills_a_threat_on_it` failed once in the whole suite, and probably `test_the_coverage_counts_what_the_engine_logs_for_bonds_threats_and_forsaken_vows` once in thirteen runs.
 - A failed correction is not rolled back; the injected turn drops every warning, real ones too; a failed save only prints, so the load-back blames serialization; a failed burn decision is swallowed; failed corrections and burns count as covered, and failed judgments are no problems; the game's and the judge's calls skip the retry wrapper; `--ws --matrix` plays direct mode.
-- Her code breaks the rules the scans read only in `src/`: silent fallbacks, broad excepts beyond AI calls, dataclass defaults, domain lists copied into `invariants.py`, checks that cannot fail, dead code (`TurnRecord.has_issues`, a doubled report line, the `load_existing` path), the stale `[MoveOutcome]` prefix, and code the two runners copy from each other. The scans extend to `tests/elvira`.
+- Her code breaks the rules the scans read only in `src/`: silent fallbacks, broad excepts beyond AI calls, dataclass defaults, domain lists copied into `invariants.py`, checks that cannot fail, dead code (a doubled report line, the `load_existing` path), the stale `[MoveOutcome]` prefix, and code the two runners copy from each other. The scans extend to `tests/elvira`.
 
 **9w.2** What a run sees.
 
@@ -603,7 +580,7 @@ Finished work in its shortest form; git holds the details, in the commits whose 
 - **9r — Where each rule comes from:** every rule that decides the fiction was read against EdgeTales, the design document, and the books; what lacked a source went to its step and the register, and AUDIT.md's principle 6 keeps it so.
 - **9w, so far:** Reach a Milestone is made without a roll (`docs/ruleset.md`, Moves without a roll), and the `vow_fulfilment` scenario plays a vow to its end on the mock provider (9w.R); the four suspected faults of 9w.0 are fixed.
 - **9x — The documents, shorter and by layer** (CLAUDE.md, Sessions with the user).
-- **9y, so far:** mypy strict but for the two checks that ban `Any`, ruff with every rule, and pylint beside them, complexity, duplicate code, and module length at their default limits (CONTRIBUTING.md, Code standards). One strict reader checks every value's type in the yaml stores, `config.yaml`, the emotions, a save, Mythic's and the Adventure Crafter's data, every structured AI answer, and every message the page sends, the creation data included, and the four stores load at startup; what the engine reads of Datasworn and a setting's yaml is checked where it is read (ARCHITECTURE.md, Typed binding). An AI call's request is built in its SDK's own types (`docs/ai.md`, Provider adapters). The tests build the engine's dataclasses typed and read JSON through checked walkers (CONTRIBUTING.md, Testing).
+- **9y — The strictest linters and type checkers,** at the user's request: mypy strict with every optional check but `disallow_any_expr`, ruff with every rule, and pylint beside them at their default limits, over `src/`, the tests, and Elvira (CONTRIBUTING.md, Code standards); `disallow_any_expr`, pyright, and pylint's optional extensions stay off, the user's choice (2026-11-10). One strict reader checks every value from yaml, JSON, a save, the AI's answers, and the page's messages where it enters typed code (ARCHITECTURE.md, Typed binding), an AI call's request is built in its SDK's own types (`docs/ai.md`, Provider adapters), and the tests and Elvira read their data the same way (CONTRIBUTING.md, Testing).
 - **9z — Sessions in Claude Code on the laptop:** the sessions work by CLAUDE.md, which imports AGENTS.md and took the roadmap's session rules (CLAUDE.md, Sessions with the user). The gate, which Windows judges differently from Linux in places, is clean on both.
 - **9ab — A keyed scene follows its NPC:** a random event's scene keyed on an NPC who was absorbed into another, or who left at a succession, stopped every later scene test; it now goes over or leaves with the NPC (`docs/gamemaster.md`, Keyed scenes). Threats never leave the game, so their scenes cannot outlive them.
-- **9ac — Models compared blind,** at the user's request: Elvira's 108 game requests of 22 turns, each answered by Sonnet 5.5, Opus 5.5, and Fable 5.2 at medium, high, and xhigh, Opus and Fable at medium in fast mode, and Sonnet at medium twice for the noise, judged by code before the key opened (`docs/elvira.md`, Comparing models; $69). Fable at medium narrated best, Opus and Fable chose the Brain's move better than Sonnet, the extractions were alike, Sonnet invented least as the Director, and Opus and Fable voiced the blueprints better; xhigh paid off nowhere. The user chose fast mode for every role, in which the chosen models answered every role faster than Sonnet: Fable 5.2, and Opus 5.5 for the creative cluster. On 22 December 2026 the user put every role on Opus 5.6 at normal speed, for its price; it has not been compared (`docs/ai.md`, Model assignment).
+- **9ac — Models compared blind,** at the user's request, on Elvira's 108 captured game requests ($69; `docs/elvira.md`, Comparing models); what it found and the models chosen since are in `docs/ai.md`, Model assignment.

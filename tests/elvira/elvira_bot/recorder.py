@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import dataclasses
+from typing import TYPE_CHECKING
 
 from straightjacket.engine.models import labels_of
 from straightjacket.engine.story_state import get_current_act
@@ -8,7 +9,9 @@ from tests.elvira.elvira_bot.models import (
     BrainRecord,
     ClockSnapshot,
     EngineLogRecord,
+    GuidanceRecord,
     NpcSnapshot,
+    ReflectionRecord,
     RollRecord,
     StateSnapshot,
     StoryArcRecord,
@@ -130,7 +133,7 @@ def _snapshot_engine_log(game: GameState) -> EngineLogRecord | None:
         result=sl.result,
         scene_type=sl.scene_type,
         consequences=labels_of(sl.consequences),
-        clock_events=[e.to_dict() for e in sl.clock_events],
+        clock_events=[dataclasses.replace(e) for e in sl.clock_events],
         position=sl.position,
         effect=sl.effect,
     )
@@ -150,27 +153,18 @@ def _snapshot_story_arc(game: GameState) -> StoryArcRecord | None:
     )
 
 
-def _snapshot_director_guidance(game: GameState) -> dict[str, Any]:
+def _snapshot_director_guidance(game: GameState) -> GuidanceRecord:
     dg = game.narrative.director_guidance
-    d: dict[str, Any] = {
-        "narrator_guidance": dg.narrator_guidance,
-        "arc_notes": dg.arc_notes,
-    }
-    if dg.npc_guidance:
-        d["npc_guidance"] = dg.npc_guidance
-
-    if game.narrative.session_log:
-        rs = game.narrative.session_log[-1].rich_summary
-        if rs:
-            d["scene_summary"] = rs
-
     scene = game.narrative.scene_count
-    reflections = [
-        {"npc": n.name, "tone": m.tone_key or m.tone, "text": m.event[:120]}
-        for n in game.npcs
-        for m in n.memory
-        if m.type == "reflection" and m.scene == scene
-    ]
-    if reflections:
-        d["reflections"] = reflections
-    return d
+    return GuidanceRecord(
+        narrator_guidance=dg.narrator_guidance,
+        arc_notes=dg.arc_notes,
+        npc_guidance=dict(dg.npc_guidance),
+        scene_summary=game.narrative.session_log[-1].rich_summary if game.narrative.session_log else "",
+        reflections=[
+            ReflectionRecord(npc=n.name, tone=m.tone_key or m.tone, text=m.event[:120])
+            for n in game.npcs
+            for m in n.memory
+            if m.type == "reflection" and m.scene == scene
+        ],
+    )

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.models import MemoryEntry
@@ -8,12 +8,14 @@ from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.meters import condition_meters, in_crisis, max_momentum, momentum
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from straightjacket.engine.models import ClockData, GameState, NpcData
 
 
-def _checker(violations: list[str], prefix: str) -> Callable[..., None]:
+class _Check(Protocol):
+    def __call__(self, *, condition: bool, msg: str) -> None: ...
+
+
+def _checker(violations: list[str], prefix: str) -> _Check:
     def check(*, condition: bool, msg: str) -> None:
         if not condition:
             violations.append(f"{prefix} {msg}")

@@ -3,17 +3,18 @@ from __future__ import annotations
 import re
 import statistics
 from collections import Counter
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from straightjacket.engine.config_loader import model_for_role, sampling_params
 from tests.elvira.elvira_bot.judge import CRITERIA
+from tests.elvira.elvira_bot.tokens import aggregate_token_stats
 from tests.model_compare.settings import load_settings
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from tests.elvira.elvira_bot.coverage import Coverage
-    from tests.elvira.elvira_bot.models import SessionLog, TurnRecord
+    from tests.elvira.elvira_bot.models import ScenarioRecord, SessionLog, TokenSummary, TurnRecord, Verdict
 
 
 def _warning_problems(slog: SessionLog) -> list[str]:
@@ -25,9 +26,9 @@ def _warning_problems(slog: SessionLog) -> list[str]:
 
 def _audit_problems(slog: SessionLog) -> list[str]:
     return [
-        f"Turn {t.turn}: narration audit scored {t.judge['overall']}/10: {t.judge['weakness']}"
+        f"Turn {t.turn}: narration audit scored {t.judge.overall}/10: {t.judge.weakness}"
         for t in slog.turns
-        if "overall" in t.judge and t.judge["overall"] <= 4
+        if t.judge and t.judge.overall <= 4
     ]
 
 
@@ -45,35 +46,31 @@ def collect_problems(slog: SessionLog) -> list[str]:
     problems += [f"Narration leak: {i}" for i in slog.narration_quality_issues]
     problems += [f"Spatial: {i}" for i in slog.spatial_issues]
     problems += [f"Chapter continuity: {i}" for i in slog.chapter_continuity_issues]
-    problems += [f"Correction: {c}" for c in slog.correction_tests if not c["success"]]
-    if "error" in slog.succession:
-        problems.append(f"Succession: {slog.succession['error']}")
+    problems += [f"Correction: {c}" for c in slog.correction_tests if not c.success]
+    if slog.succession and slog.succession.error:
+        problems.append(f"Succession: {slog.succession.error}")
     if slog.scenario:
-        problems += [f"Scenario {slog.scenario['name']}: {aim} not reached" for aim in slog.scenario["missed"]]
+        problems += [f"Scenario {slog.scenario.name}: {aim} not reached" for aim in slog.scenario.missed]
     problems += _audit_problems(slog)
     return problems
 
 
-def _cost_lines(slog: SessionLog) -> list[str]:
+def _cost_lines(tokens: TokenSummary) -> list[str]:
     prices = {
         (model, speed): price for model, by_speed in load_settings().prices.items() for speed, price in by_speed.items()
     }
     lines: list[str] = []
     total = 0.0
-    for role, usage in sorted(slog.token_summary["by_role"].items()):
+    for role, usage in sorted(tokens.by_role.items()):
         speed = "fast" if sampling_params(role)["extra_body"].get("speed") == "fast" else "standard"
         label = f"{role} ({model_for_role(role)}, {speed})"
         price = prices.get((model_for_role(role), speed))
         if price is None:
-            lines.append(
-                f"- {label}: {usage['calls']} calls, {usage['input']} in, {usage['output']} out, no price configured"
-            )
+            lines.append(f"- {label}: {usage.calls} calls, {usage.input} in, {usage.output} out, no price configured")
             continue
-        cost = usage["input"] * price.uncached / 1e6 + usage["output"] * price.output / 1e6
+        cost = usage.input * price.uncached / 1e6 + usage.output * price.output / 1e6
         total += cost
-        lines.append(
-            f"- {label}: {usage['calls']} calls, {usage['input']} in, {usage['output']} out, about ${cost:.3f}"
-        )
+        lines.append(f"- {label}: {usage.calls} calls, {usage.input} in, {usage.output} out, about ${cost:.3f}")
     lines.append(
         f"- Total for the game: about ${total:.2f}. "
         "Input is counted at full price, so prompt caching makes the real cost lower."
@@ -87,12 +84,16 @@ def _judged_result(turn: TurnRecord) -> str | None:
     return turn.roll.result if turn.roll else None
 
 
+def _verdicts(turns: list[TurnRecord]) -> list[Verdict]:
+    return [t.judge for t in turns if t.judge]
+
+
 def _miss_audit_line(slog: SessionLog) -> str:
-    misses = [t.judge for t in slog.turns if "overall" in t.judge and _judged_result(t) == "MISS"]
+    misses = _verdicts([t for t in slog.turns if _judged_result(t) == "MISS"])
     if not misses:
         return "No misses audited."
-    integrity = statistics.mean(a["result_integrity"] for a in misses)
-    overall = statistics.mean(a["overall"] for a in misses)
+    integrity = statistics.mean(a.scores["result_integrity"] for a in misses)
+    overall = statistics.mean(a.overall for a in misses)
     return (
         f"On misses alone, {len(misses)} turns: result_integrity {integrity:.1f} out of 5, "
         f"overall {overall:.1f} out of 10."
@@ -100,15 +101,15 @@ def _miss_audit_line(slog: SessionLog) -> str:
 
 
 def _audit_lines(slog: SessionLog) -> list[str]:
-    audited = [t.judge for t in slog.turns if "overall" in t.judge]
+    audited = _verdicts(slog.turns)
     if not audited:
         lines = ["No turns audited."]
     else:
-        means = {c: statistics.mean(a[c] for a in audited) for c in (*CRITERIA, "overall")}
-        lines = [f"{len(audited)} turns audited. Overall {means['overall']:.1f} out of 10."]
-        lines += [f"- {c}: {means[c]:.1f} out of 5" for c in CRITERIA]
+        overall = statistics.mean(a.overall for a in audited)
+        lines = [f"{len(audited)} turns audited. Overall {overall:.1f} out of 10."]
+        lines += [f"- {c}: {statistics.mean(a.scores[c] for a in audited):.1f} out of 5" for c in CRITERIA]
         lines.append(_miss_audit_line(slog))
-    failed = sum(1 for t in slog.turns if "error" in t.judge)
+    failed = sum(1 for t in slog.turns if t.judge_error)
     if failed:
         lines.append(f"{failed} audit(s) failed to produce a verdict.")
     return lines
@@ -118,8 +119,8 @@ def _revelation_lines(slog: SessionLog) -> list[str]:
     offered = [t for t in slog.turns if t.revelation]
     if not offered:
         return ["No revelation was put before the narrator."]
-    judged = [t for t in offered if "revelation_conveyed" in t.judge]
-    conveyed = [t for t in judged if t.judge["revelation_conveyed"]]
+    judged = [t for t in offered if t.judge and t.judge.revelation_conveyed is not None]
+    conveyed = [t for t in judged if t.judge and t.judge.revelation_conveyed]
     lines = [
         f"Put before the narrator on {len(offered)} turns; conveyed on {len(conveyed)} of the {len(judged)} judged."
     ]
@@ -176,12 +177,12 @@ def _event_lines(slog: SessionLog) -> list[str]:
     return lines
 
 
-def _scenario_lines(scenario: dict[str, Any]) -> list[str]:
+def _scenario_lines(scenario: ScenarioRecord) -> list[str]:
     return [
-        f"{scenario['name']}.",
-        f"Prepared: {'; '.join(scenario['prepared']) or 'nothing'}.",
-        f"Reached: {', '.join(scenario['reached']) or 'none'}.",
-        f"Not reached: {', '.join(scenario['missed']) or 'none'}.",
+        f"{scenario.name}.",
+        f"Prepared: {'; '.join(scenario.prepared) or 'nothing'}.",
+        f"Reached: {', '.join(scenario.reached) or 'none'}.",
+        f"Not reached: {', '.join(scenario.missed) or 'none'}.",
     ]
 
 
@@ -189,7 +190,7 @@ def write_report(slog: SessionLog, coverage: Coverage, path: Path) -> Path:
     problems = collect_problems(slog)
     verdict = "no problems found" if not problems else f"{len(problems)} problem(s) found"
     out: list[str] = [
-        f"# Elvira report: {slog.config['game']['setting_id']}, {slog.style}, {len(slog.turns)} turns",
+        f"# Elvira report: {slog.config.game.setting_id}, {slog.style}, {len(slog.turns)} turns",
         "",
     ]
     out += [f"Verdict: {verdict}.", ""]
@@ -204,7 +205,7 @@ def write_report(slog: SessionLog, coverage: Coverage, path: Path) -> Path:
         ("Streaming", _stream_lines(slog)),
         ("Engine events", _event_lines(slog)),
         ("Speed", _speed_lines(slog)),
-        ("Cost", _cost_lines(slog)),
+        ("Cost", _cost_lines(aggregate_token_stats(slog.turns))),
     ):
         out += [f"## {title}", "", *lines, ""]
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from straightjacket.engine.models import ClockEvent, StoryAct
+    from tests.elvira.elvira_bot.config import ElviraConfig
 
 
 @dataclass
@@ -74,9 +78,40 @@ class EngineLogRecord:
     result: str = ""
     scene_type: str = "expected"
     consequences: list[str] = field(default_factory=list)
-    clock_events: list[dict[str, Any]] = field(default_factory=list)
+    clock_events: list[ClockEvent] = field(default_factory=list)
     position: str = ""
     effect: str = ""
+
+
+@dataclass(frozen=True)
+class TokenUse:
+    role: str
+    input: int
+    output: int
+
+
+@dataclass(frozen=True)
+class Verdict:
+    scores: dict[str, int]
+    overall: int
+    weakness: str
+    revelation_conveyed: bool | None
+
+
+@dataclass(frozen=True)
+class ReflectionRecord:
+    npc: str
+    tone: str
+    text: str
+
+
+@dataclass(frozen=True)
+class GuidanceRecord:
+    narrator_guidance: str
+    arc_notes: str
+    npc_guidance: dict[str, str]
+    scene_summary: str
+    reflections: list[ReflectionRecord]
 
 
 @dataclass
@@ -103,7 +138,7 @@ class TurnRecord:
     burn_error: str = ""
     director_ran: bool = False
     director_error: str = ""
-    director_guidance: dict[str, Any] = field(default_factory=dict[str, Any])
+    director_guidance: GuidanceRecord | None = None
     state_after: StateSnapshot = field(default_factory=StateSnapshot)
     npcs: list[NpcSnapshot] = field(default_factory=list)
     clocks: list[ClockSnapshot] = field(default_factory=list)
@@ -112,7 +147,7 @@ class TurnRecord:
     violations: list[str] = field(default_factory=list)
     narration_quality: list[str] = field(default_factory=list)
     spatial_issues: list[str] = field(default_factory=list)
-    token_usage: list[dict[str, Any]] = field(default_factory=list)
+    token_usage: list[TokenUse] = field(default_factory=list)
     is_correction: bool = False
     error: str = ""
     rolled_back: bool = False
@@ -121,29 +156,17 @@ class TurnRecord:
     stream_sentences: int = 0
     stream_complete: bool | None = None
     stream_matches: bool | None = None
-    judge: dict[str, Any] = field(default_factory=dict[str, Any])
+    judge: Verdict | None = None
+    judge_error: str = ""
     revelation: str = ""
     engine_events: list[str] = field(default_factory=list)
     engine_warnings: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> dict[str, Any]:
-        d = asdict(self)
+    def to_dict(self) -> dict[str, object]:
+        return {k: v for k, v in asdict(self).items() if v is not None and v not in ("", [], {})}
 
-        return {k: v for k, v in d.items() if v is not None and v not in ("", [], {})}
-
-    @property
-    def has_issues(self) -> bool:
-        return bool(
-            self.error
-            or self.violations
-            or self.narration_quality
-            or self.spatial_issues
-            or self.burn_error
-            or self.director_error
-        )
-
-    def to_compact_dict(self) -> dict[str, Any]:
-        d: dict[str, Any] = {"turn": self.turn, "scene": self.scene}
+    def to_compact_dict(self) -> dict[str, object]:
+        d: dict[str, object] = {"turn": self.turn, "scene": self.scene}
         if self.engine_log is not None:
             d["result"] = self.engine_log.result
             d["move"] = self.engine_log.move
@@ -155,7 +178,7 @@ class TurnRecord:
         log = self.engine_log
         d |= _present(
             consequences=log.consequences if log else [],
-            clock_events=[e["clock"] for e in log.clock_events] if log else [],
+            clock_events=[e.clock for e in log.clock_events] if log else [],
         )
         if self.story_arc:
             d["phase"] = self.story_arc.phase
@@ -171,7 +194,7 @@ class TurnRecord:
         d["narration"] = self.narration
         d |= _present(
             npcs=[f"{n.name} ({n.status}, {n.disposition})" for n in self.npcs],
-            judge=self.judge,
+            judge=asdict(self.judge) if self.judge else self.judge_error,
             revelation=self.revelation,
         )
         if self.stream_complete is not None:
@@ -185,12 +208,12 @@ class TurnRecord:
             events=self.engine_events,
             engine_warnings=self.engine_warnings,
             correction=self.is_correction,
-            tokens=self.token_usage,
+            tokens=[asdict(t) for t in self.token_usage],
         )
         return d
 
 
-def _present(**fields: Any) -> dict[str, Any]:
+def _present(**fields: object) -> dict[str, object]:
     return {key: value for key, value in fields.items() if value}
 
 
@@ -201,45 +224,120 @@ class ChapterRecord:
     ended_reason: str = "unknown"
 
 
+@dataclass(frozen=True)
+class CharacterRecord:
+    name: str
+    concept: str
+    setting: str
+
+
+@dataclass(frozen=True)
+class BlueprintRecord:
+    central_conflict: str
+    thematic_thread: str
+    acts: list[StoryAct]
+
+
+@dataclass(frozen=True)
+class QualitySummary:
+    narration_quality_total: int
+    spatial_issues_total: int
+    chapter_continuity_total: int
+    correction_tests_total: int
+    correction_tests_failed: int
+    top_quality_issues: list[tuple[str, int]]
+
+
+@dataclass
+class RoleTokens:
+    calls: int
+    input: int
+    output: int
+
+
+@dataclass(frozen=True)
+class TokenSummary:
+    total_input: int
+    total_output: int
+    total: int
+    by_role: dict[str, RoleTokens]
+
+
+@dataclass(frozen=True)
+class CorrectionTest:
+    turn: int
+    correction: str
+    success: bool
+    error: str
+    violations: list[str]
+    quality_issues: list[str]
+
+
+@dataclass(frozen=True)
+class BurnStats:
+    offered: int
+    taken: int
+    failed: int
+
+
+@dataclass(frozen=True)
+class CoverageSummary:
+    counts: dict[str, int]
+    missing: list[str]
+
+
+@dataclass(frozen=True)
+class SuccessionRecord:
+    new_character: str
+    error: str
+
+
+@dataclass
+class ScenarioRecord:
+    name: str
+    prepared: list[str]
+    expect: list[str]
+    reached: list[str]
+    missed: list[str]
+
+
 @dataclass
 class SessionLog:
-    config: dict[str, Any] = field(default_factory=dict[str, Any])
+    config: ElviraConfig
     style: str = ""
     engine_version: str = ""
-    character: dict[str, Any] = field(default_factory=dict[str, Any])
-    story_blueprint: dict[str, Any] = field(default_factory=dict[str, Any])
+    character: CharacterRecord | None = None
+    story_blueprint: BlueprintRecord | None = None
     chapters: list[ChapterRecord] = field(default_factory=list)
     turns: list[TurnRecord] = field(default_factory=list)
     violations: list[str] = field(default_factory=list)
     narration_quality_issues: list[str] = field(default_factory=list)
     spatial_issues: list[str] = field(default_factory=list)
     chapter_continuity_issues: list[str] = field(default_factory=list)
-    quality_summary: dict[str, Any] = field(default_factory=dict[str, Any])
-    token_summary: dict[str, Any] = field(default_factory=dict[str, Any])
-    correction_tests: list[dict[str, Any]] = field(default_factory=list)
-    burn_stats: dict[str, Any] = field(default_factory=dict[str, Any])
+    quality_summary: QualitySummary | None = None
+    token_summary: TokenSummary | None = None
+    correction_tests: list[CorrectionTest] = field(default_factory=list)
+    burn_stats: BurnStats | None = None
     ended_reason: str = "unknown"
     total_turns: int = 0
-    coverage: dict[str, Any] = field(default_factory=dict[str, Any])
+    coverage: CoverageSummary | None = None
     save_roundtrip_issues: list[str] = field(default_factory=list)
     stream_issues: list[str] = field(default_factory=list)
-    succession: dict[str, Any] = field(default_factory=dict[str, Any])
+    succession: SuccessionRecord | None = None
     query_issues: list[str] = field(default_factory=list)
     rollback_issues: list[str] = field(default_factory=list)
-    scenario: dict[str, Any] = field(default_factory=dict[str, Any])
+    scenario: ScenarioRecord | None = None
     engine_warnings: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> dict[str, Any]:
-        d = asdict(self)
-        d["turns"] = [t.to_dict() for t in self.turns]
-        return d
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self) | {"turns": [t.to_dict() for t in self.turns]}
 
-    def to_diagnostic_dict(self) -> dict[str, Any]:
-        d: dict[str, Any] = {
+    def to_diagnostic_dict(self) -> dict[str, object]:
+        d: dict[str, object] = {
             "engine_version": self.engine_version,
             "style": self.style,
-            "character": self.character,
-            "setting": self.config["game"]["setting_id"],
+            "character": asdict(self.character) if self.character else None,
+            "setting": self.config.game.setting_id,
             "total_turns": self.total_turns,
             "ended_reason": self.ended_reason,
             "chapters": [
@@ -250,18 +348,19 @@ class SessionLog:
         if self.story_blueprint:
             bp = self.story_blueprint
             d["story"] = {
-                "conflict": bp.get("central_conflict", "")[:200],
-                "thematic": bp.get("thematic_thread", "")[:200],
-                "acts": [f"{a.get('phase', '?')}: {a.get('title', '?')}" for a in bp.get("acts", [])],
+                "conflict": bp.central_conflict[:200],
+                "thematic": bp.thematic_thread[:200],
+                "acts": [f"{a.phase}: {a.title}" for a in bp.acts],
             }
 
         d["turns"] = [t.to_compact_dict() for t in self.turns]
 
         if self.quality_summary:
-            d["quality_summary"] = self.quality_summary
-        d["burn_stats"] = self.burn_stats
+            d["quality_summary"] = asdict(self.quality_summary)
+        if self.burn_stats:
+            d["burn_stats"] = asdict(self.burn_stats)
         if self.token_summary:
-            d["token_summary"] = self.token_summary
+            d["token_summary"] = asdict(self.token_summary)
 
         if self.turns:
             last = self.turns[-1]
@@ -281,5 +380,5 @@ class SessionLog:
         if self.chapter_continuity_issues:
             d["continuity_issues"] = self.chapter_continuity_issues
         if self.correction_tests:
-            d["correction_tests"] = self.correction_tests
+            d["correction_tests"] = [asdict(c) for c in self.correction_tests]
         return d

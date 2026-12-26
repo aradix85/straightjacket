@@ -1,6 +1,6 @@
 [project]
 name = "straightjacket"
-version = "2026.12.26.1"
+version = "2026.12.26.2"
 requires-python = ">=3.11"
 dependencies = [
     "starlette>=1.0,<2",
@@ -32,8 +32,6 @@ ignore = [
     "if-else-block-instead-of-dict-get",          # wants dict.get with a fallback; domain config raises on a miss
     "suspicious-non-cryptographic-random-usage",  # the dice use random, and the tests patch random
     "too-many-arguments",                         # the user's choice: keyword-only arguments name themselves
-    # taken up in later releases, one group at a time:
-    "any-type",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -106,6 +104,7 @@ strict_equality_for_none = true
 local_partial_types = true
 disallow_any_unimported = true
 disallow_any_decorated = true
+disallow_any_explicit = true
 enable_error_code = [
     "possibly-undefined",
     "redundant-expr",

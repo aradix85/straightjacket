@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from straightjacket.engine.gamemaster.clocks import open_complications
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.ruleset.bond import bonded_tracks
+from tests.elvira.elvira_bot.models import CoverageSummary
 
 if TYPE_CHECKING:
     from straightjacket.engine.models import GameState
@@ -146,8 +147,8 @@ class Coverage:
     def missing(self) -> list[str]:
         return [t for t in TARGETS if t not in self.counts]
 
-    def summary(self) -> dict[str, object]:
-        return {"counts": dict(self.counts), "missing": self.missing()}
+    def summary(self) -> CoverageSummary:
+        return CoverageSummary(counts=dict(self.counts), missing=self.missing())
 
 
 def world_view(game: GameState) -> WorldView:

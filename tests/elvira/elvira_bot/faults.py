@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -22,6 +22,4 @@ class NarratorOutage:
     def stream_message(self, spec: AICallSpec, on_text: Callable[[str], None]) -> AIResponse:
         if spec.log_role == "narrator":
             raise RuntimeError(INJECTED)
-        stream: Any = self._inner.stream_message
-        response: AIResponse = stream(spec, on_text)
-        return response
+        return self._inner.stream_message(spec, on_text)

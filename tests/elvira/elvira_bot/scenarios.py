@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from straightjacket.engine.ruleset.bond import seal_bond
 from straightjacket.engine.ruleset.config import rules
@@ -11,19 +11,18 @@ from tests.elvira.elvira_bot.coverage import TARGETS
 from tests.elvira.elvira_bot.fixed_results import check_results
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from straightjacket.engine.models import GameState, NpcData, ProgressTrack
+    from tests.elvira.elvira_bot.config import Scenario, ThreatOnVow
 
 
-def check_expectations(spec: dict[str, Any]) -> None:
-    unknown = [target for target in spec["expect"] if target not in TARGETS]
+def check_expectations(spec: Scenario) -> None:
+    unknown = [target for target in spec.expect if target not in TARGETS]
     if unknown:
         msg = f"Unknown coverage targets in scenario: {unknown}"
         raise ValueError(msg)
 
 
-def _set_resources(game: GameState, resources: dict[str, Any]) -> list[str]:
+def _set_resources(game: GameState, resources: dict[str, int | str]) -> list[str]:
     notes = []
     for name, value in resources.items():
         if name not in game.resources.meters:
@@ -104,12 +103,12 @@ def _vow_to_companion(game: GameState) -> str:
     return f"the vow '{vow.name}' made to {companion.name}"
 
 
-def _threat_on_vow(game: GameState, spec: dict[str, str]) -> str:
+def _threat_on_vow(game: GameState, spec: ThreatOnVow) -> str:
     vow = _first_vow(game)
-    add_threat(game, spec["origin"], "elvira_scenario", None)
+    add_threat(game, spec.origin, "elvira_scenario", None)
     threat = next(t for t in game.threats if t.creation_source == "elvira_scenario")
     threat.linked_vow_id = vow.id
-    threat.menace_ticks = {"full": threat.max_menace_ticks, "fresh": 0}[spec["menace"]]
+    threat.menace_ticks = {"full": threat.max_menace_ticks, "fresh": 0}[spec.menace]
     return f"a threat against '{vow.name}' at menace {threat.menace_ticks} of {threat.max_menace_ticks}"
 
 
@@ -118,31 +117,40 @@ def _game_over(game: GameState, reason: str) -> str:
     return f"game over ({reason}), a successor waits"
 
 
-def fixed_result_of_turn(spec: dict[str, Any] | None, turn: int) -> str | None:
-    results: list[str] = spec["results"] if spec is not None and "results" in spec else []
+def fixed_result_of_turn(spec: Scenario | None, turn: int) -> str | None:
+    results = spec.results if spec is not None and spec.results is not None else []
     return results[turn - 1] if turn <= len(results) else None
 
 
-_PREPARATIONS: dict[str, Callable[[GameState, Any], str]] = {
-    "game_over": lambda game, value: _game_over(game, str(value)),
-    "story_end": lambda game, _value: _near_story_end(game),
-    "combat": lambda game, _value: _start_combat(game),
-    "clock_nearly_full": lambda game, _value: _nearly_full_clock(game),
-    "companion": lambda game, _value: _keep_one_companion(game),
-    "bonded": lambda game, _value: _bond_with_companion(game),
-    "vow_boxes": lambda game, value: _vow_near_its_end(game, int(value)),
-    "vow_to_companion": lambda game, _value: _vow_to_companion(game),
-    "threat_on_vow": lambda game, value: _threat_on_vow(game, dict(value)),
-}
+def _preparations(game: GameState, spec: Scenario) -> list[str]:
+    notes: list[str] = []
+    if spec.game_over is not None:
+        notes.append(_game_over(game, spec.game_over))
+    if spec.story_end:
+        notes.append(_near_story_end(game))
+    if spec.combat:
+        notes.append(_start_combat(game))
+    if spec.clock_nearly_full:
+        notes.append(_nearly_full_clock(game))
+    if spec.companion:
+        notes.append(_keep_one_companion(game))
+    if spec.bonded:
+        notes.append(_bond_with_companion(game))
+    if spec.vow_boxes is not None:
+        notes.append(_vow_near_its_end(game, spec.vow_boxes))
+    if spec.vow_to_companion:
+        notes.append(_vow_to_companion(game))
+    if spec.threat_on_vow is not None:
+        notes.append(_threat_on_vow(game, spec.threat_on_vow))
+    return notes
 
 
-def prepare_scenario(game: GameState, spec: dict[str, Any]) -> list[str]:
+def prepare_scenario(game: GameState, spec: Scenario) -> list[str]:
     check_expectations(spec)
     notes: list[str] = []
-    if "results" in spec:
-        check_results(spec["results"])
-        notes.append(f"results of the first {len(spec['results'])} turns fixed: {', '.join(spec['results'])}")
-    if "resources" in spec:
-        notes += _set_resources(game, spec["resources"])
-    notes += [prepare(game, spec[key]) for key, prepare in _PREPARATIONS.items() if key in spec]
-    return notes
+    if spec.results is not None:
+        check_results(spec.results)
+        notes.append(f"results of the first {len(spec.results)} turns fixed: {', '.join(spec.results)}")
+    if spec.resources is not None:
+        notes += _set_resources(game, spec.resources)
+    return notes + _preparations(game, spec)

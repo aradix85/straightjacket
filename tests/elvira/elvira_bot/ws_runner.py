@@ -8,17 +8,18 @@ import random as _random
 import re
 import time
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Protocol
 from unittest import mock
 
 import uvicorn
 import websockets
 
 from straightjacket.engine.ai.api_client import get_provider
-from straightjacket.engine.config_loader import VERSION, cfg
+from straightjacket.engine.config_loader import VERSION
 from straightjacket.engine.game import check_startup
 from straightjacket.engine.models import GameState
-from straightjacket.engine.serialization import serialize
+from straightjacket.engine.persistence import ChatMessage
+from straightjacket.engine.serialization import read_key, read_optional_key, serialize, shaped
 from straightjacket.web import handlers
 from straightjacket.web.server import app
 from tests.elvira.elvira_bot.ai_helpers import (
@@ -31,7 +32,7 @@ from tests.elvira.elvira_bot.console import say
 from tests.elvira.elvira_bot.coverage import Coverage
 from tests.elvira.elvira_bot.creation import roll_character
 from tests.elvira.elvira_bot.display import print_narration, print_state, print_summary
-from tests.elvira.elvira_bot.models import ChapterRecord, TurnRecord
+from tests.elvira.elvira_bot.models import ChapterRecord, CorrectionTest, TurnRecord
 from tests.elvira.elvira_bot.recorder import record_turn
 from tests.elvira.elvira_bot.runner import (
     SEPARATOR,
@@ -39,7 +40,6 @@ from tests.elvira.elvira_bot.runner import (
     RunState,
     _EventCapture,
     _norm,
-    aggregate_token_stats,
     burn_stats,
     check_turn,
     decide_burn,
@@ -49,70 +49,90 @@ from tests.elvira.elvira_bot.runner import (
     story_complete,
     write_logs,
 )
-from tests.elvira.elvira_bot.tokens import TokenMeter
+from tests.elvira.elvira_bot.tokens import TokenMeter, aggregate_token_stats
 
 if TYPE_CHECKING:
+    from tests.elvira.elvira_bot.config import ElviraConfig
     from tests.elvira.elvira_bot.models import SessionLog
     from tests.elvira.elvira_bot.runner import SessionSettings
 
 
-class WsClient:
-    def __init__(self, url: str) -> None:
-        self.url = url
-        self.ws: Any = None
-        self._buffer: list[dict[str, Any]] = []
+class Socket(Protocol):
+    async def send(self, message: str) -> None: ...
 
-    async def connect(self) -> None:
-        self.ws = await websockets.connect(self.url)
+    async def recv(self) -> str | bytes: ...
+
+    async def close(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class _BurnOffer:
+    current: str
+    upgrade: str
+    cost: int
+
+
+@dataclass
+class _TurnMessages:
+    narration: str | None
+    stream_complete: bool | None
+    replace_narration: str | None
+    burn_offer: _BurnOffer | None
+    error: str | None
+    epilogue: str | None
+    chapter_narration: str | None
+    sentences: list[tuple[float, str]]
+
+
+class WsClient:
+    def __init__(self, socket: Socket) -> None:
+        self.ws = socket
+        self._buffer: list[dict[str, object]] = []
 
     async def close(self) -> None:
-        if self.ws:
-            await self.ws.close()
+        await self.ws.close()
 
-    async def send(self, msg: dict[str, Any]) -> None:
+    async def send(self, msg: dict[str, object]) -> None:
         await self.ws.send(json.dumps(msg))
 
-    async def recv(self) -> dict[str, Any]:
+    async def _read(self) -> dict[str, object]:
+        return shaped(json.loads(await self.ws.recv()), dict, "server message: expected a JSON object")
+
+    async def recv(self) -> dict[str, object]:
         if self._buffer:
             return self._buffer.pop(0)
-        msg: dict[str, Any] = json.loads(await self.ws.recv())
-        return msg
+        return await self._read()
 
-    async def recv_until(self, msg_type: str) -> dict[str, Any]:
+    async def recv_until(self, msg_type: str) -> dict[str, object]:
         for i, buffered in enumerate(self._buffer):
-            if buffered.get("type") == msg_type:
+            if buffered["type"] == msg_type:
                 return self._buffer.pop(i)
         while True:
-            msg: dict[str, Any] = json.loads(await self.ws.recv())
-            if msg.get("type") == msg_type:
+            msg = await self._read()
+            if msg["type"] == msg_type:
                 return msg
             self._buffer.append(msg)
 
-    async def drain(self, quiet: float) -> list[dict[str, Any]]:
-        msgs = list(self._buffer)
+    async def drain(self, quiet: float) -> None:
         self._buffer.clear()
         try:
             while True:
                 async with asyncio.timeout(quiet):
-                    raw = await self.ws.recv()
-                msgs.append(json.loads(raw))
+                    await self.ws.recv()
         except TimeoutError:
             pass
-        return msgs
 
-    async def collect_turn(self, until: str) -> dict[str, Any]:
-        result: dict[str, Any] = {
-            "narration": None,
-            "replace_narration": None,
-            "burn_offer": None,
-            "error": None,
-            "game_over": False,
-            "story_complete": False,
-            "epilogue": None,
-            "chapter_started": None,
-            "sentences": [],
-            "other": [],
-        }
+    async def collect_turn(self, until: str) -> _TurnMessages:
+        turn = _TurnMessages(
+            narration=None,
+            stream_complete=None,
+            replace_narration=None,
+            burn_offer=None,
+            error=None,
+            epilogue=None,
+            chapter_narration=None,
+            sentences=[],
+        )
         started = time.monotonic()
         deadline = asyncio.get_running_loop().time() + _TURN_SECONDS
         while True:
@@ -121,20 +141,20 @@ class WsClient:
                     msg = await self.recv()
             except TimeoutError:
                 break
-            t = msg.get("type", "")
-            if t == "error":
-                result["error"] = msg["text"]
+            msg_type = msg["type"]
+            if msg_type == "error":
+                turn.error = read_key(msg, "text", str, "error")
                 break
-            _file_message(result, t, msg, started)
-            if t == until:
+            _file_message(turn, msg, started)
+            if msg_type == until:
                 break
-        return result
+        return turn
 
     async def get_debug_state(self) -> GameState | None:
         await self.send({"type": "debug_state"})
         async with asyncio.timeout(10):
             msg = await self.recv_until("debug_state")
-        data = msg.get("data")
+        data = msg["data"]
         if data is None:
             return None
         return GameState.from_dict(data)
@@ -142,20 +162,30 @@ class WsClient:
 
 _TURN_SECONDS = 180
 _BACKGROUND_TASKS: set[asyncio.Task[None]] = set()
-_KEPT_MESSAGES = frozenset({"narration", "replace_narration", "burn_offer", "epilogue", "chapter_started"})
-_FLAG_MESSAGES = frozenset({"game_over", "story_complete"})
-_IGNORED_MESSAGES = frozenset({"status", "scene_marker", "turn_complete"})
 
 
-def _file_message(result: dict[str, Any], msg_type: str, msg: dict[str, Any], started: float) -> None:
-    if msg_type == "narration_sentence":
-        result["sentences"].append((time.monotonic() - started, msg["text"]))
-    elif msg_type in _KEPT_MESSAGES:
-        result[msg_type] = msg
-    elif msg_type in _FLAG_MESSAGES:
-        result[msg_type] = True
-    elif msg_type not in _IGNORED_MESSAGES:
-        result["other"].append(msg)
+def _file_message(turn: _TurnMessages, msg: dict[str, object], started: float) -> None:
+    where = f"server message {msg['type']}"
+    match msg["type"]:
+        case "narration_sentence":
+            turn.sentences.append((time.monotonic() - started, read_key(msg, "text", str, where)))
+        case "narration":
+            turn.narration = read_key(msg, "text", str, where)
+            turn.stream_complete = read_optional_key(msg, "stream_complete", bool, where)
+        case "replace_narration":
+            turn.replace_narration = read_key(msg, "text", str, where)
+        case "burn_offer":
+            turn.burn_offer = _BurnOffer(
+                current=read_key(msg, "current", str, where),
+                upgrade=read_key(msg, "upgrade", str, where),
+                cost=read_key(msg, "cost", int, where),
+            )
+        case "epilogue":
+            turn.epilogue = read_key(msg, "text", str, where)
+        case "chapter_started":
+            turn.chapter_narration = read_key(msg, "narration", str, where)
+        case _:
+            pass
 
 
 @dataclass
@@ -163,7 +193,7 @@ class _WsRun(RunState):
     client: WsClient
 
 
-async def _start_server(port: int) -> Any:
+async def _start_server(port: int) -> uvicorn.Server:
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
     serve_task = asyncio.create_task(server.serve())
@@ -181,21 +211,22 @@ async def _start_server(port: int) -> Any:
     raise RuntimeError(msg)
 
 
-async def run_ws_session(bot_cfg: dict[str, Any], *, auto_override: bool, turns_override: int | None) -> SessionLog:
-    without_scenario = {**bot_cfg, "session": {**bot_cfg["session"], "scenario": ""}}
+async def run_ws_session(
+    bot_cfg: ElviraConfig, *, auto_override: bool, turns_override: int | None, port: int
+) -> SessionLog:
+    without_scenario = replace(bot_cfg, session=replace(bot_cfg.session, scenario=""))
     settings = session_settings(without_scenario, auto_override=auto_override, turns_override=turns_override)
 
     check_startup()
-    configure_bot(bot_cfg["ai"])
+    configure_bot(bot_cfg.ai)
     provider = TokenMeter(get_provider())
     mock.patch.object(handlers, "get_provider", return_value=provider).start()
     persona = get_persona(settings.style)
 
-    port = bot_cfg.get("ws_port", cfg().server.port)
     url = f"ws://127.0.0.1:{port}/ws"
 
     slog = new_session_log(bot_cfg, settings)
-    events = _EventCapture(bot_cfg["logging"]["event_prefixes"])
+    events = _EventCapture(bot_cfg.logging.event_prefixes)
     logging.getLogger("rpg_engine").addHandler(events)
 
     say(f"\n{SEPARATOR}")
@@ -232,10 +263,9 @@ async def run_ws_session(bot_cfg: dict[str, Any], *, auto_override: bool, turns_
 
 
 async def _connect(url: str) -> WsClient:
-    client = WsClient(url)
     try:
-        await client.connect()
-    except Exception as e:
+        client = WsClient(await websockets.connect(url))
+    except OSError as e:
         say(f"[ERROR] Cannot connect to {url}: {e}")
         raise SystemExit(1) from e
     await client.drain(quiet=3)
@@ -244,12 +274,11 @@ async def _connect(url: str) -> WsClient:
 
 async def _open_game(client: WsClient, settings: SessionSettings) -> tuple[GameState, str]:
     msg = await _select_player(client, settings)
-    if not msg.get("has_game"):
+    if not read_key(msg, "has_game", bool, "player_selected"):
         narration = await _start_game(client, settings)
     else:
-        narration = next(
-            (m.get("content", "") for m in reversed(msg.get("messages", [])) if m.get("role") == "assistant"), ""
-        )
+        chat = [ChatMessage.from_dict(m) for m in read_key(msg, "messages", list, "player_selected")]
+        narration = next((m.content for m in reversed(chat) if m.role == "assistant"), "")
         say("[SETUP] Loaded game, fetching state via debug endpoint")
     game = await client.get_debug_state()
     if not game:
@@ -258,14 +287,14 @@ async def _open_game(client: WsClient, settings: SessionSettings) -> tuple[GameS
     return game, narration
 
 
-async def _select_player(client: WsClient, settings: SessionSettings) -> dict[str, Any]:
+async def _select_player(client: WsClient, settings: SessionSettings) -> dict[str, object]:
     await client.send({"type": "create_player", "name": settings.username})
     async with asyncio.timeout(10):
         msg = await client.recv_until("player_selected")
-    say(f"[SETUP] Player: {settings.username}, has_game: {msg.get('has_game')}")
-    if not settings.clean_before or settings.game_cfg["load_existing"]:
+    say(f"[SETUP] Player: {settings.username}, has_game: {msg['has_game']}")
+    if not settings.clean_before or settings.game_cfg.load_existing:
         return msg
-    if msg.get("has_game"):
+    if read_key(msg, "has_game", bool, "player_selected"):
         await client.send({"type": "delete_save", "name": "autosave"})
         await client.drain(quiet=2)
     await client.send({"type": "delete_save", "name": settings.save_out})
@@ -273,18 +302,18 @@ async def _select_player(client: WsClient, settings: SessionSettings) -> dict[st
     await client.send({"type": "select_player", "name": settings.username})
     async with asyncio.timeout(10):
         msg = await client.recv_until("player_selected")
-    say(f"[CLEAN] Deleted previous saves, has_game: {msg.get('has_game')}")
+    say(f"[CLEAN] Deleted previous saves, has_game: {msg['has_game']}")
     return msg
 
 
 async def _start_game(client: WsClient, settings: SessionSettings) -> str:
-    creation = roll_character(settings.game_cfg["setting_id"], settings.game_cfg)
+    creation = roll_character(settings.game_cfg.setting_id, settings.game_cfg)
     await client.send({"type": "start_game", "creation_data": serialize(creation)})
     turn_data = await client.collect_turn("narration")
-    if turn_data["error"]:
-        say(f"[ERROR] start_game: {turn_data['error']}")
+    narration = turn_data.narration
+    if narration is None:
+        say(f"[ERROR] start_game: {'no narration' if turn_data.error is None else turn_data.error}")
         raise SystemExit(1)
-    narration: str = (turn_data["narration"] or {}).get("text", "")
     say("[SETUP] Game started")
     print_narration(narration, full=settings.print_full)
     return narration
@@ -384,16 +413,16 @@ async def _finish(run: _WsRun) -> None:
     slog.total_turns = run.total_turns
     if slog.ended_reason == "unknown":
         slog.ended_reason = slog.chapters[-1].ended_reason if slog.chapters else "complete"
-    slog.burn_stats = burn_stats(slog)
-    slog.token_summary = aggregate_token_stats(slog)
+    burns = slog.burn_stats = burn_stats(slog)
+    slog.token_summary = aggregate_token_stats(slog.turns)
 
     print_summary(slog, run.game)
 
     await run.client.send({"type": "save", "name": s.save_out})
     await run.client.drain(quiet=2)
 
-    coverage.hit("burn_offered", slog.burn_stats["offered"])
-    coverage.hit("burn_taken", slog.burn_stats["taken"])
+    coverage.hit("burn_offered", burns.offered)
+    coverage.hit("burn_taken", burns.taken)
     coverage.hit("correction", len(slog.correction_tests))
     logging.getLogger("rpg_engine").removeHandler(run.events)
     slog.engine_warnings = list(run.events.warnings)
@@ -415,23 +444,23 @@ async def _play_turn(run: _WsRun, turn: int) -> tuple[str, TurnRecord]:
     await client.send({"type": "player_input", "text": action})
     td = await client.collect_turn("turn_complete")
 
-    if td["error"]:
-        say(f"  [ERROR] {td['error']}")
-        return narration, TurnRecord(turn=turn, action=action, error=td["error"])
-
-    new_narration = (td["narration"] or {}).get("text", "")
+    new_narration = td.narration
+    if new_narration is None:
+        failure = "the turn ended without narration" if td.error is None else td.error
+        say(f"  [ERROR] {failure}")
+        return narration, TurnRecord(turn=turn, action=action, error=failure)
     print_narration(new_narration, full=run.settings.print_full)
 
     rec = TurnRecord(turn=turn, chapter=game.campaign.chapter_number, action=action)
     rec.turn_secs = round(time.monotonic() - started, 1)
-    sentences = td["sentences"]
+    sentences = td.sentences
     rec.stream_sentences = len(sentences)
     rec.stream_first_sentence_secs = round(sentences[0][0], 1) if sentences else None
-    rec.stream_complete = bool((td["narration"] or {}).get("stream_complete"))
+    rec.stream_complete = td.stream_complete
     rec.stream_matches = _norm(" ".join(text for _, text in sentences)) == _norm(_plain(new_narration))
 
-    if td["burn_offer"]:
-        await _handle_burn(run, td["burn_offer"], rec)
+    if td.burn_offer:
+        await _handle_burn(run, td.burn_offer, rec)
 
     return new_narration, rec
 
@@ -451,24 +480,27 @@ async def _play_correction(client: WsClient, game: GameState, turn: int, slog: S
 
     rec = TurnRecord(turn=turn, chapter=game.campaign.chapter_number, action=f"## {text}", is_correction=True)
 
-    if td["error"]:
-        rec.error = f"correction: {td['error']}"
-        say(f"  [CORRECTION] Failed: {td['error']}")
-        slog.correction_tests.append({"turn": turn, "correction": text, "success": False, "error": td["error"]})
+    narration = td.replace_narration
+    if narration is None:
+        failure = "the correction ended without narration" if td.error is None else td.error
+        rec.error = f"correction: {failure}"
+        say(f"  [CORRECTION] Failed: {failure}")
+        slog.correction_tests.append(
+            CorrectionTest(turn=turn, correction=text, success=False, error=failure, violations=[], quality_issues=[])
+        )
         return "", rec
 
-    narration = (td["replace_narration"] or {}).get("text", "")
     print_narration(narration, full=False)
-    slog.correction_tests.append({"turn": turn, "correction": text, "success": True})
+    slog.correction_tests.append(
+        CorrectionTest(turn=turn, correction=text, success=True, error="", violations=[], quality_issues=[])
+    )
     say("  [CORRECTION TEST] Completed")
     return narration, rec
 
 
-async def _handle_burn(run: _WsRun, burn_offer: dict[str, Any], rec: TurnRecord) -> None:
+async def _handle_burn(run: _WsRun, burn_offer: _BurnOffer, rec: TurnRecord) -> None:
     client = run.client
-    current = burn_offer["current"]
-    upgrade = burn_offer["upgrade"]
-    cost = burn_offer["cost"]
+    current, upgrade, cost = burn_offer.current, burn_offer.upgrade, burn_offer.cost
 
     should_burn = decide_burn(run.settings, run.game, current, upgrade)
 
@@ -478,14 +510,14 @@ async def _handle_burn(run: _WsRun, burn_offer: dict[str, Any], rec: TurnRecord)
 
     await client.send({"type": "burn_momentum", "accept": should_burn})
     td = await client.collect_turn("turn_complete")
-    if td["error"]:
-        rec.burn_error = td["error"]
-        say(f"  [BURN] Failed: {td['error']}")
+    if td.error is not None:
+        rec.burn_error = td.error
+        say(f"  [BURN] Failed: {td.error}")
         async with asyncio.timeout(120):
             await client.recv_until("burn_offer")
         await client.send({"type": "burn_momentum", "accept": False})
         await client.collect_turn("turn_complete")
-    elif td["replace_narration"]:
+    elif td.replace_narration is not None:
         say("  [BURN] Re-narrated")
 
 
@@ -494,12 +526,12 @@ async def _chapter_transition(run: _WsRun, chapter_idx: int) -> bool:
     say(f"\n{SEPARATOR}\n  GENERATING EPILOGUE\n{SEPARATOR}")
     await client.send({"type": "generate_epilogue"})
     td = await client.collect_turn("epilogue")
-    if td["error"]:
-        say(f"  [EPILOGUE] Failed: {td['error']}")
-        slog.ended_reason = f"epilogue_error: {td['error']}"
+    if td.epilogue is None:
+        failure = "no epilogue" if td.error is None else td.error
+        say(f"  [EPILOGUE] Failed: {failure}")
+        slog.ended_reason = f"epilogue_error: {failure}"
         return True
-    if td["epilogue"]:
-        print_narration(td["epilogue"].get("text", ""), full=True)
+    print_narration(td.epilogue, full=True)
 
     if chapter_idx + 1 >= run.settings.max_chapters:
         slog.ended_reason = "max_chapters_reached"
@@ -508,13 +540,13 @@ async def _chapter_transition(run: _WsRun, chapter_idx: int) -> bool:
     say(f"\n{SEPARATOR}\n  STARTING NEW CHAPTER\n{SEPARATOR}")
     await client.send({"type": "new_chapter"})
     td = await client.collect_turn("chapter_started")
-    if td["error"]:
-        say(f"  [CHAPTER] Failed: {td['error']}")
-        slog.ended_reason = f"chapter_error: {td['error']}"
+    if td.chapter_narration is None:
+        failure = "no chapter started" if td.error is None else td.error
+        say(f"  [CHAPTER] Failed: {failure}")
+        slog.ended_reason = f"chapter_error: {failure}"
         return True
 
-    ch_msg = td["chapter_started"]
-    run.narration = ch_msg.get("narration", "") if ch_msg else ""
+    run.narration = td.chapter_narration
     print_narration(run.narration, full=run.settings.print_full)
 
     new_game = await client.get_debug_state()
@@ -533,16 +565,16 @@ async def _probe_queries(client: WsClient, slog: SessionLog) -> None:
         await client.send({"type": query})
         async with asyncio.timeout(30):
             answer = await client.recv_until("status")
-        if not str(answer.get("text", "")).strip():
+        if not read_key(answer, "text", str, "status").strip():
             slog.query_issues.append(f"{query}: empty answer")
     await client.send({"type": "recap"})
     while True:
         async with asyncio.timeout(180):
             msg = await client.recv()
-        if msg.get("type") == "recap":
-            if not str(msg.get("text", "")).strip():
+        if msg["type"] == "recap":
+            if not read_key(msg, "text", str, "recap").strip():
                 slog.query_issues.append("recap: empty answer")
             return
-        if msg.get("type") == "error":
-            slog.query_issues.append(f"recap: {msg.get('text')}")
+        if msg["type"] == "error":
+            slog.query_issues.append(f"recap: {read_key(msg, 'text', str, 'error')}")
             return

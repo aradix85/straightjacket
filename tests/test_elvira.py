@@ -78,15 +78,22 @@ def test_waiting_for_one_message_keeps_the_others_for_later_without_reading_them
     class _Socket:
         def __init__(self, *messages: dict[str, str]) -> None:
             self.queue = [json.dumps(m) for m in messages]
+            self.sent: list[str] = []
+            self.closed = False
+
+        async def send(self, message: str) -> None:
+            self.sent.append(message)
 
         async def recv(self) -> str:
             if not self.queue:
                 await asyncio.sleep(3600)
             return self.queue.pop(0)
 
-    async def play() -> list[str]:
-        client = WsClient("ws://unused")
-        client.ws = _Socket({"type": "game_over"}, {"type": "debug_state"}, {"type": "status"})
+        async def close(self) -> None:
+            self.closed = True
+
+    async def play() -> list[object]:
+        client = WsClient(_Socket({"type": "game_over"}, {"type": "debug_state"}, {"type": "status"}))
         async with asyncio.timeout(1):
             wanted = await client.recv_until("debug_state")
             later = [await client.recv(), await client.recv()]

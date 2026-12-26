@@ -7,12 +7,11 @@ import random as _random
 import time
 import traceback
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-import yaml
 from typing_extensions import override
 
 from straightjacket.engine.ai.api_client import get_provider
@@ -54,7 +53,19 @@ from tests.elvira.elvira_bot.faults import NarratorOutage
 from tests.elvira.elvira_bot.fixed_results import fixed_result
 from tests.elvira.elvira_bot.invariants import assert_game_state, check_turn_replacement
 from tests.elvira.elvira_bot.judge import consequences_in, judge_turn, revelation_in
-from tests.elvira.elvira_bot.models import ChapterRecord, SessionLog, TurnRecord
+from tests.elvira.elvira_bot.models import (
+    BlueprintRecord,
+    BurnStats,
+    ChapterRecord,
+    CharacterRecord,
+    CorrectionTest,
+    QualitySummary,
+    ScenarioRecord,
+    SessionLog,
+    SuccessionRecord,
+    TurnRecord,
+    Verdict,
+)
 from tests.elvira.elvira_bot.quality_checks import (
     check_chapter_continuity,
     check_narration_quality,
@@ -63,7 +74,7 @@ from tests.elvira.elvira_bot.quality_checks import (
 from tests.elvira.elvira_bot.recorder import record_turn, snapshot_npcs
 from tests.elvira.elvira_bot.report import write_report
 from tests.elvira.elvira_bot.scenarios import fixed_result_of_turn, prepare_scenario
-from tests.elvira.elvira_bot.tokens import TokenMeter
+from tests.elvira.elvira_bot.tokens import TokenMeter, aggregate_token_stats
 
 if TYPE_CHECKING:
     from straightjacket.engine.ai.provider_base import AIProvider
@@ -72,6 +83,7 @@ if TYPE_CHECKING:
         DirectorCall,
     )
     from straightjacket.engine.models import GameState, RollResult, TurnSnapshot
+    from tests.elvira.elvira_bot.config import ElviraConfig, GameConfig, JudgeConfig, Scenario
     from tests.elvira.elvira_bot.coverage import WorldView
     from tests.elvira.elvira_bot.models import NpcSnapshot
 
@@ -80,15 +92,6 @@ SEPARATOR = "=" * 62
 
 
 CORRECTION_TEST_INTERVAL = 8
-
-
-def load_config(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        say(f"[ERROR] Config not found: {path}")
-        raise SystemExit(1)
-    with path.open(encoding="utf-8") as f:
-        config: dict[str, Any] = yaml.safe_load(f)
-    return config
 
 
 def selectable_settings() -> list[str]:
@@ -103,7 +106,7 @@ def _role_label(role: str) -> str:
 class SessionSettings:
     auto_mode: bool
     username: str
-    game_cfg: dict[str, Any]
+    game_cfg: GameConfig
     max_chapters: int
     max_turns: int
     save_every: int
@@ -112,13 +115,13 @@ class SessionSettings:
     style: str
     burn_setting: str
     scenario_name: str
-    scenario: dict[str, Any] | None
+    scenario: Scenario | None
     inject_turn: int
     log_file: Path
     print_full: bool
     print_rolls: bool
     do_invariants: bool
-    judge_cfg: dict[str, Any] | None
+    judge_cfg: JudgeConfig | None
     succession_enabled: bool
     full_debug: bool
 
@@ -173,60 +176,59 @@ class _Played:
 SESSION_ENDINGS = frozenset({"game_over", "engine_error"})
 
 
-def session_settings(bot_cfg: dict[str, Any], *, auto_override: bool, turns_override: int | None) -> SessionSettings:
-    session_cfg, behavior, log_cfg = bot_cfg["session"], bot_cfg["bot_behavior"], bot_cfg["logging"]
-    style = behavior["style"] or _random.choice(available_styles())
-    scenario_name, scenario = _scenario_spec(bot_cfg)
-    setting_id = _setting_of(bot_cfg["game"], scenario)
+def session_settings(bot_cfg: ElviraConfig, *, auto_override: bool, turns_override: int | None) -> SessionSettings:
+    session_cfg, behavior, log_cfg = bot_cfg.session, bot_cfg.bot_behavior, bot_cfg.logging
+    style = behavior.style or _random.choice(available_styles())
+    scenario_name = session_cfg.scenario
+    scenario = bot_cfg.scenarios[scenario_name] if scenario_name else None
+    setting_id = _setting_of(bot_cfg.game, scenario)
     timestamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
     return SessionSettings(
-        auto_mode=auto_override or bot_cfg["auto_mode"],
-        username=bot_cfg["username"],
-        game_cfg={**bot_cfg["game"], "setting_id": setting_id},
-        max_chapters=session_cfg["max_chapters"],
-        max_turns=turns_override or session_cfg["max_turns"],
-        save_every=session_cfg["save_every_n_turns"],
-        save_out=session_cfg["save_name_output"],
-        clean_before=session_cfg["clean_before_run"],
+        auto_mode=auto_override or bot_cfg.auto_mode,
+        username=bot_cfg.username,
+        game_cfg=replace(bot_cfg.game, setting_id=setting_id),
+        max_chapters=session_cfg.max_chapters,
+        max_turns=turns_override or session_cfg.max_turns,
+        save_every=session_cfg.save_every_n_turns,
+        save_out=session_cfg.save_name_output,
+        clean_before=session_cfg.clean_before_run,
         style=style,
-        burn_setting=behavior["burn_momentum"],
+        burn_setting=behavior.burn_momentum,
         scenario_name=scenario_name,
         scenario=scenario,
-        inject_turn=session_cfg["inject_ai_failure_turn"],
-        log_file=_log_stem(Path(log_cfg["log_file"]), setting_id, style, scenario_name, timestamp),
-        print_full=log_cfg["print_full_narration"],
-        print_rolls=log_cfg["print_roll_details"],
-        do_invariants=log_cfg["assert_state_invariants"],
-        judge_cfg=bot_cfg["judge"] if bot_cfg["judge"]["enabled"] else None,
-        succession_enabled=session_cfg["succession_on_game_over"],
-        full_debug=log_cfg["full_debug_log"],
+        inject_turn=session_cfg.inject_ai_failure_turn,
+        log_file=_log_stem(Path(log_cfg.log_file), setting_id, style, scenario_name, timestamp),
+        print_full=log_cfg.print_full_narration,
+        print_rolls=log_cfg.print_roll_details,
+        do_invariants=log_cfg.assert_state_invariants,
+        judge_cfg=bot_cfg.judge if bot_cfg.judge.enabled else None,
+        succession_enabled=session_cfg.succession_on_game_over,
+        full_debug=log_cfg.full_debug_log,
     )
 
 
-def new_session_log(bot_cfg: dict[str, Any], settings: SessionSettings) -> SessionLog:
+def new_session_log(bot_cfg: ElviraConfig, settings: SessionSettings) -> SessionLog:
     return SessionLog(
-        config={
-            **bot_cfg,
-            "game": settings.game_cfg,
-            "bot_behavior": {**bot_cfg["bot_behavior"], "style": settings.style},
-        },
+        config=replace(
+            bot_cfg, game=settings.game_cfg, bot_behavior=replace(bot_cfg.bot_behavior, style=settings.style)
+        ),
         engine_version=VERSION,
         style=settings.style,
     )
 
 
-def run_session(bot_cfg: dict[str, Any], *, auto_override: bool, turns_override: int | None) -> SessionLog:
+def run_session(bot_cfg: ElviraConfig, *, auto_override: bool, turns_override: int | None) -> SessionLog:
     install_answers(ironsworn)
     settings = session_settings(bot_cfg, auto_override=auto_override, turns_override=turns_override)
     coverage = Coverage()
-    events = _EventCapture(bot_cfg["logging"]["event_prefixes"])
+    events = _EventCapture(bot_cfg.logging.event_prefixes)
     logging.getLogger("rpg_engine").addHandler(events)
 
     check_startup()
-    configure_bot(bot_cfg["ai"])
+    configure_bot(bot_cfg.ai)
     provider = TokenMeter(get_provider())
     create_user(settings.username)
-    if settings.clean_before and not settings.game_cfg["load_existing"]:
+    if settings.clean_before and not settings.game_cfg.load_existing:
         delete_save(settings.username, settings.save_out)
     persona = get_persona(settings.style)
 
@@ -259,7 +261,7 @@ def run_session(bot_cfg: dict[str, Any], *, auto_override: bool, turns_override:
 
 def _print_banner(settings: SessionSettings) -> None:
     say(f"\n{SEPARATOR}")
-    say(f"  Straightjacket — Elvira Test Bot — {settings.game_cfg['setting_id']}, {settings.style}")
+    say(f"  Straightjacket — Elvira Test Bot — {settings.game_cfg.setting_id}, {settings.style}")
     say(
         f"  Auto: {'YES' if settings.auto_mode else 'NO'} | Turns/ch: {settings.max_turns} | "
         f"Chapters: {settings.max_chapters} | Lang: {narration_language()}"
@@ -282,7 +284,7 @@ def _narrated(narration: str) -> ChatMessage:
 
 def _continue_by_succession(run: _Run) -> bool:
     run.game, narration = _play_succession(run.provider, run.game, run.settings.game_cfg, run.slog, run.coverage)
-    if "error" in run.slog.succession:
+    if narration is None:
         return False
     run.narration = narration
     run.chat_messages.append(_narrated(narration))
@@ -327,7 +329,7 @@ def _play_chapter_turns(run: _Run) -> str:
 
 
 def _succession_due(run: _Run) -> bool:
-    return run.game.game_over and run.settings.succession_enabled and not run.slog.succession
+    return run.game.game_over and run.settings.succession_enabled and run.slog.succession is None
 
 
 def _play_next_turn(run: _Run, prev_action: str) -> tuple[TurnRecord, bool]:
@@ -374,13 +376,13 @@ def decide_burn(settings: SessionSettings, game: GameState, current: str, upgrad
         return False
 
 
-def burn_stats(slog: SessionLog) -> dict[str, int]:
+def burn_stats(slog: SessionLog) -> BurnStats:
     offered = [t for t in slog.turns if t.burn_offered]
-    return {
-        "offered": len(offered),
-        "taken": sum(1 for t in offered if t.burn_taken),
-        "failed": sum(1 for t in offered if t.burn_error),
-    }
+    return BurnStats(
+        offered=len(offered),
+        taken=sum(1 for t in offered if t.burn_taken),
+        failed=sum(1 for t in offered if t.burn_error),
+    )
 
 
 def _finish(run: _Run) -> None:
@@ -391,15 +393,15 @@ def _finish(run: _Run) -> None:
         if slog.ended_reason != "unknown"
         else (slog.chapters[-1].ended_reason if slog.chapters else "complete")
     )
-    slog.character = {"name": game.player_name, "concept": game.character_concept, "setting": game.setting_id}
+    slog.character = CharacterRecord(name=game.player_name, concept=game.character_concept, setting=game.setting_id)
     slog.quality_summary = _aggregate_quality_stats(slog)
-    slog.token_summary = aggregate_token_stats(slog)
-    slog.burn_stats = burn_stats(slog)
+    slog.token_summary = aggregate_token_stats(slog.turns)
+    burns = slog.burn_stats = burn_stats(slog)
 
     print_summary(slog, game)
     _save_and_verify(game, s.username, run.chat_messages, s.save_out, slog=slog, coverage=coverage)
-    coverage.hit("burn_offered", slog.burn_stats["offered"])
-    coverage.hit("burn_taken", slog.burn_stats["taken"])
+    coverage.hit("burn_offered", burns.offered)
+    coverage.hit("burn_taken", burns.taken)
     coverage.hit("correction", len(slog.correction_tests))
     coverage.hit("chapter_transition", max(0, len(slog.chapters) - 1))
     if any(ch.ended_reason == "game_over" for ch in slog.chapters):
@@ -427,10 +429,10 @@ def write_logs(slog: SessionLog, coverage: Coverage, settings: SessionSettings) 
 
 
 def _setup_game(
-    provider: AIProvider, username: str, game_cfg: dict[str, Any], *, auto_mode: bool
+    provider: AIProvider, username: str, game_cfg: GameConfig, *, auto_mode: bool
 ) -> tuple[GameState, str, list[ChatMessage]]:
-    if not auto_mode and game_cfg["load_existing"]:
-        save_name = game_cfg["save_name"]
+    if not auto_mode and game_cfg.load_existing:
+        save_name = game_cfg.save_name
         game, chat_messages = load_game(username, save_name)
         if not game:
             missing = f"Save '{save_name}' not found for user '{username}'"
@@ -441,7 +443,7 @@ def _setup_game(
         )
         return game, narration, chat_messages
 
-    creation_data = roll_character(game_cfg["setting_id"], game_cfg)
+    creation_data = roll_character(game_cfg.setting_id, game_cfg)
 
     try:
         game, narration = start_new_game(provider, creation_data)
@@ -542,7 +544,7 @@ def _record_played_turn(run: _Run, turn: int, action: str, played: _Played) -> T
 
     rec.revelation = revelation_in(run.provider.narrator_prompt)
     if s.judge_cfg:
-        rec.judge = judge_turn(
+        judged = judge_turn(
             s.judge_cfg,
             game,
             action,
@@ -554,7 +556,12 @@ def _record_played_turn(run: _Run, turn: int, action: str, played: _Played) -> T
             revelation=rec.revelation,
             consequences=consequences_in(run.provider.narrator_prompt),
         )
-        _print_audit(rec.judge)
+        if isinstance(judged, Verdict):
+            rec.judge = judged
+            say(f"  [AUDIT] {judged.overall}/10: {judged.weakness}")
+        else:
+            rec.judge_error = judged
+            say(f"  [AUDIT] no verdict: {judged}")
     run.narration = narration
     return rec
 
@@ -609,15 +616,10 @@ def check_turn(
         rec.violations = violations
 
 
-def _scenario_spec(bot_cfg: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
-    name = bot_cfg["session"]["scenario"]
-    return name, (bot_cfg["scenarios"][name] if name else None)
-
-
-def _setting_of(game_cfg: dict[str, Any], scenario: dict[str, Any] | None) -> str:
-    if scenario is not None and "setting" in scenario:
-        return str(scenario["setting"])
-    return str(game_cfg["setting_id"]) or _random.choice(selectable_settings())
+def _setting_of(game_cfg: GameConfig, scenario: Scenario | None) -> str:
+    if scenario is not None and scenario.setting is not None:
+        return scenario.setting
+    return game_cfg.setting_id or _random.choice(selectable_settings())
 
 
 def _log_stem(base: Path, setting_id: str, style: str, scenario_name: str, timestamp: str) -> Path:
@@ -625,27 +627,26 @@ def _log_stem(base: Path, setting_id: str, style: str, scenario_name: str, times
     return base.with_stem("_".join(parts))
 
 
-def _apply_scenario(game: GameState, name: str, spec: dict[str, Any] | None, slog: SessionLog) -> None:
+def _apply_scenario(game: GameState, name: str, spec: Scenario | None, slog: SessionLog) -> None:
     if spec is None:
         return
     notes = prepare_scenario(game, spec)
-    slog.scenario = {"name": name, "prepared": notes, "expect": list(spec["expect"])}
+    slog.scenario = ScenarioRecord(name=name, prepared=notes, expect=list(spec.expect), reached=[], missed=[])
     say(f"  [SCENARIO] {name}: {'; '.join(notes) or 'nothing to prepare'}")
 
 
-def _directive(spec: dict[str, Any] | None, coverage: Coverage, turn: int, max_turns: int) -> str | None:
-    if spec is not None and "directive" in spec:
-        directives: list[str] = spec["directive"]
-        return directives[min(turn, len(directives)) - 1]
+def _directive(spec: Scenario | None, coverage: Coverage, turn: int, max_turns: int) -> str | None:
+    if spec is not None and spec.directive is not None:
+        return spec.directive[min(turn, len(spec.directive)) - 1]
     return coverage.steer(turn, max_turns)
 
 
 def _finish_scenario(slog: SessionLog, coverage: Coverage) -> None:
-    if not slog.scenario:
+    if slog.scenario is None:
         return
     exercised = set(coverage.exercised())
-    slog.scenario["reached"] = [t for t in slog.scenario["expect"] if t in exercised]
-    slog.scenario["missed"] = [t for t in slog.scenario["expect"] if t not in exercised]
+    slog.scenario.reached = [t for t in slog.scenario.expect if t in exercised]
+    slog.scenario.missed = [t for t in slog.scenario.expect if t not in exercised]
 
 
 def _restore(game: GameState, snapshot: TurnSnapshot, last_snapshot: TurnSnapshot | None) -> None:
@@ -655,7 +656,7 @@ def _restore(game: GameState, snapshot: TurnSnapshot, last_snapshot: TurnSnapsho
 
 def _check_rollback(
     game: GameState,
-    before_state: dict[str, Any],
+    before_state: dict[str, object],
     turn: int,
     error: AIUnavailableError,
     *,
@@ -686,13 +687,6 @@ def _record_stream(
         coverage.hit("stream_complete")
         if not rec.stream_matches:
             slog.stream_issues.append(f"Turn {rec.turn}: streamed text differs from the final narration")
-
-
-def _print_audit(verdict: dict[str, Any]) -> None:
-    if "overall" in verdict:
-        say(f"  [AUDIT] {verdict['overall']}/10: {verdict['weakness']}")
-    else:
-        say(f"  [AUDIT] no verdict: {verdict['error']}")
 
 
 class _EventCapture(logging.Handler):
@@ -745,18 +739,18 @@ def _save_and_verify(
 
 
 def _play_succession(
-    provider: AIProvider, game: GameState, game_cfg: dict[str, Any], slog: SessionLog, coverage: Coverage
-) -> tuple[GameState, str]:
+    provider: AIProvider, game: GameState, game_cfg: GameConfig, slog: SessionLog, coverage: Coverage
+) -> tuple[GameState, str | None]:
     coverage.hit("game_over")
     try:
         prepare_succession(game)
         creation_data = roll_character(game.setting_id, game_cfg)
         narration = start_succession_with_character(provider, game, creation_data)
     except Exception as e:
-        slog.succession = {"error": f"{type(e).__name__}: {e}"[:300]}
+        slog.succession = SuccessionRecord(new_character="", error=f"{type(e).__name__}: {e}"[:300])
         say(f"  [SUCCESSION] Failed: {e}")
-        return game, ""
-    slog.succession = {"new_character": game.player_name}
+        return game, None
+    slog.succession = SuccessionRecord(new_character=game.player_name, error="")
     coverage.hit("succession")
     say(f"  [SUCCESSION] Continuing as {game.player_name}")
     return game, narration
@@ -791,12 +785,9 @@ def _play_correction_turn(run: _Run, turn: int) -> TurnRecord:
             error=f"correction: {e}",
         )
         slog.correction_tests.append(
-            {
-                "turn": turn,
-                "correction": correction_text,
-                "success": False,
-                "error": str(e),
-            }
+            CorrectionTest(
+                turn=turn, correction=correction_text, success=False, error=str(e), violations=[], quality_issues=[]
+            )
         )
         return rec
 
@@ -829,13 +820,14 @@ def _play_correction_turn(run: _Run, turn: int) -> TurnRecord:
             slog.violations.append(v)
 
     slog.correction_tests.append(
-        {
-            "turn": turn,
-            "correction": correction_text,
-            "success": True,
-            "violations": violations,
-            "quality_issues": quality_issues,
-        }
+        CorrectionTest(
+            turn=turn,
+            correction=correction_text,
+            success=True,
+            error="",
+            violations=violations,
+            quality_issues=quality_issues,
+        )
     )
     say("  [CORRECTION TEST] Completed successfully")
     run.narration = new_narration
@@ -938,48 +930,22 @@ def _log_story_blueprint(game: GameState, slog: SessionLog) -> None:
     bp = game.narrative.story_blueprint
     if not bp:
         return
-    slog.story_blueprint = {
-        "central_conflict": bp.central_conflict,
-        "thematic_thread": bp.thematic_thread,
-        "acts": [a.to_dict() for a in bp.acts],
-    }
+    slog.story_blueprint = BlueprintRecord(
+        central_conflict=bp.central_conflict, thematic_thread=bp.thematic_thread, acts=[replace(a) for a in bp.acts]
+    )
 
 
-def _aggregate_quality_stats(slog: SessionLog) -> dict[str, Any]:
+def _aggregate_quality_stats(slog: SessionLog) -> QualitySummary:
     quality_counts: dict[str, int] = {}
     for issue in slog.narration_quality_issues:
         parts = issue.split(": ", 1)
         issue_type = parts[1].split(":")[0] if len(parts) > 1 else issue
         quality_counts[issue_type] = quality_counts.get(issue_type, 0) + 1
-    return {
-        "narration_quality_total": len(slog.narration_quality_issues),
-        "spatial_issues_total": len(slog.spatial_issues),
-        "chapter_continuity_total": len(slog.chapter_continuity_issues),
-        "correction_tests_total": len(slog.correction_tests),
-        "correction_tests_failed": sum(1 for c in slog.correction_tests if not c.get("success")),
-        "top_quality_issues": sorted(quality_counts.items(), key=lambda x: -x[1])[:10],
-    }
-
-
-def aggregate_token_stats(slog: SessionLog) -> dict[str, Any]:
-    by_role: dict[str, dict[str, int]] = {}
-    total_input = 0
-    total_output = 0
-    for t in slog.turns:
-        for entry in t.token_usage:
-            role = str(entry["role"])
-            inp = int(entry["input"])
-            out = int(entry["output"])
-            if role not in by_role:
-                by_role[role] = {"calls": 0, "input": 0, "output": 0}
-            by_role[role]["calls"] += 1
-            by_role[role]["input"] += inp
-            by_role[role]["output"] += out
-            total_input += inp
-            total_output += out
-    return {
-        "total_input": total_input,
-        "total_output": total_output,
-        "total": total_input + total_output,
-        "by_role": by_role,
-    }
+    return QualitySummary(
+        narration_quality_total=len(slog.narration_quality_issues),
+        spatial_issues_total=len(slog.spatial_issues),
+        chapter_continuity_total=len(slog.chapter_continuity_issues),
+        correction_tests_total=len(slog.correction_tests),
+        correction_tests_failed=sum(1 for c in slog.correction_tests if not c.success),
+        top_quality_issues=sorted(quality_counts.items(), key=lambda x: -x[1])[:10],
+    )

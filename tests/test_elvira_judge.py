@@ -7,6 +7,10 @@ from tests._helpers import make_game_state, make_memory, make_npc
 from tests._mocks import ScriptedProvider
 from tests.elvira.elvira_bot import judge
 from tests.elvira.elvira_bot.ai_helpers import _p
+from tests.elvira.elvira_bot.config import JudgeConfig
+from tests.elvira.elvira_bot.models import Verdict
+
+_JUDGE = JudgeConfig(enabled=True, max_tokens=200, extra_body={})
 
 VERDICT = (
     '{"result_integrity": 5, "prompt_elements": 5, "npc_voice": 5,'
@@ -57,7 +61,7 @@ def test_the_judge_sees_the_move_text_the_previous_narration_and_what_is_establi
 ) -> None:
     seen = _judge_with_capture(monkeypatch)
     verdict = judge.judge_turn(
-        {"max_tokens": 200, "extra_body": {}},
+        _JUDGE,
         _game(),
         "I search the ruined chapel for tracks.",
         "The mud gives you nothing.",
@@ -68,8 +72,9 @@ def test_the_judge_sees_the_move_text_the_previous_narration_and_what_is_establi
         revelation="",
         consequences=[],
     )
-    assert verdict["overall"] == 9
-    assert "revelation_conveyed" not in verdict
+    assert isinstance(verdict, Verdict)
+    assert verdict.overall == 9
+    assert verdict.revelation_conveyed is None
     user = seen[0].messages[0]["content"]
     assert "unwelcome truth that undermines your quest" in user
     assert "(id:" not in user
@@ -83,7 +88,7 @@ def test_the_judge_sees_the_move_text_the_previous_narration_and_what_is_establi
 def test_the_judge_marks_a_dialog_turn_as_having_no_move(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = _judge_with_capture(monkeypatch)
     judge.judge_turn(
-        {"max_tokens": 200, "extra_body": {}},
+        _JUDGE,
         _game(),
         "I ask Mira about the fire.",
         "She shrugs.",
@@ -103,7 +108,7 @@ def test_the_judge_marks_a_dialog_turn_as_having_no_move(monkeypatch: pytest.Mon
 def test_the_judge_names_a_move_without_a_roll(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = _judge_with_capture(monkeypatch)
     judge.judge_turn(
-        {"max_tokens": 200, "extra_body": {}},
+        _JUDGE,
         _game(),
         "With the map read, the way is clear.",
         "The lines on the vellum finally make sense.",
@@ -130,7 +135,7 @@ def test_the_judge_sees_the_revelation_the_narrator_was_given_and_says_whether_i
     assert not judge.revelation_in("<scene>\n</scene>")
 
     verdict = judge.judge_turn(
-        {"max_tokens": 200, "extra_body": {}},
+        _JUDGE,
         _game(),
         "I ask Mira.",
         "She hesitates.",
@@ -141,7 +146,8 @@ def test_the_judge_sees_the_revelation_the_narrator_was_given_and_says_whether_i
         revelation=revelation,
         consequences=[],
     )
-    assert verdict["revelation_conveyed"] is True
+    assert isinstance(verdict, Verdict)
+    assert verdict.revelation_conveyed is True
     assert "The harbourmaster sold the maps." in seen[0].messages[0]["content"]
 
 
@@ -154,7 +160,7 @@ def test_the_judge_sees_the_consequences_the_narrator_was_told_to_show(monkeypat
     consequences = judge.consequences_in(prompt)
     assert consequences == ["They agree, but on a condition Talan & kin will have to meet.", "momentum +1"]
     judge.judge_turn(
-        {"max_tokens": 200, "extra_body": {}},
+        _JUDGE,
         _game(),
         "I press Mira for the truth.",
         "She names her price.",

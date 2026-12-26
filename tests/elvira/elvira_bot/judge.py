@@ -3,19 +3,22 @@ from __future__ import annotations
 import html
 import json
 import re
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from straightjacket.engine.ai.provider_base import AICallSpec
 from straightjacket.engine.ruleset.moves import get_moves, outcome_text
+from straightjacket.engine.serialization import read_key
 from tests.elvira.elvira_bot.ai_helpers import ELVIRA_ROLE, _p, bot_model, bot_provider
 from tests.elvira.elvira_bot.coverage import unrolled_kind
+from tests.elvira.elvira_bot.models import Verdict
 
 if TYPE_CHECKING:
     from straightjacket.engine.models import GameState
+    from tests.elvira.elvira_bot.config import JudgeConfig
 
 CRITERIA = ("result_integrity", "prompt_elements", "npc_voice", "player_agency", "restraint", "prose")
 
-JUDGE_SCHEMA: dict[str, Any] = {
+JUDGE_SCHEMA: dict[str, object] = {
     "title": "narration_audit",
     "type": "object",
     "additionalProperties": False,
@@ -53,7 +56,7 @@ def _move_outcome(game: GameState, move_id: str, result: str) -> tuple[str, str]
 
 
 def judge_turn(
-    judge_cfg: dict[str, Any],
+    judge_cfg: JudgeConfig,
     game: GameState,
     action: str,
     narration: str,
@@ -64,7 +67,7 @@ def judge_turn(
     move_id: str,
     revelation: str,
     consequences: list[str],
-) -> dict[str, Any]:
+) -> Verdict | str:
     scene = game.narrative.scene_count
     npcs = "\n".join(
         f"- {n.name} ({n.disposition}): {n.description or _p('judge_none_description')}"
@@ -95,11 +98,11 @@ def judge_turn(
         system=_p("judge_system"),
         messages=[{"role": "user", "content": user}],
         sampling={
-            "max_tokens": judge_cfg["max_tokens"],
+            "max_tokens": judge_cfg.max_tokens,
             "max_retries": 0,
             "temperature": None,
             "top_p": None,
-            "extra_body": dict(judge_cfg["extra_body"]),
+            "extra_body": dict(judge_cfg.extra_body),
         },
         json_schema=JUDGE_SCHEMA,
         tools=None,
@@ -107,12 +110,12 @@ def judge_turn(
         cached_system_prefix="",
     )
     try:
-        verdict: dict[str, Any] = json.loads(bot_provider().create_message(spec).content)
+        answer = json.loads(bot_provider().create_message(spec).content)
+        return Verdict(
+            scores={c: read_key(answer, c, int, "verdict") for c in CRITERIA},
+            overall=read_key(answer, "overall", int, "verdict"),
+            weakness=read_key(answer, "weakness", str, "verdict"),
+            revelation_conveyed=read_key(answer, "revelation_conveyed", bool, "verdict") if revelation else None,
+        )
     except Exception as e:
-        return {"error": f"{type(e).__name__}: {e}"[:200]}
-    scored = all(isinstance(verdict.get(key), int) for key in (*CRITERIA, "overall"))
-    if not scored or not isinstance(verdict.get("revelation_conveyed"), bool):
-        return {"error": f"incomplete verdict: {sorted(verdict)}"}
-    if not revelation:
-        del verdict["revelation_conveyed"]
-    return verdict
+        return f"{type(e).__name__}: {e}"[:200]

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import yaml
 
@@ -9,32 +10,41 @@ from straightjacket.engine.ai.api_client import provider_named
 from straightjacket.engine.ai.provider_base import AICallSpec, post_process_response
 from straightjacket.engine.ruleset.meters import max_momentum, momentum
 from straightjacket.engine.ruleset.progress import filled_boxes
+from straightjacket.engine.serialization import shaped
 from straightjacket.engine.story_state import get_current_act
 
 if TYPE_CHECKING:
     from straightjacket.engine.ai.provider_base import AIProvider
     from straightjacket.engine.models import GameState
+    from tests.elvira.elvira_bot.config import BotAI
 
 _HERE = Path(__file__).resolve().parent.parent
 _PROMPTS_PATH = _HERE / "elvira_prompts.yaml"
 
 ELVIRA_ROLE = "elvira"
 
-_cache: dict[Path, dict[str, Any]] = {}
-_bot: dict[str, Any] = {}
+
+@dataclass(frozen=True)
+class _Bot:
+    provider: AIProvider
+    ai: BotAI
 
 
-def _load_prompts() -> dict[str, Any]:
+_cache: dict[Path, dict[str, object]] = {}
+_bot: list[_Bot] = []
+
+
+def _load_prompts() -> dict[str, object]:
     if _PROMPTS_PATH not in _cache:
         if not _PROMPTS_PATH.exists():
             msg = f"Elvira prompts not found: {_PROMPTS_PATH}"
             raise FileNotFoundError(msg)
         with _PROMPTS_PATH.open(encoding="utf-8") as f:
-            _cache[_PROMPTS_PATH] = yaml.safe_load(f)
+            _cache[_PROMPTS_PATH] = shaped(yaml.safe_load(f), dict, f"{_PROMPTS_PATH.name}: expected dict")
     return _cache[_PROMPTS_PATH]
 
 
-def _p(key: str, **kwargs: Any) -> str:
+def _p(key: str, **kwargs: object) -> str:
     prompts = _load_prompts()
     template = prompts[key]
     if not isinstance(template, str):
@@ -43,28 +53,20 @@ def _p(key: str, **kwargs: Any) -> str:
     return template.format(**kwargs) if kwargs else template
 
 
-def configure_bot(ai_cfg: dict[str, Any]) -> None:
-    _bot.clear()
-    _bot.update(
-        provider=provider_named(ai_cfg["provider"]),
-        label=f"{ai_cfg['provider']}/{ai_cfg['model']}",
-        model=ai_cfg["model"],
-        temperature=None if ai_cfg["temperature"] is None else float(ai_cfg["temperature"]),
-        extra_body=dict(ai_cfg["extra_body"]),
-    )
+def configure_bot(ai_cfg: BotAI) -> None:
+    _bot[:] = [_Bot(provider=provider_named(ai_cfg.provider), ai=ai_cfg)]
 
 
 def bot_label() -> str:
-    return str(_bot["label"])
+    return f"{_bot[0].ai.provider}/{_bot[0].ai.model}"
 
 
 def bot_model() -> str:
-    return str(_bot["model"])
+    return _bot[0].ai.model
 
 
 def bot_provider() -> AIProvider:
-    provider: AIProvider = _bot["provider"]
-    return provider
+    return _bot[0].provider
 
 
 def available_styles() -> list[str]:
@@ -72,14 +74,11 @@ def available_styles() -> list[str]:
 
 
 def get_persona(style: str) -> str:
-    prompts = _load_prompts()
     key = f"style_{style}"
-    if key not in prompts:
-        valid = sorted(k.removeprefix("style_") for k in prompts if k.startswith("style_"))
-        msg = f"Unknown Elvira style '{style}'. Valid styles: {', '.join(valid)}"
+    if key not in _load_prompts():
+        msg = f"Unknown Elvira style '{style}'. Valid styles: {', '.join(available_styles())}"
         raise KeyError(msg)
-    persona: str = prompts[key]
-    return persona
+    return _p(key)
 
 
 def ask_bot(system: str, user: str, max_tokens: int = 300) -> str:
@@ -90,9 +89,9 @@ def ask_bot(system: str, user: str, max_tokens: int = 300) -> str:
         sampling={
             "max_tokens": max_tokens,
             "max_retries": 0,
-            "temperature": _bot["temperature"],
+            "temperature": _bot[0].ai.temperature,
             "top_p": None,
-            "extra_body": dict(_bot["extra_body"]),
+            "extra_body": dict(_bot[0].ai.extra_body),
         },
         json_schema=None,
         tools=None,
@@ -109,7 +108,9 @@ def _resolve_turn_directive(turn: int, directive_key: str | None = None) -> tupl
     if not isinstance(rotation, list) or not rotation:
         msg = "Elvira prompt 'bot_turn_rotation' must be a non-empty list"
         raise ValueError(msg)
-    directive_key = directive_key or rotation[(turn - 1) % len(rotation)]
+    directive_key = directive_key or shaped(
+        rotation[(turn - 1) % len(rotation)], str, "bot_turn_rotation: expected text"
+    )
     full = _p(directive_key)
     short = full.split(" — ")[0]
     return full, short

@@ -1,7 +1,7 @@
 import argparse
-import copy
 import os
 import sys
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from unittest import mock
@@ -14,6 +14,7 @@ os.environ.setdefault("STRAIGHTJACKET_USERS_DIR", str(_ROOT / "tests" / "elvira"
 from straightjacket.engine.ai.api_client import get_provider
 from tests.elvira import elvira
 from tests.elvira.elvira_bot import runner
+from tests.elvira.elvira_bot.config import load_config
 from tests.elvira.elvira_bot.console import say, show_on_console
 from tests.model_compare.calls import RecordingProvider
 from tests.model_compare.judging import write_packets, write_summary
@@ -27,11 +28,11 @@ def _recorded(path: Path, source: str) -> RecordingProvider:
 
 def capture(run_dir: Path, settings: CompareSettings) -> None:
     run_dir.mkdir(parents=True)
-    bot_cfg = runner.load_config(elvira.DEFAULT_CONFIG)
+    bot_cfg = load_config(elvira.DEFAULT_CONFIG)
     for source in settings.sources:
-        run_cfg = elvira.scenario_cfg(bot_cfg, source.scenario) if source.scenario else copy.deepcopy(bot_cfg)
+        run_cfg = elvira.scenario_cfg(bot_cfg, source.scenario) if source.scenario else bot_cfg
         if source.style:
-            run_cfg["bot_behavior"]["style"] = source.style
+            run_cfg = replace(run_cfg, bot_behavior=replace(run_cfg.bot_behavior, style=source.style))
         with mock.patch.object(runner, "get_provider", partial(_recorded, run_dir / CALLS, source.name)):
             runner.run_session(run_cfg, auto_override=True, turns_override=source.turns)
 
