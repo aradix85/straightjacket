@@ -23,9 +23,7 @@ The roadmap stays short. A later step is a sketch: its aim, its substeps where t
 
 The one list of what only the user decides (CLAUDE.md, What a session asks before it builds). A question goes here the moment a step meets it, with what the session advises, and the substeps that wait for it name it. A session puts to the user, at its start and at most five at a time, the questions NEXT STEP and the step after it wait for and those the order of the steps hangs on. An answer goes to Decisions and the question leaves; its number is not used again.
 
-**To ask now:**
-
-- **Q33 — How hard the character hits** (9ag.4). In classic a character with a sword, an axe, a spear, or a bow inflicts 2 harm; the engine always counts 1, since it does not track the weapon (the user's choice, 2026-10). Now that foes will hit by their rank, the character would hit at half strength and be hit in full. Advice: both by the book, the Brain saying whether the character fights with a real weapon.
+**To ask now:** nothing. Steps 9ad, 9ah, 9af, and 9ag wait for no answer; Q29, for step 18, is the first that comes near.
 
 **To ask when their step comes near:**
 
@@ -37,7 +35,7 @@ The one list of what only the user decides (CLAUDE.md, What a session asks befor
 - **Q11 — The opening** (10b). An incident starts the story: Starforged has a table for it, Sundered Isles four tables it suggests, and classic the quest starters of its truths, regions, and foes; the player picks or rolls. Advice: roll three and let the player choose at creation; the rest of the start the engine rolls.
 - **Q12 — How a chapter ends** (32b). The Adventure Crafter ends an adventure when its main plotline is resolved, and Starforged's book starts a new chapter after a cliffhanger or a resolved thread; neither counts scenes. Advice: follow it, and ask the player before the chapter closes.
 - **Q14 — A tool for setting authors** (36). Nobody but the maintainer's sessions makes settings. Advice: drop the step.
-- **Q15 — The ruleset that is not Ironsworn** (37): which system, and with which setting. The user has none in mind, thinks of Cyberpunk, and wants to see which games have a book for solo play (2026-12-27). Read online that day: Cyberpunk RED has one, Single Player Mode (2025), but its publisher lets an app hold no more than a summary of its material, and only for free (https://rtalsoriangames.com/homebrew-content-policy/). Cities Without Number, cyberpunk too, gives the text of its rules away under CC0 (https://www.drivethrurpg.com/en/product/452790/cities-without-number-system-reference-document), and Mythic and the Crafters are its solo book. Advice: that one, and until then a made-up ruleset with other dice than Ironsworn's (9ai).
+- **Q15 — The ruleset that is not Ironsworn** (37): which system, and with which setting. The user has none in mind, thinks of Cyberpunk, and wants to see which games have a book for solo play (2026-12-27). Read online that day: Cyberpunk RED has one, Single Player Mode (2025), but its publisher lets an app hold no more than a summary of its material, and only for free (https://rtalsoriangames.com/homebrew-content-policy/). Cities Without Number, cyberpunk too, gives the text of its rules away under CC0 (https://www.drivethrurpg.com/en/product/452790/cities-without-number-system-reference-document), and Mythic and the Crafters are its solo book. Advice: that one. Asked when all the steps before 37 are done (Decisions, Other systems later).
 - **Q17 — A connection that fails the test** (9t.2). On a miss, Starforged's Test Your Relationship lets the player lose the connection or swear a vow to prove their loyalty. Advice: ask the player.
 - **Q18 — What becomes of the player's wishes** (9u.4). Advice: they go on Mythic's list of threads, so that they come up by chance and more often the longer they matter, not at a set moment.
 - **Q19 — When something crosses the player's path** (10.2). Advice: on arriving somewhere new and on a miss while travelling, at odds that rise with danger, never twice in a row.
@@ -80,7 +78,7 @@ The one list of what only the user decides (CLAUDE.md, What a session asks befor
 
 **The vow a character starts with (2026-12-27).** The user's choice, by the books: the background vow is epic, a lifelong aim that hardly moves, and in classic extreme or epic as the player picks. A second, smaller vow starts the story, sworn with a roll after the incident that sets it off, since the epic one alone would make a new game feel stuck. The answer named Starforged and Sundered Isles; classic's text, read after it, says the same (`docs/classic.md`: A5), so it holds there too.
 
-**A foe hits by their rank (2026-12-27).** The user's choice, by the books, knowing that fights become harder: 1 to 5 in classic, and 1, 2, 2, 3, 3 in Starforged and Sundered Isles, from troublesome to epic. Outside a fight a price stays 1, as Starforged advises who plays alone to start light.
+**A foe hits by their rank (2026-12-27).** The user's choice, by the books, knowing that fights become harder: 1 to 5 in classic, and 1, 2, 2, 3, 3 in Starforged and Sundered Isles, from troublesome to epic. Outside a fight a price stays 1, as Starforged advises who plays alone to start light. In classic the character hits by the book as well, the user's choice in place of the 1 harm chosen in October: 2 harm with a deadly weapon, such as a sword, an axe, a spear, or a bow, and 1 without, the Brain saying which the character fights with.
 
 **What an asset asks before it is taken (2026-12-27).** The user's choice, in every setting as Starforged's book has it. A deed in play ("Once you Forsake Your Vow...") bars the asset until it has happened, at creation always, but for classic's assets that ask for a bond, which a bond marked at the start meets, as its text says (`docs/classic.md`: 18.4). A thing the character has ("If you wield a bow...") does not bar it, and becomes a condition of the ability's clause (18.2b). The companions' line of flavour asks nothing.
 
@@ -107,7 +105,7 @@ The one list of what only the user decides (CLAUDE.md, What a session asks befor
 
 **Tone (9h).** The player picks a tone at character creation, preset to the setting's `default_tone`; it is the narrator's tone authority. Since 9i it no longer picks a chapter's structure.
 
-**Other systems later (9i, 2026-12-27).** The user sees the project as a system to be built, on which other RPGs can run too, with Mythic and the Crafters staying as the layer above, so that the engine and not the AI decides whatever system is played. What a step builds above the ruleset speaks the game master's words (an action's outcome, not Ironsworn's hit and miss). The split is proven in three steps, not at the end alone: 9ah keeps what is bound to Ironsworn from growing, 9ai plays a turn with a made-up ruleset before the world and its people are built on the turn, and 37 brings a real one.
+**Other systems later (9i, 2026-12-27).** The user sees the project as a system to be built, on which other RPGs can run too, with Mythic and the Crafters staying as the layer above, so that the engine and not the AI decides whatever system is played. What a step builds above the ruleset speaks the game master's words (an action's outcome, not Ironsworn's hit and miss). This game is finished first: no whole new system is added before every other step is done, but the engine is made as fit for one as it can be on the way (the user's choice, 2026-12-27). So 9ah keeps what is bound to Ironsworn from growing, 9ai moves it behind questions before the world and its people are built on the turn, with a made-up ruleset that lives in the tests alone, and 37, the last step, brings a real one.
 
 **Each ruleset by its own books (9j).** The user's choice: the systems stay apart, so that another one can take a ruleset's place later, and a ruleset's rules come from its own books and their expansions, not from another ruleset's. Threats with a menace track are Delve's, an expansion of classic, so classic advances them by Delve's Advance a Threat; Starforged and Sundered Isles, whose books keep their dangers on campaign clocks, play threats by step 9v. A rule a ruleset lacks, such as a connection's aid (`connection_aid`) or a forsaken vow's cost (`cost_by_rank`), is set per ruleset in its yaml.
 
@@ -205,12 +203,12 @@ Sketches, in the order of work. Step 18 is worked out already. The road in stage
 1. **What plays wrong today,** and a start and fights by the books: 9ad, 9ah, 9af, 9ag.
 2. **Every asset in play:** 18, 9w, 19, 20.
 3. **Story, moves, dangers, and the telling by their sources:** 32b, 9j, 9t, 9u, 9k, 9v.
-4. **The ground for what follows:** 9m, 9ae, 9ai, the last the proof that another system can take Ironsworn's place.
+4. **The ground for what follows:** 9m, 9ae, 9ai, the last making the engine fit for another system without adding one.
 5. **Places, the start of a campaign, and people:** 10 to 13c.
 6. **Factions and relationships:** 14a to 24.
 7. **Journeys, sites, and the sea:** 25 to 29.
 8. **Mythic's remaining tools:** 30 to 35.
-9. **Another system:** 36 and 37.
+9. **Another system,** once all of the above is done: 36 and 37.
 
 Steps 11b, 11c, 11d, and 14c take ideas from EdgeTales: reimplement them, do not port code, and credit EdgeTales in the CHANGELOG entry that lands each.
 
@@ -247,7 +245,7 @@ Definition of done: every asset and rank creation offers is one the book offers,
 - **9ag.1** Every move sets who is in control: one that is no combat move, a suffer move too, takes the character in control on a strong hit and into a bad spot otherwise, unless its text says more. In Starforged and Sundered Isles React Under Fire and Gain Ground then stand in for Face Danger and Secure an Advantage, which leave the offer in a fight; in classic Face Danger stays, and Secure an Advantage and End the Fight are offered in control only.
 - **9ag.2** A fight has more than one track: in Starforged and Sundered Isles one for each objective, in classic one for each foe or pack of foes, each with its name and rank; settling one goes on with the rest. Starforged's rank is formidable when nothing says otherwise, a step lower with good position or helpers, a step higher outmatched, which the Brain is told; a classic foe's rank is the foe's own.
 - **9ag.3** A character can run, surrender, or let an aim go. Starforged and Sundered Isles have Face Defeat, without a roll, which clears the objective and pays the price; in classic a hit on Face Danger as a flight, or on Compel for surrender or a truce, ends the fight. Today a fight can only be left by one roll, and one walked away from stays open.
-- **9ag.4** A foe's harm by their rank (Decisions, A foe hits by their rank; register "Pay the Price costs 1"), and with Q33's answer the character's own (register "Classic harm is always 1"). **Waits for:** Q33, for the second half only.
+- **9ag.4** A foe's harm by their rank (Decisions, A foe hits by their rank; register "Pay the Price costs 1"), and in classic the character's own by their weapon (register "Classic harm is always 1", which leaves). Both in one release, since either alone tips every fight.
 
 Definition of done: a fight with two tracks, one won and one fled, plays through the real path in a test for Starforged and for classic, and an Elvira run plays a fight.
 
@@ -508,9 +506,9 @@ The audit of principle 1 (AUDIT.md: one concern, one module) covered the four la
 - **9ae.4** `ai/` and the other files directly under `engine/`.
 - **9ae.5** The rest of `web/`, the top level, and `gamemaster/config_types.py`, which has passed 400 lines since; `ruleset/move_effects.py` stays whole, since a split would import in a circle (AUDIT.md). `tools/` waits for 11.0, which may remove it.
 
-### 9ai — A made-up ruleset plays a turn
+### 9ai — Fit for another system
 
-The proof, before the world and its people are built on the turn, that another system can take Ironsworn's place under Mythic and the Crafters (Decisions, Other systems later). It starts from the list of 9ah.1.
+What is bound to Ironsworn above the layers goes behind questions a ruleset answers, before the world and its people are built on the turn (Decisions, Other systems later). It adds no system to play: the ruleset of 9ai.3 is a test's tool, as the mock provider is. It starts from the list of 9ah.1, and the game plays as before.
 
 - **9ai.1** The seam: what the turn, the prompts, the page, and creation ask a ruleset, in words no system owns, as the game master asks already (`gamemaster/questions.py` → `RulesetAnswers`): which actions a situation offers and how one is resolved, what may be asked of the player after a roll, what a hit or a miss brings, the character as a prompt and as the status page show them, what creation asks, and what a correction may touch.
 - **9ai.2** What is bound to Ironsworn moves behind it, one area a release: the turn and its scene end; the Brain's and the narrator's prompts; the page, its commands, and creation; chapters and succession.

@@ -88,7 +88,7 @@ An impact already marked bars a return from the brink in Starforged only. Connec
 
 ### 9ag
 
-- With a sword, an axe, a spear, or a bow a character inflicts 2 harm, and 3 on Strike's strong hit; the engine always 1, and 2 (register, "Classic harm is always 1"). Once foes hit by their rank, the character hits at half to two thirds and is hit in full.
+- With a sword, an axe, a spear, or a bow a character inflicts 2 harm, and 3 on Strike's strong hit; the engine always 1, and 2 (register, "Classic harm is always 1"). Once foes hit by their rank, the character would hit at half to two thirds and be hit in full, so the user has both follow the text.
 - Stress goes by the foe's rank as harm does. The default outside a fight is 2 when in doubt, as in Starforged.
 
 ### 9k
