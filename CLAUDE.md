@@ -27,7 +27,7 @@ Every substep and every session ends with both of these before its commit:
 - the ruleset's rules (moves, tracks, meters, impacts, legacy, assets, threats): `docs/ruleset.md`;
 - the game master (scenes, chaos, random events, fate, facts, generators, NPCs, clocks): `docs/gamemaster.md`;
 - the story (blueprint, revelations, chapters, succession): `docs/story.md`;
-- any rule of those three: `docs/divergences.md` beside it, and what its book says: `docs/sources.md`, with `docs/starforged.md` or `docs/isles.md` (Sundered Isles, Delve, and classic), read by the step's heading;
+- any rule of those three: `docs/divergences.md` beside it, and what its book says: `docs/sources.md`, with `docs/classic.md`, `docs/starforged.md`, or `docs/isles.md` (Sundered Isles and Delve), read by the step's heading;
 - the AI calls, prompts, and configuration: `docs/ai.md`;
 - an Elvira run: `docs/elvira.md`;
 - settings, rulesets, and character creation: `docs/settings.md`;

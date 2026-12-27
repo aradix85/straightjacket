@@ -8,6 +8,18 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.27.4] — 2026-12-27
+
+The whole roadmap read for its logic, its completeness, and the user's aim that other RPGs can run on the engine, at the user's question; documents only.
+
+- **Order:** a chapter's structure (32b) now comes before the Adventure Crafter's rules that build on it; which events start a danger, and what is left of Delve's threats, stand together in 9v; the files 9ad makes grow are split first (9ae.1 and 9ae.2); an NPC's goal runs on the book's own campaign clock (12), and what fate has it do is one step (13). Steps that waited without saying so say it, and the road stands in nine stages.
+- **Another system:** Mythic and the Crafters know no ruleset, but 25 files above them do. The proof of the split came last, in step 37; now a scan keeps that number from growing (9ah), and a made-up ruleset plays a turn before the world is built on it (9ai).
+- **Classic against its book,** which had been done for the other two only (`docs/classic.md`): a fight can be left one way only and holds one foe, a second vow and background bonds are missing at the start, a bond with a community cannot be made, healing another heals the character, and an action without risk still takes dice. All have their place in 9ad, 9af, and 9ag.
+- **Complete:** every move of the Datasworn files and every part of Mythic's and the Crafters' data is built, planned, or in the register, by a script laid beside the roadmap; 9ah.2 makes it a scan. Aid Your Ally got its entry in the register instead of a step.
+- **New questions:** Q30 to Q33, and Q15 with what was found on cyberpunk games.
+
+Fresh readers did the work of finding: one read the roadmap whole, one classic's rules, and a third the reordered roadmap, where it found waits that were not declared and two of classic's small faults without a step, all worked in. The checks of the documents pass; no code changed since the gate of 2026.12.27.2.
+
 ## [2026.12.27.3] — 2026-12-27
 
 Six questions answered by the user, each as the session advised; documents only. They stand in roadmap.md, Decisions: who still bears the mark of an earlier return from the brink may return again, four lasting choices stay the engine's, Elvira has a budget of $5 a step, a deed bars an asset until it has happened, a character starts with the vows the books give, and a foe hits by their rank. Steps 9ad, 9af, 9ag, 18.4, and 11d no longer wait for an answer. The checks of the documents pass; no code changed since the gate of 2026.12.27.2.

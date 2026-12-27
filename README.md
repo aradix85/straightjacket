@@ -48,7 +48,7 @@ Text-in, text-out, and built for screen readers from the start by a blind develo
 - [docs/settings.md](docs/settings.md), [docs/gamemaster.md](docs/gamemaster.md), [docs/story.md](docs/story.md), [docs/ruleset.md](docs/ruleset.md) — the four layers: settings, rulesets, and character creation; the game master (scenes, chaos, fate, facts, generators, NPCs, clocks); the story (blueprint, revelations, chapters, succession); and the Ironsworn rules (moves, tracks, meters, impacts, legacy, assets, threats)
 - [docs/ai.md](docs/ai.md) — the AI roles, model assignment, routing, caching, streaming, and failures
 - [docs/divergences.md](docs/divergences.md) — deliberate departures from the source rulebooks and the design document
-- [docs/sources.md](docs/sources.md) — where the rules can be read online, with [docs/starforged.md](docs/starforged.md) and [docs/isles.md](docs/isles.md), which hold the books against the engine
+- [docs/sources.md](docs/sources.md) — where the rules can be read online, with [docs/classic.md](docs/classic.md), [docs/starforged.md](docs/starforged.md), and [docs/isles.md](docs/isles.md), which hold the books against the engine
 - [docs/elvira.md](docs/elvira.md) — the test player Elvira
 - [ORIGINS.md](ORIGINS.md) — where the project comes from, and credits
 - [SECURITY.md](SECURITY.md) — API key handling, input sanitization, session model

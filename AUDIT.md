@@ -135,10 +135,10 @@ The audits below name the submodules as they were when they ran. Their code has 
   - `web/` and the top level: every field of the messages the server sends against what the page reads, and every key of `strings/`, the ones built from a prefix checked against their domain values;
   - every config field that no code reads at all.
 
-  Configuration and data whose consumer a roadmap step names stay and are listed there: the scene challenge (9k), the Meta handlers (9j.7), the companion and vehicle moves (19), Delve's moves (26), and Sundered Isles' ship creation (28).
+  Configuration and data whose consumer a roadmap step names stay and are listed there: the scene challenge (9k), the Meta handlers (9j.7), the companion and vehicle moves (19), Delve's moves (26), and Sundered Isles' ship creation (9af.2).
 - **Principle 6:** done until a later change adds a rule. Audited 2026-10-20 in roadmap step 9r, all three passes over every layer at once: the rule yaml of `gamemaster/`, `crafters/`, `ruleset/`, `engine/`, and `emotions/`; the rules in Python of those packages, of `game/`, and of the Director; and the prompts with the AI calls. Each was read against the first commit, EdgeTales of 31 March, the design document, and the books. Every finding has its place in a roadmap step or in the register.
 
 ## Open
 
 - Principle 2: `theme_die_table` in `crafters/adventure_crafter.yaml` repeats the random themes of `data/adventure_crafter.json`, and the loader checks the two against each other (`docs/story.md`, Adventure Crafter tables). Roadmap 9ad.5, which ranks the themes as the source does, rolls them from the JSON instead.
-- Principle 1 for `game/`, `ai/`, `tools/`, `correction/`, the files directly under `engine/`, `web/`, and the top level: roadmap 9ae. Step 1a flags `web/handlers.py`, `game/turn.py`, `prompt_shared.py`, and `gamemaster/config_types.py`, each over 400 lines.
+- Principle 1 for `game/`, `ai/`, `tools/`, `correction/`, the files directly under `engine/`, `web/`, and the top level: roadmap 9ae, whose first two substeps stand in 9ad. Step 1a flags `web/handlers.py`, `game/turn.py`, `prompt_shared.py`, and `gamemaster/config_types.py`, each over 400 lines.

@@ -103,7 +103,7 @@ Recommit rules (classic keeps one box, Starforged clears the lower die); experie
 
 ## B. Sources per roadmap step
 
-### 9j.6 Delve's threats
+### 9v.3 Delve's threats
 
 - **Read:** IM, the sidebar under Take a Hiatus. It settles what happens on each result; see A1 to A4.
 - **Not in it:** any experience for a threat overcome. The 2 experience at half menace has no source, and the user is asked (roadmap, Q28).
@@ -245,6 +245,6 @@ Recommit rules (classic keeps one box, Starforged clears the lower die); experie
 
 ## Open: not settled here
 
-- Delve chapter 6 itself, for A1 and the experience in 9j.6. A1 rests on the sidebar and one independent sheet.
+- Delve chapter 6 itself, for A1 and the experience in 9v.3. A1 rests on the sidebar and one independent sheet.
 - Whether the Alternate column of Reveal a Danger is Delve's own print; DS carries it as a move of Delve.
 - How often the Brain wrongly gives the role-bound aid on a vow sworn to a connection (A9): only a run would show.

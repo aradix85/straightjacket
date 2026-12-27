@@ -36,7 +36,7 @@ Ordered by what a player notices.
 ### A5. A second weak hit on Face Death or Face Desolation
 - Book (V/Chapter1/SF_CH1_Impacts, Marking Impacts, p. 53): an impact offered in place of a harsher outcome cannot be taken when it is already marked. The weak hit's way back means marking doomed (or tormented). So a character who is still doomed has only the noble sacrifice left.
 - Engine: `ruleset/move_handlers.py` `_return_with_a_vow` (line 150) starts a second bound vow and skips the mark silently. Completing either vow then clears the one impact.
-- Notice: rare, decisive. It is a reading of a general rule, not a line in the move. Settled: the user lets them return (`docs/divergences.md`), so what is left is that one vow fulfilled clears the impact while the other still binds. The classic book was not checked for the same rule.
+- Notice: rare, decisive. It is a reading of a general rule, not a line in the move. Settled: the user lets them return (`docs/divergences.md`), so what is left is that one vow fulfilled clears the impact while the other still binds. Classic has no such rule (`docs/classic.md`).
 
 ### A6. A cleared legacy track counts as nothing
 - Book (Earn Experience p. 224; Legacy Tracks p. 46; also in Datasworn's text of Earn Experience): once a legacy track has been filled and cleared, a progress roll against it is resolved as if at 10.
@@ -91,7 +91,7 @@ Ordered by what a player notices.
 - Forge a Bond's aid of +2 with the +1 momentum kept: right.
 - Matches: twist on a strong hit, worse on a miss; a yes/no question's match means an extreme answer (p. 62, 231). A match on any OTHER oracle table means nothing (p. 61); nothing in the engine contradicts that for Starforged.
 - Stats 3, 2, 2, 1, 1; meters 5.
-- "Test Your Relationship shifts the disposition": the book has nothing of it (9t.2 asks). It is the engine's own, as the register says for Make a Connection.
+- "Test Your Relationship shifts the disposition": the book has nothing of it, so it goes in 9t.2. Make a Connection's shift is the engine's own, as the register says.
 
 ---
 
@@ -247,5 +247,4 @@ Page 51 says outright that until battered is repaired the vehicle's integrity ca
 - Whether Sundered Isles' own book repeats A3's position rule; it plays Starforged's rules by default (roadmap.md, Decisions). A1 and A2 hold there too, by `docs/isles.md`: A6 and A7.
 - A5 is a reading of a general rule.
 - A3's bar on Face Danger and Secure an Advantage stands in V's cards; the prose of the combat moves says "instead of" and "combat-focused version", which supports it.
-- Whether classic has the like of A3 and A5: not read.
 - Nothing was run; A4 and A5 were traced in the code only.

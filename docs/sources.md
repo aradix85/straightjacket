@@ -20,7 +20,7 @@ Found and read 2026-12-27; an address with a commit was read at that commit.
 - **Starforged's playkit,** the moves and a rules summary, CC BY: https://dokk.org/library/ironsworn_starforged_playkit_2023. Several adds on one action stack.
 - **Sundered Isles' own page,** for the cursed die: https://tomkinpress.com/pages/sundered-isles.
 - **Classic and Delve moves with the books' sidebars:** https://github.com/SergioSJS/iron-moves (1a5ee229e77a), file content/ironsworn_moves, CC BY-NC-SA.
-- **Classic's rules text,** CC BY: https://tedtschopp.github.io/Ironsworn-SRD/Ironsworn%20SRD.html. A background vow is extreme or epic; a roll takes one or more adds.
+- **Classic's rules text,** CC BY: https://tedtschopp.github.io/Ironsworn-SRD/Ironsworn%20SRD.html. Its System Reference Document, read whole; what it settles is in `docs/classic.md`.
 - **Mythic 2e's procedures:** https://github.com/xiaoniuniu89/mythic_gm (86612b35c85b), folder kb.
 - **The Adventure Crafter:** its free preview, https://d1vzi28wh99zvq.cloudfront.net/pdf_previews/261479-sample.pdf, its worked example, https://www.wordmillgames.com/assets/adventurecrafterexample.pdf, and the text of every plot point, trait, and Meta result in https://github.com/jon-heard/obsidian-inline-scripts-library (793ab6ea78a9), file adventurecrafter.sfile; https://github.com/DMXMax/mge holds the Meta results too, word for word the same.
 - **Blades in the Dark:** https://bladesinthedark.com/progress-clocks and the pages beside it on downtime and effect. A danger takes 4 segments when complex, 6 when more so, 8 when daunting; clocks can be linked or race each other; and a faction's clock ticks 1 to 3, or 5, between scores, by a fortune roll on its tier.
