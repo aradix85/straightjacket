@@ -10,12 +10,12 @@ The roadmap stays short. A later step is a sketch: its aim, its substeps where t
 
 **What a step says about itself.** A step or substep that needs more than the code opens with it:
 
-- **Source:** where its rule stands, as Where a rule is read below names it. A step without the line reads Datasworn and the data files.
-- **Waits for:** a question to the user (Questions for the user below), another step, or a book. A session builds nothing that waits: it goes on with the next substep that does not, and says so. A step of which only waiting substeps are left keeps its heading and those substeps in the list, the next one becomes NEXT STEP, and what waited is built as soon as its answer, step, or book is there.
+- **Source:** where its rule stands. Every step that touches a rule first reads its entry in `docs/sources.md`, `docs/starforged.md`, or `docs/isles.md`, which hold the books against the engine, step by step; a line here names only what else it needs.
+- **Waits for:** a question to the user (Questions for the user below) or another step. A session builds nothing that waits: it goes on with the next substep that does not, and says so. A step of which only waiting substeps are left keeps its heading and those substeps in the list, the next one becomes NEXT STEP, and what waited is built as soon as its answer or step is there.
 
 **Faults come first** (the user's choice, 2026-12-27). A fault found in the game as it runs, which needs no later step's design, goes to the front as a substep of NEXT STEP, not to the later step whose area it touches. Once NEXT STEP's planned substeps are done it takes no more: a fault found then opens a fault step of its own, which comes next, so that a step always closes.
 
-**When the user plays.** After steps 9ad, 20, 9u, 10b, 13c, 16, 24, and 29 the game has something new to hear, so the session that closes one tells the user in a few sentences what to try. The work goes on meanwhile; what they find becomes a substep, a fault at the front.
+**When the user plays.** After steps 9ad, 9ag, 20, 9u, 10b, 13c, 16, 24, and 29 the game has something new to hear, so the session that closes one tells the user in a few sentences what to try. The work goes on meanwhile; what they find becomes a substep, a fault at the front.
 
 **Closing a step.** The checks of CONTRIBUTING.md pass; the step moves to DONE, cut to what a later session needs, and its entries leave the CHANGELOG (CONTRIBUTING.md, Workflow step 6); the next step becomes NEXT STEP with substeps, a definition of done, and reference patterns; and a decision later steps rely on goes under Decisions. The step's area is read against the source rulebooks and, where it touches the architecture, the design document; a departure goes to `docs/divergences.md`.
 
@@ -25,12 +25,12 @@ The one list of what only the user decides (CLAUDE.md, What a session asks befor
 
 **To ask now:**
 
-- **Q1 — At the brink, who chooses?** Two choices the book gives the player and the engine now makes. A weak hit on Face Death or Face Desolation always returns the character bound to an extreme vow, where the book also lets them die in a noble sacrifice, and classic lets the vow be formidable. And when stress makes the character give up a vow, the engine takes the newest, not one the player names. Advice: ask the player at both. Waiting: 9ad.2.
-- **Q16 — Four lasting choices the engine makes.** At health or spirit 0 a miss marks the passing condition before the lasting one; a forged bond in Starforged makes the connection help more and never gives them a second role; classic's Test Your Bond on a weak hit keeps the bond and tells the proof they ask, which nothing then follows up; and Fated always takes its rescue from death, as a redeemed Oathbreaker always gives up the asset for the stat. Advice: leave all four to the engine. Waiting: 9ad.2.
-- **Q2 — How fast an NPC trusts.** An NPC's closeness counts 0 to 10, but what opens their agenda, instinct, and secrets was made for 0 to 4. So in Starforged someone known for four scenes with a connection at 4 of 10 already tells everything, unless their mood holds them back. Classic hardly changes, since closeness there is 0 or 10. Advice: stretch the bands to the scale, so that secrets open near the bond. Waiting: 9ad.8.
-- **Q3 — When the other assets get their abilities.** Steps 19 and 20 stand far back. Advice: right after 9w, since every character has assets from the first turn. Waiting: the order after 9w.
-- **Q4 — A budget for Elvira.** A turn costs about 16 cents on Opus 5.6 (`docs/ai.md`), a run of 15 turns about $2.40. Advice: a fixed sum per step, within which a session plays runs without asking. Until it is answered a session names each run's cost and asks first.
-- **Q5 — What an asset asks before it is taken.** Datasworn's requirements are a deed in play ("Once you Forsake Your Vow..."), a thing the character has ("If you wield a bow..."), or, with the companions, a line of flavour. Advice: refuse the first kind, at creation and later, until it has happened; take the second as said; and pass over the third. Waiting: 18.4.
+- **Q27 — A burden already borne at the brink.** Who returns from Face Death or Face Desolation is marked for it: doomed, in classic cursed, or tormented. By a general rule of Starforged an impact already marked cannot be taken again, which leaves someone who still bears that mark only the noble sacrifice, so the story ends; the engine lets them return with a second vow. Whether classic has the rule was not found. Advice: let them return, so that the choice stays theirs. Waiting: nothing; 9ad.2 offers both choices until the answer.
+- **Q16 — Four lasting choices the engine makes.** At health or spirit 0 a miss marks the passing condition before the lasting one, and rolls the move's table, which the player may choose at once, only when both are marked; a forged bond in Starforged makes the connection help more and never gives them a second role; classic's Test Your Bond on a weak hit keeps the bond and tells the proof they ask, which nothing then follows up; and Fated always takes its rescue from death, as a redeemed Oathbreaker always gives up the asset for the stat. Advice: leave all four to the engine. Waiting: nothing; the engine keeps them until the answer.
+- **Q4 — A budget for Elvira.** A turn costs about 16 cents on Opus 5.6 (`docs/ai.md`), a run of 15 turns about $2.40. Advice: a fixed sum per step, within which a session plays runs without asking. Until it is answered a session names each run's cost and asks first. Waiting: 11d.
+- **Q5 — What an asset asks before it is taken.** Datasworn's requirements are a deed in play ("Once you Forsake Your Vow..."), a thing the character has ("If you wield a bow..."), or, with the companions, a line of flavour. The Starforged book bars a deed until it has happened, at creation always, and lets a path be taken without its thing, which then works only when it is used. Advice: do that in every setting, the path's thing then a condition of its clause (18.2b), and pass over the companions' flavour. Waiting: 18.4.
+- **Q21 — The vow a character starts with.** By the books the background vow is epic, a lifelong aim that hardly moves (classic: extreme or epic), and Starforged and Sundered Isles start the story with a second, smaller vow, sworn with a roll after the incident that sets it off. The engine gives only the background vow, extreme unless the player changes it, so a book-true one alone would make a new game feel stuck. Advice: both, the background vow's rank fixed at epic, and in classic the player's choice of extreme or epic. Waiting: 9af.3.
+- **Q22 — How hard a foe hits.** A foe costs the character 1 health whatever their rank. By the books the rank sets it: in classic 1 to 5, in Starforged 1, 2, 2, 3, 3. Fights become harder, and an epic foe a real danger. Outside a fight Starforged's book takes 2 when in doubt, and advises who plays alone to start light and let costs grow with failure. Advice: follow the books in a fight, and keep 1 outside it. Waiting: 9ag.4.
 
 **To ask when their step comes near:**
 
@@ -39,37 +39,20 @@ The one list of what only the user decides (CLAUDE.md, What a session asks befor
 - **Q8 — What the player declares about the world** (9u.5). As sketched, fate can answer "there is a well" with no. Advice: yes, at good odds, and without a roll where nothing hangs on it.
 - **Q9 — What the AI Director keeps** (11.0). Advice: only wording, such as the agenda of an NPC who becomes important, and no more say in what happens next or what an NPC does, which the systems of steps 12 to 14 take over, each part leaving only with what replaces it; its tool goes; and it runs when an NPC becomes important, not every three scenes.
 - **Q10 — An NPC who dies off screen** (11b.3). Advice: only by a cause the player could have seen coming, a full threat or goal clock, never by one random event.
-- **Q11 — The opening** (10b). Starforged has a table of incidents that start the story; Sundered Isles rolls the character's past, ship, and crew. Advice: roll three incidents and let the player choose at creation, beside a vow of their own; the rest the engine rolls.
-- **Q12 — How a chapter ends** (32b). The Adventure Crafter ends an adventure when its main plotline is resolved, not after a number of scenes. Advice: follow it, and ask the player before the chapter closes.
+- **Q11 — The opening** (10b). An incident starts the story: Starforged has a table for it, Sundered Isles four tables it suggests, and both let the player pick or roll. Advice: roll three and let the player choose at creation; the rest of the start the engine rolls.
+- **Q12 — How a chapter ends** (32b). The Adventure Crafter ends an adventure when its main plotline is resolved, and Starforged's book starts a new chapter after a cliffhanger or a resolved thread; neither counts scenes. Advice: follow it, and ask the player before the chapter closes.
 - **Q14 — A tool for setting authors** (36). Nobody but the maintainer's sessions makes settings. Advice: drop the step.
 - **Q15 — The ruleset that is not Ironsworn** (37): which system, and with which setting.
 - **Q17 — A connection that fails the test** (9t.2). On a miss, Starforged's Test Your Relationship lets the player lose the connection or swear a vow to prove their loyalty. Advice: ask the player.
 - **Q18 — What becomes of the player's wishes** (9u.4). Advice: they go on Mythic's list of threads, so that they come up by chance and more often the longer they matter, not at a set moment.
 - **Q19 — When something crosses the player's path** (10.2). Advice: on arriving somewhere new and on a miss while travelling, at odds that rise with danger, never twice in a row.
 - **Q20 — Which setting's assets come first** (20). Advice: the one the user plays.
-
-## Where a rule is read
-
-The user prefers not to download the books again, so a step reads what is here first, then what is lawfully online, and leaves alone what only a book holds. Never a scan or an upload of a book.
-
-**In the repository, in full:** every move, ability, oracle, truth, and rule table of the four settings (Datasworn, `data/`); Mythic 2e's fate chart and check, event focus, meaning tables, scene test, chaos variants, NPC behaviour and statistics, thread progress track, and discovery checks (`data/mythic_gme_2e.json`); the Adventure Crafter's plot points, character and list tables, and turning point rules (`data/adventure_crafter.json`); and the Location Crafter's whole procedure (`data/location_crafter.json`).
-
-**Online, lawfully** (found 2026-12-27):
-
-- Classic Ironsworn's rules text, CC BY: https://tedtschopp.github.io/Ironsworn-SRD/Ironsworn%20SRD.html. A background vow is extreme or epic; a roll takes one or more adds.
-- Starforged's playkit, the moves and a rules summary, CC BY: https://dokk.org/library/ironsworn_starforged_playkit_2023. Several adds on one action stack.
-- Sundered Isles' own page, for the cursed die: https://tomkinpress.com/pages/sundered-isles.
-- Blades in the Dark's rules: https://bladesinthedark.com/progress-clocks (4 segments for a complex danger, 6 for a more complicated, 8 for a daunting one; linked and racing clocks), and on the same site its pages on downtime (a faction clock ticks 1 to 3, or 5, by a fortune roll on its tier) and on effect.
-- The Adventure Crafter's free preview and worked example: https://d1vzi28wh99zvq.cloudfront.net/pdf_previews/261479-sample.pdf and https://www.wordmillgames.com/assets/adventurecrafterexample.pdf. The five themes are ranked by d10 without a repeat; a ten on the theme die is the fourth theme, the next ten the fifth; an invoked plotline takes another line of the list, up to three; a new plotline cannot conclude; Choose Most Logical takes the entry that fits best; an adventure is over when all plotlines, or the main one, are resolved; and Character Steps Down strikes one of the character's lines.
-- Word Mill's licence, CC BY-NC 4.0 for the text: https://www.wordmillgames.com/license.html.
-
-**Only in a book.** Until the user has it at hand, the engine keeps what it does and the register says so. One session settles them together once the books are there:
-
-- Starforged, page 235: campaign clocks, their size, what starts and advances one, and what a full one does (9v).
-- Delve, chapter 6: the experience for a vow fulfilled against a threat, which two reviews give as +1 when its menace is at least the vow's progress (9j.6).
-- Mythic 2e: how a list of 25 lines is consolidated, how often an entry may stand on it, and when an adventure ends (9j.12, 32b).
-- The Adventure Crafter: six of the seven Meta results, all but Character Steps Down (9j.7).
-- The words of Mythic's and the Adventure Crafter's tables against print (9j.4).
+- **Q23 — A failed Sojourn** (9t.2). On a miss the community asks something, and accepting makes it a strong hit. Advice: ask the player.
+- **Q24 — When the world's clocks move** (9v, 14b). By the book once a session, or when much time passes; the engine knows no sessions. Advice: when much time passes in the story, such as a Sojourn or a journey.
+- **Q25 — What Sundered Isles leaves open** (28, 28b). The cursed die, wealth with the ship's upkeep, and two realms beside the sea, the sky and the stars, which read the same tables in another light. Advice: the die yes, wealth later if the user misses it, the realms not, with an entry in the register.
+- **Q26 — How Delve is played** (26). It cannot be chosen today. Advice: as part of classic, whose expansion it is, not as a setting of its own.
+- **Q28 — What a beaten threat teaches** (9j.6). A vow fulfilled against a threat at half its menace or more gives 2 experience, in every setting and from no source. By two reviews Delve gives 1, on a strong hit, when the menace is at least the vow's progress; the rule itself was not found. Advice: take that, for Delve's threats only.
+- **Q29 — How much assets may add to one roll** (18.2b). Sundered Isles offers the Rule of 3 to who wants it: at most three assets, and +3 from them, on one roll. The engine adds without a limit, which weighs more with every ability steps 18 to 20 bring. Advice: take it in Sundered Isles, whose rule it is.
 
 ## Reference patterns
 
@@ -93,7 +76,13 @@ The user prefers not to download the books again, so a step reads what is here f
 - **The game master's questions.** Where the game master needs to know something of the system, the system's own rules leave it first, and what remains it asks in its own coarse words, which each ruleset answers from its yaml (`docs/gamemaster.md`, Questions to the ruleset). A value the turn already hands along stays a parameter.
 - **Threats belong to the ruleset** (Delve's menace, ranks, and Forsake Your Vow): the game master and the crafters ask for a new danger in their own words, and each ruleset decides what it becomes, which keeps the most room for other systems.
 
-**Endings are the player's (2026-12-27).** The user's choices. Before something ends a character's story or puts it at stake at the character's own hand, the game asks the player: at Fated's fulfilled background vow, in classic as in Starforged, and before Sorcerer's reroll that leads to Face Desolation. A no to the first leaves the vow unfulfilled and the character plays on. What the dice of Face Death and Face Desolation decide stays theirs.
+**Endings are the player's (2026-12-27).** The user's choices. Before something ends a character's story or puts it at stake at the character's own hand, the game asks the player: at Fated's fulfilled background vow, in classic as in Starforged, and before Sorcerer's reroll that leads to Face Desolation. A no to the first leaves the vow unfulfilled and the character plays on. What the dice of Face Death and Face Desolation decide stays theirs. On their weak hit the player chooses between dying in a noble sacrifice and returning bound to a vow, and where stress makes the character give up a vow, the player names which.
+
+**NPCs trust slowly (2026-12-27).** The user's choice: what opens an NPC's agenda and instinct comes about halfway the scale of closeness, their secrets near the bond.
+
+**Every asset works soon (2026-12-27).** The user's choice: steps 19 and 20 come right after 9w.
+
+**No book needed (2026-12-27).** The user wants nothing skipped for want of a book, and the books' rules turned out to be lawfully online (`docs/sources.md`).
 
 **When a generator fires (9d).**
 
@@ -139,7 +128,7 @@ The user prefers not to download the books again, so a step reads what is here f
 
 ## NEXT STEP — 9ad: Faults in the game as it runs
 
-Faults the planning of 2026-12-27 found in later steps, or in the releases of that week, that need no later design. Each was seen in the code. Four or five releases, in this order; an Elvira run closes the step, since 9ad.3, 9ad.6, and 9ad.7 change what an AI is told.
+Faults the planning of 2026-12-27 found in later steps, or in the releases of that week, that need no later design. Each was seen in the code. Seven or eight releases, in the order the substeps stand here, whatever their numbers; an Elvira run closes the step, since 9ad.3, 9ad.6, 9ad.7, and 9ad.13 change what an AI is told.
 
 **9ad.1** The question before an ending (Decisions, Endings are the player's). `ruleset/asset_abilities.yaml` ends the story as soon as a fated background vow is fulfilled, and rerolls Sorcerer's ritual when the Brain reads a wish for it. Both become a question the game puts to the player, as the momentum burn does (`web/handlers.py` → `_offer_burn`):
 
@@ -148,23 +137,29 @@ Faults the planning of 2026-12-27 found in later steps, or in the releases of th
 
 A reload, a reconnect, a correction, and new input treat a standing question as they do a standing burn. Elvira answers it in both her modes.
 
-**9ad.2** **Waits for:** Q1 and Q16. The other choices the user takes back. Face Death and the giving up come in the middle of a turn, as follow-up moves, also on a turn without a roll, so the turn has to be able to stop there and go on after the answer, which 9ad.1's two questions do not need.
+**9ad.11** Delve's threats by Delve's text (`docs/isles.md`: A1 to A4), which classic plays now and Starforged until 9v; it comes this early because it ends vows that should stand. A mark of menace fills one box of ten, whatever the threat's rank; the engine fills by rank, so a dangerous threat forces its vow forsaken in half the time and a troublesome one sooner still. Fulfilled with a miss and taken up again, the vow keeps its threat with a new goal and an empty track, and that miss does not advance it. Forsaken before the track is full, the threat reaches its goal, and the narrator is told. And only a strong hit defeats it: on a weak hit it stays, as a danger no vow faces, with a new goal and an empty track, and the narrator is told that it shows a new side or comes back.
+
+**9ad.2** The other choices the user takes back: at the brink the noble sacrifice or the vow, extreme or in classic also formidable, and which vow is given up. Each is a choice among two answers or more, where the burn's is a yes or a no; a reload, a reconnect, a correction, new input, and Elvira treat it as in 9ad.1. With it comes the burn the engine withholds (`docs/starforged.md`: A4): after a roll it makes itself, Face Death included, the player may burn momentum as after any other. Someone who still bears the mark of an earlier return keeps both choices, as the engine has it now, until Q27 is answered. Face Death and the giving up come in the middle of a turn, as follow-up moves, also on a turn without a roll, so the turn has to be able to stop there and go on after the answer, which 9ad.1's two questions do not need.
 
 **9ad.3** An NPC's description loses what was known. The metadata extraction is asked for newly established facts, and `gamemaster/npc/processing.py` → `_apply_description_updates` puts them in the place of the whole description (found in 9ac). The Director's reflection does the same with a text its prompt holds to 100 characters (`director.py`, updated_description). Both add to what the description held and neither replaces it, without growing past what the prompts can carry.
 
-**9ad.4** Several connections aid one roll in Starforged and Sundered Isles. **Source:** the Starforged playkit, which stacks every add on an action. `ruleset/bonuses.py` → `chosen_bonuses` lets one connection aid whatever the ruleset, which is right for classic only, whose moves add +1 "if you share a bond"; the Brain's prompt says the same. With it, an add that stands in the place of a bond's, classic Storyweaver 2's +2 "instead of +1", no longer stacks with it.
+**9ad.4** Several connections aid one roll in Starforged and Sundered Isles. **Source:** the Starforged playkit (`docs/sources.md`), which stacks every add on an action. `ruleset/bonuses.py` → `chosen_bonuses` lets one connection aid whatever the ruleset, which is right for classic only, whose moves add +1 "if you share a bond"; the Brain's prompt says the same. With it come the adds Starforged's own moves give for a connection, which ask for no role and give no momentum: Swear an Iron Vow +1, or +2 with a bond, and Test Your Relationship +1 with a bond (`docs/starforged.md`: A7); a vow sworn to a connection without a bond is then known as made to them too (`vowed_to`). And the connection gets its role, which the aid depends on and nothing keeps (A8): the one the story already shows, named by the Brain, and otherwise one from the setting's role table. An add that stands in the place of a bond's, classic Storyweaver 2's +2 "instead of +1", no longer stacks.
 
-**9ad.5** The Adventure Crafter's five themes are ranked once each. **Source:** its preview. `crafters/adventure_crafter.py` → `assign_themes` rolls each of the five anew, so a chapter can have one theme three times and miss another. It then rolls on the JSON's random themes rather than the copy in `theme_die_table` (AUDIT.md, Open).
+**9ad.5** The Adventure Crafter's five themes are ranked once each. **Source:** its preview. `crafters/adventure_crafter.py` → `assign_themes` rolls each of the five anew, so a chapter can have one theme three times and miss another. It then rolls on the JSON's random themes rather than the copy in `theme_die_table` (AUDIT.md, Open). In the same data the plot point Innocent becomes Innocence, in `data/adventure_crafter.json` and in the user's repository `aradix85/wordmill-data`, from which `data/data.py` downloads that file.
+
+**9ad.13** What a plot point means, brought forward since the user wants it (2026-12-27). The Adventure Crafter explains each of its 186 plot points, its character traits, and its Meta results in a few sentences, and the engine holds only their names, so the voicing and the narrator guess. The texts join the same two copies of the data (`docs/sources.md`, Online), under Word Mill's licence, and reach the AI with the plot point; the Meta results' texts wait there for 9j.7, the traits' for 11.1.
 
 **9ad.6** The Director does not get all it asked for. `director.py` → `call_director` cuts the tool's answer at `truncations.prompt_xxlong`, 2000 characters, in the middle of its JSON, so in a game of two NPCs the second, with its id, never reached it (found in 9ac). Every NPC due for a reflection reaches it whole, until 11.0 decides on the tool.
 
 **9ad.7** The opening extraction's system prompt asks for "the named NPCs", its request for every character the player meets, so an unnamed smith or mechanic is registered or not by which line a model follows (found in 9ac). Both ask for every character the player meets, named or not.
 
-**9ad.8** **Waits for:** Q2. The bands of closeness fit its scale of 0 to 10: `gamemaster/stance_bond_buckets.yaml`, the bond points and thresholds of `gamemaster/information_gate.yaml`, the thresholds of `gamemaster/position_resolver.yaml` and `gamemaster/effect_resolver.yaml`, which count 3 as high, and `description_dedup.bond_multiplier`, which weighs closeness three times when an NPC retires; all were set for EdgeTales' bond of 0 to 4. With them, a gate no longer falls when consolidation takes an NPC's oldest memory, since scenes known count from it.
+**9ad.8** The bands of closeness (Decisions, NPCs trust slowly) fit its scale of 0 to 10: `gamemaster/stance_bond_buckets.yaml`, the bond points and thresholds of `gamemaster/information_gate.yaml`, the thresholds of `gamemaster/position_resolver.yaml` and `gamemaster/effect_resolver.yaml`, which count 3 as high, and `description_dedup.bond_multiplier`, which weighs closeness three times when an NPC retires; all were set for EdgeTales' bond of 0 to 4. The gate's points for scenes known and for questions answered are set with them, since four scenes known now open an agenda without any closeness. With them, a gate no longer falls when consolidation takes an NPC's oldest memory, since scenes known count from it.
 
 **9ad.9** A name the engine rolled stays. A rename the extraction reports by id renames even an NPC whose name was rolled (`gamemaster/npc/processing.py` → `process_npc_renames`), and a full name sharing a word with the narrator's first label, which every rolled NPC keeps as an alias, replaces it. Neither does any more: the reported name becomes an alias, and only the player's own `##` correction renames such an NPC.
 
 **9ad.10** What an NPC thinks of the player stays theirs until they would show it. The information gate filters only the target, so an activated NPC's reflections reach the narrator at any gate (found in 9r).
+
+**9ad.12** Five small ones (`docs/starforged.md`: A6, A10, A12, A13; `docs/isles.md`: A10): Pay the Price's delay costs momentum; Repair leaves the offer until step 19, since it can only cost; a legacy track once filled and cleared rolls as 10; overcoming the obstacle of a missed vow is no milestone; and classic's Forge a Bond rerolls any dice after a vow fulfilled to their benefit.
 
 ### Definition of Done
 
@@ -192,6 +187,27 @@ Steps 11b, 11c, 11d, and 14c take ideas from EdgeTales: reimplement them, do not
 - A round in which the model reads its results and calls again needs what was removed: the Anthropic adapter's `tool_use` and `tool_result` blocks and a place for the schema instruction when the last message is not the user's (`ai/provider_anthropic.py` and `ai/api_client.py` before commit 0514fd6), the id of each tool call (`ai/provider_base.py` → `ToolCall`), and a `Message` that holds more than text.
 - A tool with parameters needs the schema built from its type hints and the check of the model's arguments (`tools/registry.py` and `tools/handler.py` before release 2026.10.18.8).
 
+### 9af — A character by the books
+
+Who a player can be at the start is not what the books give, in every new game of Starforged and Sundered Isles. **Source:** `docs/starforged.md` (A1, A2) and `docs/isles.md` (A5 to A7).
+
+- **9af.1** Starforged: two paths, the starship free, and one more asset: a module, a support vehicle, a companion, or a third path. Today the ship costs that one pick, and who picks otherwise has none.
+- **9af.2** Sundered Isles: a ship free, by choice a Sailing Ship, which Datasworn lacks and its card gives, a Flagship, or none; then a support vehicle, a path, a companion, or with a Flagship a module. Its paths are its own 25 and the 31 of Starforged the book's guide names, with six of its deeds for later; Datasworn tags them (`sundered_isles.recommended` in `data/starforged.json`), all but Outcast and Vestige. `/advance new` then offers that deck too, instead of every Starforged asset. The choice of ship is what `creation_flow.has_ship_creation` announces and nothing reads yet.
+- **9af.3** **Waits for:** Q21. The background vow's rank by its ruleset, and in Starforged and Sundered Isles the first vow, troublesome or dangerous, sworn with a real roll. The incident it answers comes from the tables of 10b; until that step the player words it.
+
+Definition of done: every asset and rank creation offers is one the book offers, each setting's creation is played in a test, and `docs/settings.md`, which says each book offers only its own paths, says what holds.
+
+### 9ag — Fights by the books
+
+**Source:** `docs/starforged.md` (A3, A9, A11, 13b) and `docs/isles.md` (A8, A11). Starforged and Sundered Isles but for 9ag.4.
+
+- **9ag.1** Every move sets who is in control: one that is no combat move takes the character in control on a strong hit and into a bad spot otherwise, unless its text says more. In a fight React Under Fire and Gain Ground stand in for Face Danger and Secure an Advantage, which leave the offer.
+- **9ag.2** A fight has one objective or several, each with its name, rank, and track; settling one goes on with the rest. Formidable is the rank when nothing says otherwise, a step lower with good position or helpers, a step higher outmatched, which the Brain is told.
+- **9ag.3** A character can run, surrender, or let an objective go: Face Defeat as a move without a roll, which clears the objective and pays the price. Today a fight can only be left by rolling.
+- **9ag.4** **Waits for:** Q22. A foe's harm by their rank, in classic too, and what Q22 settles outside a fight (register "Pay the Price costs 1").
+
+Definition of done: a fight with two objectives, one won and one fled, plays through the real path in a test, and an Elvira run plays a fight.
+
 ### 18 — Asset mechanics beyond adds
 
 Every character starts with paths and assets, and most of their abilities give only their add, so the rest is lost from the first turn. The abilities bound to a vow work since 18.1 (DONE). The step comes before 9w.1 to 9w.4 (the user's order). It builds on the clauses of `ruleset/asset_abilities.yaml` and the Brain's `bonus_ids` (`ruleset/abilities.py`, `ruleset/bonuses.py`; `docs/ruleset.md`, Assets).
@@ -208,12 +224,12 @@ Every character starts with paths and assets, and most of their abilities give o
 **18.2** The pipeline for every ability, in three substeps. Step 20 then fills the yaml per category of assets without Python.
 
 - **18.2a** The inventory, in a file of its own under docs/ that goes when step 20 closes: every one of the 675 abilities sorted by what it does and when (sub-agents read, one per category), so that the clause words still missing are known before one is built. The outcome is that list of words, each with the abilities that need it, and the abilities no clause can hold, each with what the engine does instead; both go into step 20's substeps.
-- **18.2b** The clause words the inventory names. An ability's add comes from its clause, with the moves it holds for, and the Brain is offered only the abilities whose `enhances` holds a move on offer, and gets nothing from one it names for another move. An add on top of another source's: Bonded 0 gives +1 more where a move adds for a shared bond. The rolls the engine makes itself, a chained move and Sojourn's second roll, pass the abilities as a follow-up move does. A clause hands on only its consequences and follow-up moves (`ruleset/abilities.py`), so an effect that marks progress or gives a reward by rank needs the outcome's other fields handed on too.
+- **18.2b** The clause words the inventory names. An ability's add comes from its clause, with the moves it holds for, and the Brain is offered only the abilities whose `enhances` holds a move on offer, and gets nothing from one it names for another move. An add on top of another source's: Bonded 0 gives +1 more where a move adds for a shared bond. The rolls the engine makes itself, a chained move and Sojourn's second roll, pass the abilities as a follow-up move does. A clause hands on only its consequences and follow-up moves (`ruleset/abilities.py`), so an effect that marks progress or gives a reward by rank needs the outcome's other fields handed on too. A limit on what assets add to one roll waits for Q29.
 - **18.2c** The proof: Starforged's seven deeds (21 abilities) play whole. An ability without a clause keeps its add from its text (`ruleset/bonuses.py`) until its category's turn in step 20, and that path goes with the last category.
 
 **18.3** Rerolls beyond 18.1's rule (`ruleset/rolls.py` → `dice_to_reroll`): those with a price or a condition of their own, such as Tech's, which rerolls all dice on a weak hit, and Trader's, which rerolls an action die below the character's supply.
 
-**18.4** **Waits for:** Q5, for the requirements. Upgrades and starting abilities, chosen by the player (the user's choice): `/advance upgrade <asset> <ability>`, and character creation asks the starting ability of an asset with none enabled. What an asset asks for before it is taken is checked too: its requirement in Datasworn (`requirement`, prose such as "Once you Forsake Your Vow..." on Oathbreaker, "If you wield a bow..." on Archer), and the epic background vow classic's Fated speaks of, which creation, preset to extreme, does not tell the player. Creation shows only the names of paths and assets, so it tells what a chosen one does too: Fated's vow, fulfilled, ends the character's story, which the player now hears first in `/tracks`. The register entry "Most abilities of an asset give only their add" loses its "in order".
+**18.4** **Waits for:** Q5, for the requirements. Upgrades and starting abilities, chosen by the player (the user's choice): `/advance upgrade <asset> <ability>`, and character creation asks the starting ability of an asset with none enabled. What an asset asks for before it is taken is checked too, as Q5's answer has it: its requirement in Datasworn (`requirement`, prose such as "Once you Forsake Your Vow..." on Oathbreaker, "If you wield a bow..." on Archer), and the epic background vow classic's Fated speaks of, which creation, preset to extreme, does not tell the player. Creation shows only the names of paths and assets, so it tells what a chosen one does too: Fated's vow, fulfilled, ends the character's story, which the player now hears first in `/tracks`. The register entry "Most abilities of an asset give only their add" loses its "in order".
 
 **18.5** An asset's own state on the game state: its meters and boxes (`controls`; a companion's and a vehicle's with step 19), its options, and what `enhance_asset` changes.
 
@@ -235,7 +251,7 @@ Reference patterns:
 
 ### 9w — Elvira tests what the engine does
 
-At the user's request, Elvira is to test during a run everything the engine does that a run can show; two hit-lists read her against the codebase (2026-10-23). A run in WebSocket mode records no coverage, and much a run reaches leaves no trace. The user put 9w before what remains of 9j, which waits for books and for their choice of a theme per tone; the order is step 18, then 9w.1 to 9w.4.
+At the user's request, Elvira is to test during a run everything the engine does that a run can show; two hit-lists read her against the codebase (2026-10-23). A run in WebSocket mode records no coverage, and much a run reaches leaves no trace. The user put 9w before what remains of 9j; the order is step 18, then 9w.1 to 9w.4, then 19 and 20.
 
 **9w.1** Faults in Elvira herself.
 
@@ -270,24 +286,50 @@ Reference patterns:
 - A coverage target from the log: `tests/elvira/elvira_bot/coverage.py` → `EVENT_COUNTS`.
 - What the narrator was told, read from its prompt: `tests/elvira/elvira_bot/judge.py` → `consequences_in`.
 
+### 19 — Companion and vehicle assets
+
+Companion health and vehicle condition tracks, with Withstand Damage as a suffer move.
+
+- Companion Takes a Hit and Withstand Damage roll with the asset's meter, which `ruleset/roll_sources.py` → `roll_source_without_stat` then reads beside condition meters and connection ranks.
+- An `/assets` command; companions and vehicles in `<character_state>`.
+- Withstand Damage at 0 integrity rolls its own table, which the move carries (Sundered Isles' inside its own move).
+- Repair returns to the offer (9ad.12). A battered vehicle's integrity cannot rise until Repair has cleared battered, for two of its points; only then does a point give +1. Datasworn's `prevents_recovery` leaves that empty, since integrity is an asset's meter (found in 9n.2h), so the engine states it itself. Battered and cursed count as impacts only aboard that vehicle, so the state knows whether the character is.
+- Three kinds of vehicle at 0 integrity, the ways a companion is lost, which differ between classic and Starforged, and borrowed vehicles stand in `docs/starforged.md` and `docs/isles.md` (19). Sundered Isles has two supplies, the hold's and the carried, and its Resupply gears up from the hold, which the Brain never sees (`ai/brain.py` → `_ways` lists stats and condition meters only).
+- Overcome Destruction serves Starforged as much as Sundered Isles, and comes here from step 28.
+
+### 20 — Asset rollout per setting
+
+Every ability plays through the step 18 pipeline, one substep per category of assets, each a session of one or two releases that starts from 18.2a's inventory. Delve has no assets of its own. **Waits for:** Q20, for which setting goes first. The add read from an ability's text goes with whichever category comes last.
+
+- **20.1** Classic combat talents (14 assets, 42 abilities).
+- **20.2** Classic paths, the first half (37 assets, 111 abilities in the two halves).
+- **20.3** Classic paths, the second half.
+- **20.4** Classic rituals (17, 51), with their own moves and the mystic-backlash oracle.
+- **20.5** Classic companions (10, 30), after step 19.
+- **20.6** Starforged paths, the first half (46, 138 in the two).
+- **20.7** Starforged paths, the second half.
+- **20.8** Starforged companions, command vehicle, and support vehicles (19, 57), after step 19.
+- **20.9** Starforged modules (15, 45), after step 19.
+- **20.10** Sundered Isles paths (25, 75), Crew Commander's own rules in step 29.
+- **20.11** Sundered Isles modules (16, 48), after step 19.
+- **20.12** Sundered Isles companions, deeds, Cohort and Fleet Commander among them, and vehicles (19, 57), after step 19.
+
 ### 9j — Rules conformance: classic and the Adventure Crafter
 
 Each substep starts by reading its rule in the book (the Datasworn texts, Delve, the Adventure Crafter) and builds what the reading settles; where the engine already follows the book, the CHANGELOG says so and nothing changes. Ability effects other than adds belong to step 18; outcomes where the player would choose a cost are a recorded divergence.
 
-What remains is partly ready to build and partly waits for a book, which each substep says (Where a rule is read).
+What remains is ready to build, but for what waits for an answer: the texts are found (`docs/sources.md`).
 
-**9j.3** **Waits for:** Q6, and 9ad.5. **Source:** the Adventure Crafter's preview, which lets a horror story rank tension first. The Adventure Crafter's theme translation lets the adventure's tone pick a theme for the blueprint. Since 9i every chapter's blueprint comes from the Adventure Crafter, so the tone (`story.tones` in `gamemaster/story.yaml`) reaches each one. The tone then takes the first rank and the dice the other four.
+**9j.3** **Waits for:** Q6, and 9ad.5. The Adventure Crafter's theme translation lets the adventure's tone pick a theme for the blueprint. Since 9i every chapter's blueprint comes from the Adventure Crafter, so the tone (`story.tones` in `gamemaster/story.yaml`) reaches each one. The tone then takes the first rank and the dice the other four.
 
-**9j.4** **Waits for:** the books. The words of the oracle and meaning tables are checked against the books.
+**9j.6** **Waits for:** Q28, for the experience only. What remains of Delve's threats: a threat a random event starts takes no category from Delve's Category table in Delve; a random event aims at a threat half the time; and a vow fulfilled against a threat at half its menace or more gives 2 experience in every setting (`ruleset/legacy.yaml` → `threat_overcome_bonus`, `threat_overcome_threshold`), which has no source. The player can name the threat behind a vow when swearing it, as Delve introduces one, so that a quest has its enemy from the start. The aim at a threat half the time has no source: it goes, or gets its reason in the register. The register entry "Threats meet their end by engine rule" leaves.
 
-**9j.6** **Waits for:** the Delve book, for the experience only. What remains of Delve's threats: a threat a random event starts takes no category from Delve's Category table in Delve; a random event aims at a threat half the time; and a vow fulfilled against a threat at half its menace or more gives 2 experience in every setting (`ruleset/legacy.yaml` → `threat_overcome_bonus`, `threat_overcome_threshold`), which may be a Delve rule Datasworn does not hold, so the Delve book is read first for that one. The aim at a threat half the time has no source: it goes, or gets its reason in the register. The register entry "Threats meet their end by engine rule" leaves.
-
-**9j.7** **Waits for:** the book, for all but Character Steps Down. The Adventure Crafter's Meta plot points take effect. A Meta result is now a hit that does nothing, and `crafters/meta_plot_points.py` → `dispatch_meta`, its seven handlers, and the Characters List template (`crafters/adventure_crafter.py` → `lookup_characters_template`) have no production caller (an orphan-symbol carve-out in `tests/_rules_orphans.py` until this step). Each handler is checked against the book first. Character Returns without an exited character needs a name from the npc generator; the handlers take the turning point's random generator; and one that needs the active plotline takes it where `roll_turning_point` holds it. The register entry "Meta plot points have no effect" leaves.
+**9j.7** The Adventure Crafter's Meta plot points take effect. A Meta result is now a hit that does nothing, and `crafters/meta_plot_points.py` → `dispatch_meta`, its seven handlers, and the Characters List template (`crafters/adventure_crafter.py` → `lookup_characters_template`) have no production caller (an orphan-symbol carve-out in `tests/_rules_orphans.py` until this step). Each handler follows its text in `docs/sources.md` (The Adventure Crafter). Character Returns without an exited character needs a name from the npc generator; the handlers take the turning point's random generator; and one that needs the active plotline takes it where `roll_turning_point` holds it. The register entry "Meta plot points have no effect" leaves.
 
 **9j.12** The Adventure Crafter's procedure as the book gives it:
 
-- the plotline list's lines, one more each time a plotline is invoked, up to three, so that New Plotline's odds fall as the chapter goes on, and Choose Most Logical, which takes the entry that fits best and also stands for an empty or struck line; **Source:** its preview and worked example;
-- **waits for** the books: the consolidation of a full list in Mythic and the Adventure Crafter, which the engine starts at 25 entries rather than lines (`gamemaster/random_events.yaml` → `consolidation_threshold`).
+- the plotline list's lines, one more each time a plotline is invoked, up to three, so that New Plotline's odds fall as the chapter goes on, and Choose Most Logical, which takes the entry that fits best and also stands for an empty or struck line;
+- the consolidation of a full list in Mythic and the Adventure Crafter, which the engine starts at 25 entries rather than lines (`gamemaster/random_events.yaml` → `consolidation_threshold`).
 
 The register entry "The engine chooses the Adventure Crafter's plotline" leaves, or becomes Permanent where the book leaves the choice to the player.
 
@@ -297,7 +339,6 @@ Definition of done:
 - The register entries the substeps name leave `docs/divergences.md`; one stays only where the book leaves the player a choice the engine fixes, then as a Permanent entry with its reason.
 - `dispatch_meta` and the Characters List template leave the orphan-symbol carve-out with 9j.7.
 - Each rule is tested through the real path, and the quality gate is green. An Elvira run only where a substep changes what the narrator is told, with its cost named first, or within the budget (Q4).
-- The step closes with what only the books hold left open; those substeps stay, and a session skips them.
 
 Reference patterns:
 
@@ -312,11 +353,13 @@ As in 9j, each substep starts by reading its rule and builds what the reading se
 
 **9t.1** Mythic: an adventure starts at chaos 5, so the background vow's words stop moving a new game's start (`ruleset/creation.yaml` → `chaos_vow_modifiers`, `game/game_start.py` → `_compute_chaos_start`, a rule of the engine's own). A New NPC event brings a new character, named by the setting's generator, instead of rolling the Characters List (register "A New NPC event draws a known character" leaves).
 
-**9t.2** **Waits for:** Q17, for Test Your Relationship. Starforged's recover moves: Resupply's weak hit costs no momentum but meets a cost or complication first (`recover/resupply` in `ruleset/move_outcomes.yaml`); Sojourn makes two recover moves, one on a weak hit, as automatic strong hits instead of its fixed gains; Test Your Relationship's miss loses the connection, and its strong hit's disposition shift, which came from EdgeTales, is read against the book (register "Make a Connection shifts the NPC's disposition").
+**9t.2** **Waits for:** Q17 and Q23, for the two choices. Sojourn is made once a stay. Starforged's recover moves: Resupply's weak hit costs no momentum but meets a cost or complication first (`recover/resupply` in `ruleset/move_outcomes.yaml`); Sojourn makes two recover moves, one on a weak hit, as automatic strong hits instead of its fixed gains; Test Your Relationship's miss loses the connection, and its strong hit's disposition shift, which came from EdgeTales, is read against the book (register "Make a Connection shifts the NPC's disposition").
 
-**9t.3** **Waits for:** Q7. Continue a Legacy: each legacy track's roll gives one of the options the move offers, instead of a share of its boxes, and what the successor keeps of the world follows from them (register "A successor inherits by engine rule" leaves). Step 13b's Group C names the move. The predecessor's record keeps their pronouns, concept, background vow, and setting, which nothing reads (`models_story.py` → `PredecessorRecord`): the successor's opening and the narrator could tell of them.
+**9t.3** **Waits for:** Q7. Continue a Legacy: each legacy track's roll gives one of the options the move offers, instead of a share of its boxes, and what the successor keeps of the world follows from them (register "A successor inherits by engine rule" leaves). A connection shared so keeps its progress and its bond, where `ruleset/succession.py` → `apply_npc_carryover` starts every kept track anew and so loses the bond. Step 13b's Group C names the move. The predecessor's record keeps their pronouns, concept, background vow, and setting, which nothing reads (`models_story.py` → `PredecessorRecord`): the successor's opening and the narrator could tell of them.
 
 **9t.4** A move whose text names its time takes it, such as classic Make Camp's several hours (register "A move's own time is not read").
+
+**9t.5** Starforged's advice that stands in no move's text (`docs/starforged.md`: C11), told to the Brain and the narrator where it holds: Compel needs some leverage, and a second try a new one; a price can be one of the story instead of a number; and nobody checks their gear for what every spacer carries.
 
 ### 9u — What the narrator still decides
 
@@ -343,12 +386,6 @@ The meter level texts of `engine/narrator_status_descriptions.yaml` are read wit
 
 **9u.8** **Waits for:** step 33. The one unexplained background detail each scene comes from Mythic's element tables (sounds, smells, objects) with step 33.
 
-### 9v — Threats in Starforged and Sundered Isles by their own books
-
-**Waits for:** Starforged, page 235; a session skips the step until the user has it. Until then the engine keeps Delve's threats there, as the register says.
-
-Starforged has no menace track: its book keeps a looming danger on a campaign clock, by guidelines that Datasworn does not carry (the book's campaign clocks, which a faction's project names), and a scene's danger on a tension clock (9k). The threats the engine starts and advances there by Delve's rules (`ruleset/threats.py`, register entry "Starforged and Sundered Isles play Delve's threats") give way to Starforged's campaign clocks, read in the book first: what starts one, what advances it, and what a full one does. Sundered Isles follows Starforged unless its book says otherwise (Decisions, Each ruleset by its own books).
-
 ### 9k — Scene challenges
 
 The scene challenge of Starforged and Sundered Isles is configured but unreachable:
@@ -360,11 +397,24 @@ The scene challenge of Starforged and Sundered Isles is configured but unreachab
 
 **9k.1** Begin the Scene becomes a move the engine makes without a roll, as Reach a Milestone is (`docs/ruleset.md`, Moves without a roll): it joins `offered_without_roll` with its category, availability, and `no_roll` outcome in the same commit. The Brain names the objective as the track's name and picks the rank the move gives: troublesome with a clear advantage, dangerous when ready to act, formidable when unprepared or outmatched.
 
-**9k.2** What the move does in its turn without a roll: the track and a four-segment tension clock linked to it, which spawns keyed scenes like every clock, told to the narrator as consequences.
+**9k.2** What the move does in its turn without a roll: the track and a four-segment tension clock linked to it, told to the narrator as consequences. The clock spawns a keyed scene at half, as every clock does, but none at full (9k.3).
 
-**9k.3** `fill_clock` fills the active tension clock, as `ruleset/move_outcomes.yaml` has it from Datasworn: one segment on Face Danger's weak hit and on a miss of Face Danger or Secure an Advantage, two on a miss with a match. When the clock or the track is full, or events lead to the scene's conclusion, the scene concludes: Finish the Scene is made (`move:starforged/scene_challenge/finish_the_scene`).
+**9k.3** `fill_clock` fills the active tension clock, as `ruleset/move_outcomes.yaml` has it from Datasworn: one segment on Face Danger's weak hit and on a miss of Face Danger or Secure an Advantage, two on a miss with a match. When the clock or the track is full, or events lead to the scene's conclusion, the scene concludes, whatever the track holds: Finish the Scene is made (`move:starforged/scene_challenge/finish_the_scene`), and that is all a full clock does.
+
+**9k.4** While the scene runs every action is one of its two moves, so the others leave the offer, all but Enter the Fray: in a mass battle a fight inside the scene marks progress on it when won and fills a segment when lost. And the tension clock stands on its own, since Pay the Price may fill one outside a scene challenge too (`docs/starforged.md`: 9k). Classic has the scene challenge as well (`docs/isles.md`: 9k).
 
 **9k.5** A test plays a scene challenge from Begin the Scene to Finish the Scene through the real path and checks that misses fill the tension clock; an Elvira scenario starts one.
+
+### 9v — Threats in Starforged and Sundered Isles by their own books
+
+**Waits for:** Q24. It follows 9k, which builds the tension clock.
+
+Starforged has no menace track. Its book, by guidelines Datasworn's files do not carry (`docs/starforged.md`: 9v), keeps a danger off stage on a campaign clock and one at hand on a tension clock:
+
+- a campaign clock has 4 to 10 segments, a roll that is likely unless the character's deeds shift its odds advances it, and no miss does; full, its event comes about, and nobody forsakes a vow for it;
+- a tension clock may fill on a miss in the place of the miss's cost; full, the danger strikes, which can make the character give up a vow, a fight, or a journey.
+
+The threats the engine starts and advances there by Delve's rules (`ruleset/threats.py`, register entry "Starforged and Sundered Isles play Delve's threats") give way to these two. Which danger becomes which clock is the step's real choice. Sundered Isles follows Starforged unless its book says otherwise (Decisions, Each ruleset by its own books).
 
 ### 9m — Measuring the other prompts
 
@@ -387,6 +437,8 @@ The audit of principle 1 (AUDIT.md: one concern, one module) covered the four la
 
 ### 10 — Location and encounter generators
 
+**10.0** What the tables ask for first: the region the character is in (Terminus, Outlands, or Expanse; Myriads, Margins, or Reaches), which picks among 72 tables and which the state does not know; and the second and third column of a Datasworn table, which `setting/loader.py` → `OracleRow` drops and steps 14a, 25, 27, and 28 need too.
+
 **10.1** The location and settlement categories weighted by location properties and the world state (no prosperous trading post in a region at war, which needs the factions of 14a), each naming its game-state inputs as a fact type does in `gamemaster/fact_resolution.yaml`. A generated place takes its name from the setting's name tables (Starforged and Sundered Isles settlement names, classic's quick settlement names) where the player has not named it; the register entry "Places are rolled without the world state, and their names are narrated" leaves.
 
 **10.2** **Waits for:** Q19. An encounter category in `gamemaster/generation.yaml`, weighted by location properties, active threats, and chaos (a new yaml file, engine/encounter_weights.yaml); oracle for structure, AI for description; its output reaches the Brain as structured data (couples to steps 12 and 25).
@@ -396,11 +448,11 @@ The audit of principle 1 (AUDIT.md: one concern, one module) covered the four la
 
 **10.3** `<generated>` tags replace unstructured invention, at a net prompt cost near zero.
 
-**10.6** The setting's own tables feed the generators: the atlas regions of classic and Sundered Isles for locations; the Datasworn NPC entries, Starforged creatures and starships, and Delve monstrosities for encounters.
+**10.6** The setting's own tables feed the generators: classic's atlas regions for locations, and Sundered Isles' beasts, which are oracle tables; the Datasworn NPC entries, Starforged creatures and starships, and Delve monstrosities for encounters.
 
 **10.7** Perils and opportunities of the place. Starforged's location themes, derelicts, vaults, planets, and space, and Sundered Isles' overland, caves, ruins, and shipwrecks have peril and opportunity tables, which Starforged's Pay the Price names among its suggestions (`oracle_rollable:*/**/peril`); Sundered Isles' seafaring has a pair as well.
 
-- At a generated place a miss takes its worsening from the peril table, and a result whose move text offers an opportunity takes it from the opportunity table, each told as a consequence. The moves say how the two meet: Starforged's Explore a Waypoint finds an opportunity on a strong hit, a peril on a weak hit, and pays the price on a miss, which may ask the oracle for a hardship, so a peril is one way to pay the price there and comes in the place of its table, not on top.
+- At a generated place a miss takes its worsening from the peril table, and a result whose move text offers an opportunity takes it from the opportunity table, each told as a consequence. The moves say how the two meet: Starforged's Explore a Waypoint finds an opportunity on a strong hit, a peril on a weak hit, and pays the price on a miss, which may ask the oracle for a hardship, so a peril is one way to pay the price there and comes in the place of its table, not on top. An opportunity also comes on a strong hit with a match on Undertake an Expedition.
 - Classic keeps Pay the Price; Delve's Reveal a Danger comes with step 26.
 - A place keeps the choices its rolls made, not only their text, so a path such as `location_theme/{theme}/peril` resolves on a later turn.
 
@@ -417,6 +469,13 @@ The step's tests come with the substep each belongs to, among them fixed-seed Cr
 
 **Waits for:** Q11.
 
+In substeps, each with its tables in Datasworn (`docs/starforged.md` and `docs/isles.md`: 10b):
+
+- **10b.1** The starting sector or chart: its region, settlements or islands with what is known of each, and the passages between them.
+- **10b.2** The first connection, made with an automatic strong hit: an NPC with a role, a rank, and a home, from the first turn.
+- **10b.3** The incident and the first vow it leads to (9af.3), with a tension clock of its own in the place of the one named after the background vow.
+- **10b.4** The history, quirks, look, and name of the ship creation gives (9af), and the character's background, whose table also gives two fitting paths, a help at creation.
+
 The opening scene and the character's start come from the setting's launch tables instead of the narrator's invention: Starforged's inciting incident and background assets, and Sundered Isles' getting-underway tables. The quest starters Datasworn carries with each truth option are candidates for the opening threads.
 
 Found in 9r: today the narrator invents the opening from a task of the fork period (one thing out of place, one NPC present and a second glimpsed, `task_opening` in `prompts/tasks.yaml`), which starts in the morning and gets a threat clock named after the background vow at 1 of 6 (`gamemaster/opening.yaml`, from EdgeTales' opening extraction). The launch tables replace these, the clock with what they give the opening's danger.
@@ -429,12 +488,12 @@ Found in 9r: today the narrator invents the opening from a task of the fork peri
 - **What it decides** (widened by 9r). The Director, from EdgeTales, also decides what happens next (`narrator_guidance`, which the narrator follows), what an NPC should do or feel (`npc_guidance`), and how an NPC sees the player (reflections, with its agenda, instinct, arc, and description), all of which the design document leaves to systems (register "An AI Director steers the story and the NPCs").
 - **When it runs.** Which of these stay with an AI, when the Director runs (every three scenes and on EdgeTales' list of triggers), and when a reflection falls due, which EdgeTales' importance scores time (`emotions/importance.yaml`, `npc.reflection_threshold`; only 18 of their 168 words can be reached by the labels the engine writes), is decided here with the user.
 
-**11.1** Tier 1 (throwaway): demeanor, name, and disposition rolled without an AI call from the setting's character oracles (Starforged first look, initial disposition, role, goal, revealed aspect; classic role, goal, descriptor) and the Adventure Crafter's character tables (`crafters/character_traits.py` → `roll_character_traits`, which then leaves the orphan-symbol carve-out).
+**11.1** Tier 1 (throwaway): demeanor, name, and disposition rolled without an AI call from the setting's character oracles (Starforged first look and initial disposition; classic descriptor) and the Adventure Crafter's character tables (`crafters/character_traits.py` → `roll_character_traits`, which then leaves the orphan-symbol carve-out). By the book a first meeting shows no more than that; the disposition has twelve results, more than the engine's own list, so yaml maps them (`docs/starforged.md`: 11).
 
 - The tables join the npc category's oracle paths beside the name tables, and the narrator receives the values as structured context.
 - They also replace what EdgeTales gave a new NPC: the default disposition and a first memory by disposition (`npc.default_new_npc_disposition`, `disposition_to_seed_emotion`), with Starforged's initial disposition where the setting has one. The opening extraction's agendas, instincts, and secrets go to 11.2.
 
-**11.2** Tier 2 (recurring): full AIMS, and with 12.1 a goal clock; the Director writes only the AIMS, from the tier-1 base and the active threads, with always-relevant context (location, faction state once step 14 lands) injected.
+**11.2** Tier 2 (recurring): what comes with acquaintance, rolled from the same oracles (Starforged role, goal, and revealed aspect; classic role and goal), full AIMS, and with 12.1 a goal clock; the Director writes only the AIMS, from the tier-1 base and the active threads, with always-relevant context (location, faction state once step 14 lands) injected.
 
 **11.3** Promotion trigger in a new yaml file, engine/npc_promotion.yaml, default three interactions in five scenes, counted from the NPC's memories; a tier field on NpcData as a config-key string, not a Python enum.
 
@@ -466,7 +525,7 @@ NPCs draw on their description, agenda, arc, and earlier scenes, and keep an une
 
 Builds on step 11 and `check_npc_agency` (`pacing.npc_agency_interval`). No clock has an NPC owner today, so its agency tick and the owner rename in `gamemaster/npc/lifecycle.py` → `merge_npc_identity` never run; the goal clock makes `owner_id` an NPC id rather than a name. A state correction retells the session log's clock events that are not `autonomous`, so an agency tick, which the turn's narration does not tell as a clock event, is marked like the scene-end ticks.
 
-**12.1** `goal_clock: ClockData | None` on NpcData, ticked after scene-end bookkeeping on deterministic triggers in a new yaml file, engine/npc_goal_clocks.yaml: bond below N, health below N, scene count.
+**12.1** `goal_clock: ClockData | None` on NpcData, ticked after scene-end bookkeeping on deterministic triggers in a new yaml file, engine/npc_goal_clocks.yaml: bond below N, health below N, scene count. No ruleset gives an NPC a health meter, so the second reads the character's health or falls away.
 
 **12.3** **Waits for:** step 13. A filled goal clock produces an `<npc_action>` tag, at most one per scene (config), prompt-injected since it is always relevant when present, bounded, and needs no AI selection, from the fate question of step 13. Built the other way round, 12.3 would need an answer of its own (a meaning table and templates in `prompts/blocks.yaml`) that step 13 throws away, so 13 is built before 12.3.
 
@@ -501,13 +560,13 @@ Datasworn data the engine holds but does not act on comes here when no other ste
 
 **Group B**, engine triggers at their callsites, each with a tag for the narrator (`<failure_marked>`, `<setback>`, `<defeat_faced>`) and its config (failure-track length, setback redirect) in the relevant yaml:
 
-- **13b.8** a miss marks Delve's failure track (`failure/mark_your_failure`, at the miss in `game/action_resolution.py`, beside `advance_menace_on_miss`); Delve's failure track, which Datasworn marks optional, joins the campaign's legacy tracks here, the user's choice; Learn From Your Failures then spends it from 6 boxes;
+- **13b.8** a miss marks Delve's failure track once, a miss on a progress move twice (`failure/mark_your_failure`, at the miss in `game/action_resolution.py`, beside `advance_menace_on_miss`); Delve's failure track, which Datasworn marks optional, joins the campaign's legacy tracks here, the user's choice; Learn From Your Failures then spends it from 6 boxes;
 - **13b.9** momentum at its minimum (`suffer/face_a_setback`, at the momentum clamp of `ruleset/meters.py` → `adjust_momentum`);
-- **13b.10** an objective lost in a fight (`combat/face_defeat`).
+- **13b.10** an objective a foe or an event takes from the character in a fight (`combat/face_defeat`), whose own giving up is 9ag.3.
 
 `advance_menace_on_miss`, `pay_the_price`, and Out of Supply already follow this pattern. A move that creates a clock whose type has keyed scenes calls `spawn_keyed_scenes_for_clock`.
 
-**Group C**, elsewhere or deliberately not wired: `legacy/continue_a_legacy` (succession, its options in 9t.3), `fate/ask_the_oracle` (the game master's own), `scene_challenge/begin_the_scene` (9k), `threshold/overcome_destruction` (28), and the five session moves (a divergence).
+**Group C**, elsewhere or deliberately not wired: `legacy/continue_a_legacy` (succession, its options in 9t.3), `fate/ask_the_oracle` (the game master's own), `scene_challenge/begin_the_scene` (9k), `threshold/overcome_destruction` (19), and the five session moves (a divergence).
 
 **13b.11 Duels.** Draw the Circle's boasts are modelled, but the duel opens no combat track, so the foe's initiative after a miss or the boast Grant first strike is narrated; wiring the duel into the combat track and position belongs here.
 
@@ -524,11 +583,11 @@ Tests: each formal move through the move-outcome pipeline, each trigger under it
 
 ### 14a — Faction data model
 
-FactionData with name, goal, tenets, members, and its standing toward the other factions, which the design document places in a setting's static layer; `faction_id` on NpcData and the factions in `GameState`. The save format breaks.
+FactionData with name, goal, tenets, members, and its standing toward the other factions, which the design document places in a setting's static layer; `faction_id` on NpcData and the factions in `GameState`. The save format breaks. Sundered Isles' grid of who holds what is a ready rule for their influence (`docs/isles.md`: 14a and 14b).
 
 ### 14b — Scheme clocks and chapter-spanning factions
 
-**Source:** Blades in the Dark's rules online, for how many segments a danger takes and how a faction's clock ticks between scenes.
+**Waits for:** 9v, whose campaign clocks, and so Q24, are how a faction's project runs in Starforged and Sundered Isles, two rivals with a clock each. Classic has none, so there Blades in the Dark's faction clocks serve (`docs/sources.md`, Online).
 
 A scheme clock per faction that ticks on its own and queues a faction event when full (`gamemaster/clock_keyed_scenes.yaml` already covers `scheme`); factions carry over chapters through the three-place chapter pattern; faction archetypes come from the setting's Datasworn oracles through its generators (`docs/settings.md`; classic Ironsworn has none).
 
@@ -559,33 +618,6 @@ Faction context for activated NPCs, a `<faction_event>` tag when a scheme clock 
 
 Player reputation per faction, whose extremes override personal bond in the stance resolver, and NPC loyalty derived from faction bond against player bond through connection tracks.
 
-### 19 — Companion and vehicle assets
-
-Companion health and vehicle condition tracks, with Withstand Damage as a suffer move.
-
-- Companion Takes a Hit and Withstand Damage roll with the asset's meter, which `ruleset/roll_sources.py` → `roll_source_without_stat` then reads beside condition meters and connection ranks.
-- An `/assets` command; companions and vehicles in `<character_state>`.
-- Withstand Damage at 0 integrity rolls its own table, which the move carries (Sundered Isles' inside its own move).
-- Starforged's starship history and quirks are rolled when the command vehicle is created.
-- A battered vehicle takes no integrity from Withstand Damage, on a strong or a weak hit, as the move says. Repair clears battered for two of its points and gives +1 integrity for one, and does not say whether a battered vehicle may take it; the engine lets it, a reading for the register. Datasworn's `prevents_recovery` leaves it empty, since integrity is an asset's meter (found in 9n.2h).
-
-### 20 — Asset rollout per setting
-
-Every ability plays through the step 18 pipeline, one substep per category of assets, each a session of one or two releases that starts from 18.2a's inventory. Delve has no assets of its own. **Waits for:** Q20, for which setting goes first. The add read from an ability's text goes with whichever category comes last.
-
-- **20.1** Classic combat talents (14 assets, 42 abilities).
-- **20.2** Classic paths, the first half (37 assets, 111 abilities in the two halves).
-- **20.3** Classic paths, the second half.
-- **20.4** Classic rituals (17, 51), with their own moves and the mystic-backlash oracle.
-- **20.5** Classic companions (10, 30), after step 19.
-- **20.6** Starforged paths, the first half (46, 138 in the two).
-- **20.7** Starforged paths, the second half.
-- **20.8** Starforged companions, command vehicle, and support vehicles (19, 57), after step 19.
-- **20.9** Starforged modules (15, 45), after step 19.
-- **20.10** Sundered Isles paths (25, 75), Crew Commander's own rules in step 29.
-- **20.11** Sundered Isles modules (16, 48), after step 19.
-- **20.12** Sundered Isles companions, deeds, Cohort and Fleet Commander among them, and vehicles (19, 57), after step 19.
-
 ### 21 — Relationship event detection
 
 The metadata extraction reports relationship events per NPC (a promise broken, betrayal, sacrifice, a debt owed or repaid, loyalty shown), kept on NpcData for steps 22 and 23.
@@ -606,22 +638,34 @@ Requests and triangles between NPCs, limited to those that involve the player; e
 
 An expedition object (Option C) and its moves (Undertake an Expedition, Explore a Waypoint, Make a Discovery, Confront Chaos, Finish, Set a Course), with waypoints as a generator category and as scene boundaries.
 
+- Set a Course is made only along a known route: a passage of the chart (10b.1), a way travelled before, or one on a map the character bought. The state keeps the routes, and a finished expedition adds one; today the engine offers the move always (`docs/starforged.md`: A14).
+- Classic's Follow a Path, one roll for a known road, is its counterpart (`docs/isles.md`: C9).
+
 ### 26 — Site exploration data model and Delve
 
-One site model (Option C) for every setting, with Delve's 8 themes and 12 domains, its denizen matrix, its site moves, its 20 prepared sites, and its 62 rarities with Wield a Rarity. Discover a Site starts the site's track, which today no move can, so Delve the Depths and Locate Your Objective are never offered.
+**Waits for:** Q26. **Source:** `docs/isles.md` (26), Gain a Rarity, Reveal a Danger's own table for a danger without a site, and the 1 supply Delve's Check Your Gear needs among it.
+
+One site model (Option C) for Delve's sites, with Delve's 8 themes and 12 domains, its denizen matrix, its site moves, its 20 prepared sites, and its 62 rarities with Wield a Rarity. Discover a Site starts the site's track, which today no move can, so Delve the Depths and Locate Your Objective are never offered.
 
 - Delve the Depths reads its move's tables (`Move.tables`): a strong hit marks progress and finds an opportunity on Find an Opportunity's table; a weak hit rolls the table of the stat it used, whose rows mark progress, find an opportunity, or reveal a danger; a miss reveals a danger.
 - Reveal a Danger then reads the site's theme and domain cards, Escape the Depths' weak hit takes its costs, and a miss on Locate Your Objective lets the player go on, so the register entry "Delve's site moves play without a site" leaves.
 
 ### 27 — Sites for Starforged and Sundered Isles
 
-Starforged's derelicts, precursor vaults, and location themes, and Sundered Isles' exploration, as site configurations without Python; Starforged's anomaly-effect oracle comes with the vaults.
+**Waits for:** step 25. **Source:** `docs/isles.md` (27). Neither book has site moves: a derelict, a vault, a cave, or a ruin is an expedition with a rank whose waypoints are its areas. Starforged's derelicts, precursor vaults, and location themes, and Sundered Isles' exploration, as configurations of step 25's expedition without Python; Starforged's anomaly-effect oracle comes with the vaults.
 
 ### 28 — Sundered Isles specifics
 
-- Ship mechanics through the asset pipeline of steps 18 and 19, with the ship created at the start, which `creation_flow.has_ship_creation` in `data/settings/sundered_isles.yaml` announces and nothing reads yet.
-- The cursed die, a d10 of its own rolled with the oracle dice: on a 10 the table's cursed version answers, in the place of the result or added to it, as Datasworn's curse tag on the cursed table says (**Source:** the setting's own page). Starforged's `cursed` impact is a separate mechanic, and the companion Chattering Skull adds the die to a move.
+**Waits for:** Q25, for the cursed die and the realms.
+
+- Ship mechanics through the asset pipeline of steps 18 and 19, for the ship creation gives (9af.2).
+- The cursed die, a d10 of its own rolled with the oracle dice where a table has a cursed version: on a 10 the same roll is read on that version, but the crew, weapon, ship mission, and settlement focus tables add to their result instead, two of which Datasworn tags wrongly (`docs/isles.md`: 28). Starforged's `cursed` impact is a separate mechanic, and the companion Chattering Skull adds the die to a move.
 - The setting's own oracle categories and misc tables.
+- The realms of sky and stars, or their entry in the register; and the two moons, which colour the challenge dice and could be a line to the narrator (`docs/isles.md`: C10).
+
+### 28b — Fights at sea
+
+The heart of Sundered Isles, in no step until 2026-12-27 (`docs/isles.md`: C1): sighting, approach, engagement, and boarding, the last two each a fight with an objective, and a tension clock for the enemy's aim. **Waits for:** 9ag, 9k, and 19, and for its wealth Q25. With it come the setting's weather, its interludes, a quiet scene at sea that also serves 14c's breather, and wealth if the user wants it.
 
 ### 29 — Crew mechanics
 
@@ -629,7 +673,7 @@ The crew is an asset, not a system of its own: the path Crew Commander, whole in
 
 - after a roll of a move that leads the crew or that they aid, the player may spend 1 command to better the result by one step, and may pay the price with 1 command: both are a question like the momentum burn (9ad.1);
 - at 0 the asset counts as an impact;
-- a reward or respite rolls +heart and restores 4 or 2.
+- a reward or respite rolls +heart and restores 4 or 2, and on a miss 2 with a threat to the crew; the second ability raises the maximum to 6.
 
 ### 30 — Player vs PC knowledge
 
@@ -648,7 +692,7 @@ Mythic's chaos variants, each with its own fate chart, and the prepared-adventur
 
 ### 32b — A chapter's structure from Mythic and the Adventure Crafter
 
-A chapter's three acts of about twenty scenes (`engine/creativity_seeds.yaml` → `scene_range_default`, `blueprint.act_phases` in `crafters/adventure_crafter.yaml`), with one turning point rolled for each at chapter start, came from EdgeTales, not from a source. **Waits for:** Q12; for Mythic's side of it, the book. **Source:** the Adventure Crafter's preview: an adventure is over when all its plotlines, or the main one, are resolved, and no number of turning points is fixed; when a turning point is rolled is read there and in the worked example first. The chapter then follows it, its revelations (9i) staying bound to its turning points, and a departure the reading finds goes to the register. Read beside the register entry "Chaos factor per turn" and step 32.
+A chapter's three acts of about twenty scenes (`engine/creativity_seeds.yaml` → `scene_range_default`, `blueprint.act_phases` in `crafters/adventure_crafter.yaml`), with one turning point rolled for each at chapter start, came from EdgeTales, not from a source. **Waits for:** Q12. **Source:** `docs/sources.md` (The Adventure Crafter) and `docs/starforged.md` (32b): an adventure is over when all its plotlines, or the main one, are resolved, and no number of turning points is fixed; when a turning point is rolled is read there and in the worked example first. The chapter then follows it, its revelations (9i) staying bound to its turning points, and a departure the reading finds goes to the register. A new chapter can open with Begin a Session's vignette and its +1 momentum, which the register sets aside as table management. Read beside the register entry "Chaos factor per turn" and step 32.
 
 Found in 9i's Elvira run: both revelations landed at their act's end, since their keyed scenes were bond thresholds (6 and 7), which classic then reached only through a bond, which nothing sealed yet. Fifteen of the 33 plot points of `keyed_scene_mapping` wait for a bond, at thresholds the engine chose, not the book (register "Keyed scenes are the engine's").
 
@@ -701,7 +745,7 @@ Finished work in its shortest form; git holds the details, in the commits whose 
 - **9f — Prompt tuning,** with every role on Sonnet 5.5 at effort medium then, and Elvira on Haiku 5.5 (baseline 6.41 ± 0.14); rewording the narrator stayed within the noise, so the remaining faults are for the engine.
 - **9g — Tests through the real creation path** (`create_game` in `tests/_creation.py`).
 - **9l — Complications as clocks** (`docs/gamemaster.md`, Complication clocks).
-- **9j, so far:** classic's rules read against the books and built as they settle it (9j.1, 9j.2, 9j.5, 9j.8 to 9j.11, and part of 9j.6), which `docs/ruleset.md` describes. Its Elvira run reached no bond, threat advance, or follow-up move, so only their tests hold those.
+- **9j, so far:** the words of Mythic's and the Adventure Crafter's tables hold but for one, which 9ad.5 mends (9j.4, `docs/sources.md`); classic's rules read against the books and built as they settle it (9j.1, 9j.2, 9j.5, 9j.8 to 9j.11, and part of 9j.6), which `docs/ruleset.md` describes. Its Elvira run reached no bond, threat advance, or follow-up move, so only their tests hold those.
 - **9h — Principle audits** of principles 2 to 5 (AUDIT.md, Status). The Brain keeps its hand-written hints, which chose moves better than the book's triggers (30 of 30 against 29 of 30).
 - **9n — Four layers** (ARCHITECTURE.md, The four layers; `docs/gamemaster.md`, Questions to the ruleset).
 - **9o — No dataclass defaults and prompt markup from yaml,** with the player's words escaped (SECURITY.md).

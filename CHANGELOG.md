@@ -8,6 +8,18 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.27.2] — 2026-12-27
+
+The books' rules found online, read against the engine, and brought into the roadmap; documents only. The user wanted nothing skipped for want of a book, and nothing has to be: the Starforged and Sundered Isles books, Delve's sidebars, the Adventure Crafter's texts, and Mythic's procedures stand online under their licences (`docs/sources.md`).
+
+- **Two readers held both books' rules against the engine.** What they found, with pages, is in `docs/starforged.md` and `docs/isles.md`: the faults, what decides each roadmap step, and what no step named. The session checked the weightiest in the text and the code.
+- **Faults to the front:** Delve's menace fills two to three times too fast and ends vows that should stand (9ad.11); a character's start gives other assets and another vow than the books (the new step 9af); and fights lack control by every move, several objectives, flight, and a foe's own harm (the new step 9ag).
+- **The tables hold:** all 49 meaning tables, 186 plot points, and 80 character descriptors agree with independent copies but for one name. The character identity Spy turned out to be the engine's own, put where the book prints a dash, and has its entry in the register.
+- **New in the plan:** what a plot point means, brought to the front at the user's wish (9ad.13), fights at sea (28b), the region a character is in (10.0), and the start of a campaign in substeps (10b). Scene challenges (9k) now come before the threats that use their clock (9v).
+- **The user's answers** of the day are in Decisions: who chooses at the brink, how fast an NPC trusts, and the assets right after 9w. Four new questions came from the reading and the check (Q26 to Q29).
+
+Two fresh readers checked the result, one laying the old roadmap beside the new, one the source files beside the roadmap, the texts, and the code. No step was lost; they found addresses that had gone, contradictions between steps, findings without a place, and one ending decided without asking, all worked in. The quality gate is green: 2130 tests, coverage 96.52%, mypy, pylint, and ruff clean.
+
 ## [2026.12.27.1] — 2026-12-27
 
 The roadmap made fit for sessions that work on their own, at the user's request; documents only.
