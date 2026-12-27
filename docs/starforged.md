@@ -36,7 +36,7 @@ Ordered by what a player notices.
 ### A5. A second weak hit on Face Death or Face Desolation
 - Book (V/Chapter1/SF_CH1_Impacts, Marking Impacts, p. 53): an impact offered in place of a harsher outcome cannot be taken when it is already marked. The weak hit's way back means marking doomed (or tormented). So a character who is still doomed has only the noble sacrifice left.
 - Engine: `ruleset/move_handlers.py` `_return_with_a_vow` (line 150) starts a second bound vow and skips the mark silently. Completing either vow then clears the one impact.
-- Notice: rare, decisive. It is a reading of a general rule, not a line in the move, so the user is asked (roadmap, Q27). The classic book was not checked for the same rule.
+- Notice: rare, decisive. It is a reading of a general rule, not a line in the move. Settled: the user lets them return (`docs/divergences.md`), so what is left is that one vow fulfilled clears the impact while the other still binds. The classic book was not checked for the same rule.
 
 ### A6. A cleared legacy track counts as nothing
 - Book (Earn Experience p. 224; Legacy Tracks p. 46; also in Datasworn's text of Earn Experience): once a legacy track has been filled and cleared, a progress roll against it is resolved as if at 10.
@@ -67,7 +67,7 @@ Ordered by what a player notices.
 ### A11. The register's reason for "costs 1" leaves out the book's default
 - Not a missing entry but an incomplete one. The register says the rules leave the size to the player. The book gives a default: when in doubt, serious, so 2 (p. 199, 201, 203, 204, 205, 207), and in a fight the foe's rank sets it: troublesome 1, dangerous and formidable 2, extreme and epic 3 (V/Chapter4/SF_CH4_NPC Components, p. 256).
 - Against it: p. 33 and p. 245 (solo play) advise starting small and letting costs grow with repeated failure.
-- The rank rule is an engine rule waiting to be used: the open combat track's rank is known. A question for the user, since it makes fights harder.
+- The rank rule is an engine rule waiting to be used: the open combat track's rank is known. The user takes it, for fights only (9ag.4).
 
 ### A12. The obstacle after a missed vow does not hold back a milestone
 - Book (Swear an Iron Vow, p. 156): overcoming the obstacle of a miss is not itself a milestone.
@@ -99,7 +99,7 @@ Ordered by what a player notices.
 
 ### 9ad
 - 9ad.4: "add +1" of each aiding connection stacks; take A7 along (Swear an Iron Vow +1/+2, Test Your Relationship +1).
-- 9ad.2: at Face Death the choice is between a noble sacrifice and an extreme vow with doomed; with doomed already marked only the first is left (A5). Q16: at 0 the player chooses among the passing impact, the lasting one, AND the table, also when both impacts are free.
+- 9ad.2: at Face Death the choice is between a noble sacrifice and an extreme vow with doomed, also for who is doomed already (A5). By the book the player at 0 chooses among the passing impact, the lasting one, AND the table, also when both impacts are free; the user leaves that to the engine.
 
 ### 9k Scene challenges. READ: V/Chapter3/Moves/Scene/_SF_CH3_Scene Moves, SF_CH3_Begin/Finish the Scene (p. 239-241); Datasworn `scene_challenge/*`
 1. Rank troublesome (clear advantage), dangerous (ready, and the one when unsure), formidable (unprepared); clock always 4 segments.
@@ -198,7 +198,7 @@ Page 51 says outright that until battered is repaired the vehicle's integrity ca
 7. Starship 5; support vehicles 3 to 6 and companions 2 to 5 stand in the data.
 
 ### 18.4, 20 Assets. READ: V/Chapter1/SF_CH1_Assets (p. 54-59)
-- Q5 is answered by the book for Starforged: a DEED's "Once you ..." bars taking it, at creation always, later until it has happened. A path's "If you wield ..." does not bar taking it: the asset then works only for an action that uses that thing. So it goes into the bonus's condition, not into creation.
+- What an asset asks (roadmap.md, Decisions): a DEED's "Once you ..." bars taking it, at creation always, later until it has happened. A path's "If you wield ..." does not bar taking it: the asset then works only for an action that uses that thing. So it goes into the bonus's condition, not into creation.
 - Second and third ability in any order (18.4 has it).
 - No ability on a progress move unless it names one.
 - `/advance new` takes a deed today without a check (register, "Most abilities").

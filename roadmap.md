@@ -23,14 +23,7 @@ The roadmap stays short. A later step is a sketch: its aim, its substeps where t
 
 The one list of what only the user decides (CLAUDE.md, What a session asks before it builds). A question goes here the moment a step meets it, with what the session advises, and the substeps that wait for it name it. A session puts to the user, at its start and at most five at a time, the questions NEXT STEP and the step after it wait for and those the order of the steps hangs on. An answer goes to Decisions and the question leaves; its number is not used again.
 
-**To ask now:**
-
-- **Q27 — A burden already borne at the brink.** Who returns from Face Death or Face Desolation is marked for it: doomed, in classic cursed, or tormented. By a general rule of Starforged an impact already marked cannot be taken again, which leaves someone who still bears that mark only the noble sacrifice, so the story ends; the engine lets them return with a second vow. Whether classic has the rule was not found. Advice: let them return, so that the choice stays theirs. Waiting: nothing; 9ad.2 offers both choices until the answer.
-- **Q16 — Four lasting choices the engine makes.** At health or spirit 0 a miss marks the passing condition before the lasting one, and rolls the move's table, which the player may choose at once, only when both are marked; a forged bond in Starforged makes the connection help more and never gives them a second role; classic's Test Your Bond on a weak hit keeps the bond and tells the proof they ask, which nothing then follows up; and Fated always takes its rescue from death, as a redeemed Oathbreaker always gives up the asset for the stat. Advice: leave all four to the engine. Waiting: nothing; the engine keeps them until the answer.
-- **Q4 — A budget for Elvira.** A turn costs about 16 cents on Opus 5.6 (`docs/ai.md`), a run of 15 turns about $2.40. Advice: a fixed sum per step, within which a session plays runs without asking. Until it is answered a session names each run's cost and asks first. Waiting: 11d.
-- **Q5 — What an asset asks before it is taken.** Datasworn's requirements are a deed in play ("Once you Forsake Your Vow..."), a thing the character has ("If you wield a bow..."), or, with the companions, a line of flavour. The Starforged book bars a deed until it has happened, at creation always, and lets a path be taken without its thing, which then works only when it is used. Advice: do that in every setting, the path's thing then a condition of its clause (18.2b), and pass over the companions' flavour. Waiting: 18.4.
-- **Q21 — The vow a character starts with.** By the books the background vow is epic, a lifelong aim that hardly moves (classic: extreme or epic), and Starforged and Sundered Isles start the story with a second, smaller vow, sworn with a roll after the incident that sets it off. The engine gives only the background vow, extreme unless the player changes it, so a book-true one alone would make a new game feel stuck. Advice: both, the background vow's rank fixed at epic, and in classic the player's choice of extreme or epic. Waiting: 9af.3.
-- **Q22 — How hard a foe hits.** A foe costs the character 1 health whatever their rank. By the books the rank sets it: in classic 1 to 5, in Starforged 1, 2, 2, 3, 3. Fights become harder, and an epic foe a real danger. Outside a fight Starforged's book takes 2 when in doubt, and advises who plays alone to start light and let costs grow with failure. Advice: follow the books in a fight, and keep 1 outside it. Waiting: 9ag.4.
+**To ask now:** nothing. Steps 9ad, 9af, and 9ag wait for no answer; Q29, for step 18, is the first that comes near.
 
 **To ask when their step comes near:**
 
@@ -76,7 +69,17 @@ The one list of what only the user decides (CLAUDE.md, What a session asks befor
 - **The game master's questions.** Where the game master needs to know something of the system, the system's own rules leave it first, and what remains it asks in its own coarse words, which each ruleset answers from its yaml (`docs/gamemaster.md`, Questions to the ruleset). A value the turn already hands along stays a parameter.
 - **Threats belong to the ruleset** (Delve's menace, ranks, and Forsake Your Vow): the game master and the crafters ask for a new danger in their own words, and each ruleset decides what it becomes, which keeps the most room for other systems.
 
-**Endings are the player's (2026-12-27).** The user's choices. Before something ends a character's story or puts it at stake at the character's own hand, the game asks the player: at Fated's fulfilled background vow, in classic as in Starforged, and before Sorcerer's reroll that leads to Face Desolation. A no to the first leaves the vow unfulfilled and the character plays on. What the dice of Face Death and Face Desolation decide stays theirs. On their weak hit the player chooses between dying in a noble sacrifice and returning bound to a vow, and where stress makes the character give up a vow, the player names which.
+**Endings are the player's (2026-12-27).** The user's choices. Before something ends a character's story or puts it at stake at the character's own hand, the game asks the player: at Fated's fulfilled background vow, in classic as in Starforged, and before Sorcerer's reroll that leads to Face Desolation. A no to the first leaves the vow unfulfilled and the character plays on. What the dice of Face Death and Face Desolation decide stays theirs. On their weak hit the player chooses between dying in a noble sacrifice and returning bound to a vow, and where stress makes the character give up a vow, the player names which. Someone who still bears the mark of an earlier return (doomed, in classic cursed, or tormented) may return again with a second vow, where a strict reading of Starforged's rule on impacts leaves only the sacrifice, so that the choice stays theirs.
+
+**Four lasting choices stay the engine's (2026-12-27).** The user's choice. At health or spirit 0 a miss marks the passing condition before the lasting one, and rolls the move's table only when both are marked; a bond forged in Starforged makes the connection help more and never gives them a second role; classic's Test Your Bond on a weak hit keeps the bond and tells the proof they ask; and Fated always takes its rescue from death, as a redeemed Oathbreaker always gives up the asset for the stat.
+
+**The vow a character starts with (2026-12-27).** The user's choice, by the books: the background vow is epic, a lifelong aim that hardly moves, and in classic extreme or epic as the player picks. In Starforged and Sundered Isles a second, smaller vow starts the story, sworn with a roll after the incident that sets it off, since the epic one alone would make a new game feel stuck.
+
+**A foe hits by their rank (2026-12-27).** The user's choice, by the books, knowing that fights become harder: 1 to 5 in classic, and 1, 2, 2, 3, 3 in Starforged and Sundered Isles, from troublesome to epic. Outside a fight a price stays 1, as Starforged advises who plays alone to start light.
+
+**What an asset asks before it is taken (2026-12-27).** The user's choice, in every setting as Starforged's book has it. A deed in play ("Once you Forsake Your Vow...") bars the asset until it has happened, at creation always. A thing the character has ("If you wield a bow...") does not bar it, and becomes a condition of the ability's clause (18.2b). The companions' line of flavour asks nothing.
+
+**A budget for Elvira (2026-12-27).** The user's choice: $5 a step, within which a session plays runs without asking, still only where a run makes a real difference (CLAUDE.md, Elvira runs). A turn costs about 16 cents on Opus 5.6 (`docs/ai.md`), a run of 15 turns about $2.40. What a run cost stands in its CHANGELOG entry, and more than the budget is asked first.
 
 **NPCs trust slowly (2026-12-27).** The user's choice: what opens an NPC's agenda and instinct comes about halfway the scale of closeness, their secrets near the bond.
 
@@ -139,7 +142,7 @@ A reload, a reconnect, a correction, and new input treat a standing question as 
 
 **9ad.11** Delve's threats by Delve's text (`docs/isles.md`: A1 to A4), which classic plays now and Starforged until 9v; it comes this early because it ends vows that should stand. A mark of menace fills one box of ten, whatever the threat's rank; the engine fills by rank, so a dangerous threat forces its vow forsaken in half the time and a troublesome one sooner still. Fulfilled with a miss and taken up again, the vow keeps its threat with a new goal and an empty track, and that miss does not advance it. Forsaken before the track is full, the threat reaches its goal, and the narrator is told. And only a strong hit defeats it: on a weak hit it stays, as a danger no vow faces, with a new goal and an empty track, and the narrator is told that it shows a new side or comes back.
 
-**9ad.2** The other choices the user takes back: at the brink the noble sacrifice or the vow, extreme or in classic also formidable, and which vow is given up. Each is a choice among two answers or more, where the burn's is a yes or a no; a reload, a reconnect, a correction, new input, and Elvira treat it as in 9ad.1. With it comes the burn the engine withholds (`docs/starforged.md`: A4): after a roll it makes itself, Face Death included, the player may burn momentum as after any other. Someone who still bears the mark of an earlier return keeps both choices, as the engine has it now, until Q27 is answered. Face Death and the giving up come in the middle of a turn, as follow-up moves, also on a turn without a roll, so the turn has to be able to stop there and go on after the answer, which 9ad.1's two questions do not need.
+**9ad.2** The other choices the user takes back: at the brink the noble sacrifice or the vow, extreme or in classic also formidable, and which vow is given up. Each is a choice among two answers or more, where the burn's is a yes or a no; a reload, a reconnect, a correction, new input, and Elvira treat it as in 9ad.1. With it comes the burn the engine withholds (`docs/starforged.md`: A4): after a roll it makes itself, Face Death included, the player may burn momentum as after any other. Someone who still bears the mark of an earlier return keeps both choices, and the mark then stays until every vow bound to it is fulfilled; today the first one clears it (`ruleset/tracks.py` → `complete_track`). Face Death and the giving up come in the middle of a turn, as follow-up moves, also on a turn without a roll, so the turn has to be able to stop there and go on after the answer, which 9ad.1's two questions do not need.
 
 **9ad.3** An NPC's description loses what was known. The metadata extraction is asked for newly established facts, and `gamemaster/npc/processing.py` → `_apply_description_updates` puts them in the place of the whole description (found in 9ac). The Director's reflection does the same with a text its prompt holds to 100 characters (`director.py`, updated_description). Both add to what the description held and neither replaces it, without growing past what the prompts can carry.
 
@@ -193,7 +196,7 @@ Who a player can be at the start is not what the books give, in every new game o
 
 - **9af.1** Starforged: two paths, the starship free, and one more asset: a module, a support vehicle, a companion, or a third path. Today the ship costs that one pick, and who picks otherwise has none.
 - **9af.2** Sundered Isles: a ship free, by choice a Sailing Ship, which Datasworn lacks and its card gives, a Flagship, or none; then a support vehicle, a path, a companion, or with a Flagship a module. Its paths are its own 25 and the 31 of Starforged the book's guide names, with six of its deeds for later; Datasworn tags them (`sundered_isles.recommended` in `data/starforged.json`), all but Outcast and Vestige. `/advance new` then offers that deck too, instead of every Starforged asset. The choice of ship is what `creation_flow.has_ship_creation` announces and nothing reads yet.
-- **9af.3** **Waits for:** Q21. The background vow's rank by its ruleset, and in Starforged and Sundered Isles the first vow, troublesome or dangerous, sworn with a real roll. The incident it answers comes from the tables of 10b; until that step the player words it.
+- **9af.3** The background vow's rank by its ruleset (Decisions, The vow a character starts with), and in Starforged and Sundered Isles the first vow, troublesome or dangerous, sworn with a real roll. The incident it answers comes from the tables of 10b; until that step the player words it.
 
 Definition of done: every asset and rank creation offers is one the book offers, each setting's creation is played in a test, and `docs/settings.md`, which says each book offers only its own paths, says what holds.
 
@@ -204,7 +207,7 @@ Definition of done: every asset and rank creation offers is one the book offers,
 - **9ag.1** Every move sets who is in control: one that is no combat move takes the character in control on a strong hit and into a bad spot otherwise, unless its text says more. In a fight React Under Fire and Gain Ground stand in for Face Danger and Secure an Advantage, which leave the offer.
 - **9ag.2** A fight has one objective or several, each with its name, rank, and track; settling one goes on with the rest. Formidable is the rank when nothing says otherwise, a step lower with good position or helpers, a step higher outmatched, which the Brain is told.
 - **9ag.3** A character can run, surrender, or let an objective go: Face Defeat as a move without a roll, which clears the objective and pays the price. Today a fight can only be left by rolling.
-- **9ag.4** **Waits for:** Q22. A foe's harm by their rank, in classic too, and what Q22 settles outside a fight (register "Pay the Price costs 1").
+- **9ag.4** A foe's harm by their rank, in classic too (Decisions, A foe hits by their rank; register "Pay the Price costs 1").
 
 Definition of done: a fight with two objectives, one won and one fled, plays through the real path in a test, and an Elvira run plays a fight.
 
@@ -229,7 +232,7 @@ Every character starts with paths and assets, and most of their abilities give o
 
 **18.3** Rerolls beyond 18.1's rule (`ruleset/rolls.py` → `dice_to_reroll`): those with a price or a condition of their own, such as Tech's, which rerolls all dice on a weak hit, and Trader's, which rerolls an action die below the character's supply.
 
-**18.4** **Waits for:** Q5, for the requirements. Upgrades and starting abilities, chosen by the player (the user's choice): `/advance upgrade <asset> <ability>`, and character creation asks the starting ability of an asset with none enabled. What an asset asks for before it is taken is checked too, as Q5's answer has it: its requirement in Datasworn (`requirement`, prose such as "Once you Forsake Your Vow..." on Oathbreaker, "If you wield a bow..." on Archer), and the epic background vow classic's Fated speaks of, which creation, preset to extreme, does not tell the player. Creation shows only the names of paths and assets, so it tells what a chosen one does too: Fated's vow, fulfilled, ends the character's story, which the player now hears first in `/tracks`. The register entry "Most abilities of an asset give only their add" loses its "in order".
+**18.4** Upgrades and starting abilities, chosen by the player (the user's choice): `/advance upgrade <asset> <ability>`, and character creation asks the starting ability of an asset with none enabled. What an asset asks for before it is taken is checked too (Decisions, What an asset asks before it is taken): its requirement in Datasworn (`requirement`, prose such as "Once you Forsake Your Vow..." on Oathbreaker, "If you wield a bow..." on Archer), and the epic background vow classic's Fated speaks of, which creation, preset to extreme, does not tell the player. Creation shows only the names of paths and assets, so it tells what a chosen one does too: Fated's vow, fulfilled, ends the character's story, which the player now hears first in `/tracks`. The register entry "Most abilities of an asset give only their add" loses its "in order".
 
 **18.5** An asset's own state on the game state: its meters and boxes (`controls`; a companion's and a vehicle's with step 19), its options, and what `enhance_asset` changes.
 
@@ -237,7 +240,7 @@ Definition of done:
 
 - An ability's effects come from yaml through one pipeline, so step 20 adds assets without Python; each effect is tested through the real path with real Datasworn ids as character creation stores them.
 - Rerolls, upgrades, and starting abilities follow the user's choices; the register entry "Most abilities of an asset give only their add" leaves, or keeps only what step 20 still adds.
-- An Elvira run where the narrator is told something new, with its cost named first.
+- An Elvira run where the narrator is told something new, within the budget (Decisions).
 
 Reference patterns:
 
@@ -278,7 +281,7 @@ Definition of done:
 - Elvira's own faults are gone, and the project-rule scans read `tests/elvira` too.
 - Every mechanic the substeps above name that a run can reach is counted, checked, or judged, and a scenario prepares what a random run seldom reaches; what the engine cannot reach yet is named with its step.
 - WebSocket mode records coverage and runs the checks of direct mode through shared code.
-- Elvira runs only where they make a real difference, with their cost named first, or within the budget once the user gives one (Q4).
+- Elvira runs only where they make a real difference, within the budget (Decisions).
 
 Reference patterns:
 
@@ -338,7 +341,7 @@ Definition of done:
 - Each substep follows its source as the reading settles it, and the CHANGELOG entry names what each reading found.
 - The register entries the substeps name leave `docs/divergences.md`; one stays only where the book leaves the player a choice the engine fixes, then as a Permanent entry with its reason.
 - `dispatch_meta` and the Characters List template leave the orphan-symbol carve-out with 9j.7.
-- Each rule is tested through the real path, and the quality gate is green. An Elvira run only where a substep changes what the narrator is told, with its cost named first, or within the budget (Q4).
+- Each rule is tested through the real path, and the quality gate is green. An Elvira run only where a substep changes what the narrator is told, within the budget (Decisions).
 
 Reference patterns:
 
@@ -363,7 +366,7 @@ As in 9j, each substep starts by reading its rule and builds what the reading se
 
 ### 9u — What the narrator still decides
 
-Rules of the narrator's prompt that came from EdgeTales and decide something in the fiction (9r). Each leaves only with what the engine puts in its place, in the same substep (Decisions, From EdgeTales to the sources), measured with Elvira before and after within the budget (Q4), since rewording the narrator on Sonnet stayed within the noise (9f).
+Rules of the narrator's prompt that came from EdgeTales and decide something in the fiction (9r). Each leaves only with what the engine puts in its place, in the same substep (Decisions, From EdgeTales to the sources), measured with Elvira before and after within the budget (Decisions), since rewording the narrator on Sonnet stayed within the noise (9f).
 
 **9u.1** Emotional carry-through: earlier emotional beats stay in the character's body and perception, a feeling the narrator picks for the player character, against PLAYER AGENCY, INNER LIFE. What the engine holds takes its place: the meters and impacts of `<character_state>`, which the narrator shows in body and perception, and what a beat left behind in the state.
 
@@ -517,9 +520,7 @@ The tests, each in the substep it belongs to: tier-1 NPCs spawn deterministicall
 
 ### 11d — Narrator direction on NPC backstory
 
-**Waits for:** the budget (Q4).
-
-NPCs draw on their description, agenda, arc, and earlier scenes, and keep an unestablished past vague rather than invent family or history; phrased as direction, not prohibition, and measured with Elvira before and after.
+NPCs draw on their description, agenda, arc, and earlier scenes, and keep an unestablished past vague rather than invent family or history; phrased as direction, not prohibition, and measured with Elvira before and after within the budget (Decisions).
 
 ### 12 — NPC goal clocks and autonomous actions
 
@@ -602,7 +603,7 @@ Found reading the docs against the code: nothing ticks the progress clock a Move
 
 ### 14c — Clock and threat pressure in narrative direction
 
-The narrator learns about a clock only when it fills, while the design document names clock states and threat levels as sources of narrative intensity. A pressure tier from the fullest clock and the highest menace feeds the existing intensity derivation, with no numbers or names in the prompt; measured with Elvira before and after within the budget (Q4).
+The narrator learns about a clock only when it fills, while the design document names clock states and threat levels as sources of narrative intensity. A pressure tier from the fullest clock and the highest menace feeds the existing intensity derivation, with no numbers or names in the prompt; measured with Elvira before and after within the budget (Decisions).
 
 Found in 9r (register "Narrative direction reads the meters and the outcome"):
 

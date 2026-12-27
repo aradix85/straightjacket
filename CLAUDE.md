@@ -51,7 +51,7 @@ Light choices stay the engine's, as `docs/divergences.md` has them (Choices the 
 **Elvira runs.**
 
 - Elvira runs on the real models again since 9i, the user's choice now that the work builds rather than tidies, but only when a run makes a real difference to the work, and never more runs or turns than that needs: tokens and credit are not to be wasted. A measurement of the engine as it was, when the decision does not hang on it, is no such run. The runs that releases without them left open are not caught up.
-- The Elvira sessions a step needs are part of the work. Say what a measuring round will cost before starting it, estimated from the last run's report; the API spend limit is set in the Claude Console (Settings, Billing).
+- The Elvira sessions a step needs are part of the work, and a session plays them without asking within the step's budget (roadmap.md, Decisions, A budget for Elvira). Estimate what a round will cost from the last run's report before starting it, and ask first when it goes past the budget; the API spend limit is set in the Claude Console (Settings, Billing).
 
 **Sub-agents.** A session that hands work to a sub-agent does it by AGENTS.md, which says what a session hands off and keeps, what a task carries, and how a release is checked (the user's choice). The line below imports that file, so that Claude Code hands it over with this one.
 

@@ -66,7 +66,7 @@ Ordered by how much a player notices.
 
 - **Text:** IM Enter the Fray and Endure Harm, the same in DS: a foe inflicts 1 to 5 harm by its rank, and Endure Harm and Endure Stress lose that much, or what fits the situation.
 - **Engine:** a fight costs health only through Pay the Price's row, always 1 (`ruleset/pay_the_price.yaml`). No code reads the combat track's rank for harm.
-- **Register:** "Classic harm is always 1" is about the harm the character inflicts. "Pay the Price costs 1" waits for the user's answer (roadmap, Q22).
+- **Register:** "Classic harm is always 1" is about the harm the character inflicts. "Pay the Price costs 1" holds outside a fight only.
 - **Player notices:** some: an epic foe wounds like a troublesome one.
 
 ### A9. Two adds of Starforged's own moves are missing (Starforged and SI)

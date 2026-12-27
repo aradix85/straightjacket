@@ -8,6 +8,10 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.27.3] — 2026-12-27
+
+Six questions answered by the user, each as the session advised; documents only. They stand in roadmap.md, Decisions: who still bears the mark of an earlier return from the brink may return again, four lasting choices stay the engine's, Elvira has a budget of $5 a step, a deed bars an asset until it has happened, a character starts with the vows the books give, and a foe hits by their rank. Steps 9ad, 9af, 9ag, 18.4, and 11d no longer wait for an answer. The checks of the documents pass; no code changed since the gate of 2026.12.27.2.
+
 ## [2026.12.27.2] — 2026-12-27
 
 The books' rules found online, read against the engine, and brought into the roadmap; documents only. The user wanted nothing skipped for want of a book, and nothing has to be: the Starforged and Sundered Isles books, Delve's sidebars, the Adventure Crafter's texts, and Mythic's procedures stand online under their licences (`docs/sources.md`).

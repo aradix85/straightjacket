@@ -50,4 +50,3 @@ Found and read 2026-12-27; an address with a commit was read at that commit.
 
 - **Delve's chapter 6,** its guidance on threats. The sidebars in iron-moves carry the rules but not the experience for a threat overcome, which two reviews give, one of them seen only in a search's summary (https://castelviator.wordpress.com/2023/08/31/ironsworn-delve-rpg-a-review-eng/ and https://drivethrurpg.com/en/product/302260/ironsworn-delve; roadmap, Q28). That menace fills one box a mark has a second witness in the Ironsworn sheet of Roll20 (its repository roll20-character-sheets, folder Ironsworn).
 - **When an adventure of Mythic ends.** The Adventure Crafter says it for its own.
-- **Whether classic keeps an impact already marked from being taken again,** as Starforged does (roadmap, Q27).
