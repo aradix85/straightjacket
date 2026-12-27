@@ -140,5 +140,5 @@ The audits below name the submodules as they were when they ran. Their code has 
 
 ## Open
 
-- Principle 2: `theme_die_table` in `crafters/adventure_crafter.yaml` repeats the random themes of `data/adventure_crafter.json`, and the loader checks the two against each other (`docs/story.md`, Adventure Crafter tables). Roadmap 9j.12, which reads the theme roll in the book, rolls it from the JSON instead.
-- Principle 1 for `game/`, `ai/`, `tools/`, `correction/`, the files directly under `engine/`, `web/`, and the top level. Step 1a flags `web/handlers.py`, `game/turn.py`, and `prompt_shared.py`, each over 400 lines.
+- Principle 2: `theme_die_table` in `crafters/adventure_crafter.yaml` repeats the random themes of `data/adventure_crafter.json`, and the loader checks the two against each other (`docs/story.md`, Adventure Crafter tables). Roadmap 9ad.5, which ranks the themes as the source does, rolls them from the JSON instead.
+- Principle 1 for `game/`, `ai/`, `tools/`, `correction/`, the files directly under `engine/`, `web/`, and the top level: roadmap 9ae. Step 1a flags `web/handlers.py`, `game/turn.py`, `prompt_shared.py`, and `gamemaster/config_types.py`, each over 400 lines.

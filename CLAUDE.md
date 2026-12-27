@@ -36,6 +36,14 @@ Every substep and every session ends with both of these before its commit:
 
 README.md and ORIGINS.md are background. For anything else a sub-agent reports what bears on the step. Then the session continues with NEXT STEP.
 
+**What a session asks before it builds** (the user's choice, 2026-12-27: the work goes on without them, but fills in little by itself). Three kinds of decision are the user's, however clear the source is, and are asked before the code, never reported after it. They stand in roadmap.md (Questions for the user), each with the session's advice and the substeps that wait for it:
+
+- what ends a story, a character, or a chapter, or changes a character for good;
+- what takes a choice from the player that the rules or the game give them;
+- a rule that decides the fiction and has no source, or a source that can be read in two ways that play differently, or that cannot be read at all.
+
+Light choices stay the engine's, as `docs/divergences.md` has them (Choices the engine makes for the player): momentum, supply, which of two small benefits. So do the numbers inside a rule the user chose. Both go in the register, and need no question.
+
 **The design document** is not in the repository; README.md links it, and the user's repository `aradix85/narrative-rpg-engine` holds it as a pdf (version 2.4), which `pdftotext` reads. It is theory, and the engine is its practice, which may depart from it (the user's words).
 
 **Sources before prompts.** The user wants as much as possible to come from the source material: where a rulebook table can settle what the narrator still invents, that is the fix to reach for, ahead of new prompt wording, which on Sonnet stayed within the noise (9f).

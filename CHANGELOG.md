@@ -8,6 +8,17 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.27.1] — 2026-12-27
+
+The roadmap made fit for sessions that work on their own, at the user's request; documents only.
+
+- **What the user decides** stands in one list, Questions for the user, each with the session's advice and what waits for it, and CLAUDE.md says which decisions a session asks before it builds: an ending, a choice taken from the player, a rule without a clear source.
+- **Where a rule is read** names, for the whole roadmap, what the data files hold, what is lawfully online with its address, and the little that only a book holds, so that a step waits for a book only where it must. Several steps sent to a book turned out to be answered by Datasworn, the crew of Sundered Isles among them.
+- **Faults come first:** the new step 9ad gathers those that stood in later steps, and what the search and the user added: several connections may aid one roll in Starforged, the Adventure Crafter's themes may not repeat, and the game asks before it ends a character's story (Decisions).
+- **Smaller steps:** 18.2 in three, the asset rollout of step 20 in twelve by category, the Location Crafter in four, and the unimplemented moves of 13b and 13c numbered. The rest of the audit of principle 1, which stood only in AUDIT.md, is step 9ae.
+
+Two checkers read it: one laid the old and the new text side by side, one read it as a new session would. What they found is mended, among it five missing questions, three conditions that had fallen out, and two faults the code holds in more places than the step said. Steps before and after: 43 and 45; no substep is gone but the two that only said to write tests, which now go with what they test.
+
 ## [2026.12.27.0] — 2026-12-27
 
 The vow abilities, roadmap 18.1: the paths Fated, Oathbreaker, and Lore Hunter and Sorcerer's third ability do in play what their Datasworn text says, where only an add ever took effect. Their effects stand in yaml under each ability's Datasworn id, in the vocabulary of the move outcomes, and one module applies them to the turn's move, a follow-up move, a milestone, a filled box, and a forsaken vow (`docs/ruleset.md`, Assets).
