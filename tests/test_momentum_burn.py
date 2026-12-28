@@ -20,7 +20,7 @@ from straightjacket.engine.ruleset import move_outcome
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.suffer import start_dying_clock
 from straightjacket.web import handlers, server
-from straightjacket.web.messages import AdvanceMessage, BurnMessage, EmptyMessage, NameMessage, TextMessage
+from straightjacket.web.messages import AdvanceMessage, AnswerMessage, EmptyMessage, NameMessage, TextMessage
 from straightjacket.web.session import Session, new_session
 from tests._creation import (
     OPENING_TEXT,
@@ -42,14 +42,14 @@ def forced_miss(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _turn_then_burn(provider: TurnProvider, game: GameState) -> tuple[GameState, str, DirectorCall | None]:
-    _narration, roll, offer, _director = process_turn(
-        provider, game, "I slip past Mira into the archive vault", stream=None
-    )
+    played = process_turn(provider, game, "I slip past Mira into the archive vault", stream=None)
+    roll, offer = played.roll, played.question
     assert roll is not None
     assert roll.result == "MISS"
     assert offer is not None
     assert offer.new_result == "STRONG_HIT"
-    narration, director = process_momentum_burn(provider, game, offer)
+    played = process_momentum_burn(provider, game, offer)
+    narration, director = played.narration, played.director_call
     return game, narration, director
 
 
@@ -112,9 +112,7 @@ def test_burn_updates_the_turn_snapshot() -> None:
 @pytest.mark.usefixtures("forced_miss")
 def test_burn_runs_scene_end_bookkeeping_exactly_once() -> None:
     reference = library_game()
-    _n, _r, _o, _d = process_turn(
-        TurnProvider(brain_answer()), reference, "I slip past Mira into the archive vault", stream=None
-    )
+    process_turn(TurnProvider(brain_answer()), reference, "I slip past Mira into the archive vault", stream=None)
     game, _narration, _director = _turn_then_burn(TurnProvider(brain_answer()), library_game())
 
     assert len(game.narrative.scene_intensity_history) == len(reference.narrative.scene_intensity_history)
@@ -144,22 +142,22 @@ def test_a_burn_at_the_history_cap_keeps_the_earlier_entries() -> None:
         NarrationEntry(scene=n, prompt_summary=f"Scene {n}", narration=f"Earlier scene {n}.") for n in range(1, cap + 1)
     ]
     provider = TurnProvider(brain_answer())
-    _n, _r, offer, _d = process_turn(provider, game, "I slip past Mira into the archive vault", stream=None)
+    offer = process_turn(provider, game, "I slip past Mira into the archive vault", stream=None).question
     assert offer is not None
     before = copy.deepcopy(game)
 
-    narration, _director = process_momentum_burn(provider, game, offer)
+    narration = process_momentum_burn(provider, game, offer).narration
 
     assert not check_turn_replacement(before, game, narration, 2, "momentum burn", keeps_location=True)
 
 
 @pytest.mark.usefixtures("forced_miss")
-def test_new_player_input_withdraws_a_pending_burn_offer(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_new_player_input_withdraws_a_question_offer(monkeypatch: pytest.MonkeyPatch) -> None:
     game = library_game()
-    _n, _r, offer, _d = process_turn(TurnProvider(brain_answer()), game, "I slip into the vault", stream=None)
+    offer = process_turn(TurnProvider(brain_answer()), game, "I slip into the vault", stream=None).question
     session = new_session()
     session.game = game
-    session.pending_burn = offer
+    session.question = offer
 
     def failing_turn(*_args: object) -> None:
         msg = "narrator: test"
@@ -170,7 +168,7 @@ def test_new_player_input_withdraws_a_pending_burn_offer(monkeypatch: pytest.Mon
 
     asyncio.run(handlers.handle_player_input(session, RecordingWebSocket(), TextMessage(text="I walk away")))
 
-    assert session.pending_burn is None
+    assert session.question is None
 
 
 class _FlakyNarrator(TurnProvider):
@@ -241,7 +239,7 @@ def test_a_game_over_turn_offers_the_burn_before_it_announces_the_end(
     assert [t for t in _types(ws) if t in {"burn_offer", "game_over"}] == ["burn_offer"]
     assert len(_game_of(session).campaign.predecessors) == 1
 
-    asyncio.run(handlers.handle_burn_momentum(session, ws, BurnMessage(accept=False)))
+    asyncio.run(handlers.handle_answer(session, ws, AnswerMessage(accept=False)))
 
     assert _types(ws)[-2:] == ["game_over", "turn_complete"]
     assert (len(_game_of(session).campaign.predecessors), _game_of(session).campaign.pending_succession) == (1, True)
@@ -251,7 +249,7 @@ def test_a_game_over_turn_offers_the_burn_before_it_announces_the_end(
 def test_a_burn_that_saves_the_character_leaves_no_predecessor(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     session, ws, _provider = _dying_on_a_miss(monkeypatch, tmp_path, TurnProvider(_HEAL))
 
-    asyncio.run(handlers.handle_burn_momentum(session, ws, BurnMessage(accept=True)))
+    asyncio.run(handlers.handle_answer(session, ws, AnswerMessage(accept=True)))
 
     game = _game_of(session)
     assert (game.game_over, game.campaign.predecessors, game.campaign.pending_succession) == (False, [], False)
@@ -267,7 +265,7 @@ def test_a_burn_that_does_not_save_the_character_archives_them_once(
 ) -> None:
     session, ws, _provider = _dying_on_a_miss(monkeypatch, tmp_path, TurnProvider(_PRESS_ON))
 
-    asyncio.run(handlers.handle_burn_momentum(session, ws, BurnMessage(accept=True)))
+    asyncio.run(handlers.handle_answer(session, ws, AnswerMessage(accept=True)))
 
     game = _game_of(session)
     assert game.end_reason == "death"
@@ -281,15 +279,15 @@ def test_a_burn_that_does_not_save_the_character_archives_them_once(
 def test_a_failed_burn_is_rolled_back_and_offered_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     provider = _FlakyNarrator(_HEAL)
     session, _ws, _provider = _dying_on_a_miss(monkeypatch, tmp_path, provider)
-    offer = session.pending_burn
+    offer = session.question
     before = _game_of(session).to_dict()
     provider.narrator_down = True
     ws = RecordingWebSocket()
 
-    asyncio.run(handlers.handle_burn_momentum(session, ws, BurnMessage(accept=True)))
+    asyncio.run(handlers.handle_answer(session, ws, AnswerMessage(accept=True)))
 
     assert _types(ws)[-2:] == ["error", "burn_offer"]
-    assert session.pending_burn is offer
+    assert session.question is offer
     assert _game_of(session).to_dict() == before
 
 
@@ -305,7 +303,7 @@ def test_a_game_that_is_over_answers_input_and_corrections_with_what_stands(
     asyncio.run(handlers.handle_correction(session, standing, TextMessage(text="I meant to run")))
     assert _types(standing) == ["burn_offer", "burn_offer"]
 
-    asyncio.run(handlers.handle_burn_momentum(session, standing, BurnMessage(accept=False)))
+    asyncio.run(handlers.handle_answer(session, standing, AnswerMessage(accept=False)))
     ended = RecordingWebSocket()
     asyncio.run(handlers.handle_player_input(session, ended, TextMessage(text="I stand up")))
     asyncio.run(handlers.handle_correction(session, ended, TextMessage(text="I meant to run")))
@@ -328,7 +326,7 @@ def test_a_reload_drops_a_standing_burn_and_shows_the_end_while_a_reconnect_offe
     reloaded = RecordingWebSocket()
     asyncio.run(handlers.handle_select_player(session, reloaded, NameMessage(name="Kael")))
     assert _types(reloaded) == ["player_selected", "game_over"]
-    assert session.pending_burn is None
+    assert session.question is None
 
 
 def test_a_correction_that_replays_the_turn_into_death_prepares_the_succession_once(
@@ -347,7 +345,7 @@ def test_a_correction_that_replays_the_turn_into_death_prepares_the_succession_o
     assert (len(_game_of(session).campaign.predecessors), _game_of(session).campaign.pending_succession) == (1, True)
     assert _types(ws)[-2:] == ["burn_offer", "turn_complete"]
 
-    asyncio.run(handlers.handle_burn_momentum(session, ws, BurnMessage(accept=False)))
+    asyncio.run(handlers.handle_answer(session, ws, AnswerMessage(accept=False)))
 
     assert _types(ws)[-2:] == ["game_over", "turn_complete"]
     assert len(_game_of(session).campaign.predecessors) == 1
@@ -358,7 +356,7 @@ def test_a_failed_correction_leaves_the_burn_offer_standing(monkeypatch: pytest.
     provider = _FlakyNarrator(_PRESS_ON)
     session = _session(monkeypatch, tmp_path, provider)
     _play(session, "I slip into the vault")
-    offer = session.pending_burn
+    offer = session.question
     assert offer is not None
     provider.narrator_down = True
     ws = RecordingWebSocket()
@@ -366,20 +364,31 @@ def test_a_failed_correction_leaves_the_burn_offer_standing(monkeypatch: pytest.
     asyncio.run(handlers.handle_correction(session, ws, TextMessage(text="I meant to climb")))
 
     assert _types(ws)[-2:] == ["error", "burn_offer"]
-    assert session.pending_burn is offer
+    assert session.question is offer
 
 
 @pytest.mark.usefixtures("forced_miss")
 def test_retiring_withdraws_a_standing_burn_offer(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     session = _session(monkeypatch, tmp_path, TurnProvider(_PRESS_ON))
     _play(session, "I slip into the vault")
-    offer = session.pending_burn
+    offer = session.question
     assert offer is not None
     ws = RecordingWebSocket()
 
     asyncio.run(handlers.handle_retire(session, ws, EmptyMessage()))
 
-    assert (session.pending_burn, _types(ws)) == (None, ["game_over"])
+    assert (session.question, _types(ws)) == (None, ["game_over"])
+
+
+@pytest.mark.usefixtures("forced_miss")
+def test_deleting_the_player_withdraws_a_standing_burn_offer(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    session = _session(monkeypatch, tmp_path, TurnProvider(_PRESS_ON))
+    _play(session, "I slip into the vault")
+    ws = RecordingWebSocket()
+
+    asyncio.run(handlers.handle_delete_player(session, ws, NameMessage(name="Kael")))
+
+    assert (session.game, session.question) == (None, None)
 
 
 @pytest.mark.usefixtures("forced_miss")
@@ -393,7 +402,7 @@ def test_what_the_player_chose_between_a_turn_and_its_burn_or_correction_stays(
     asyncio.run(handlers.handle_advance_asset(session, ws, AdvanceMessage(kind="new", name="cave_lion")))
     asyncio.run(handlers.handle_dismiss_epilogue(session, ws, EmptyMessage()))
 
-    asyncio.run(handlers.handle_burn_momentum(session, ws, BurnMessage(accept=True)))
+    asyncio.run(handlers.handle_answer(session, ws, AnswerMessage(accept=True)))
     asyncio.run(handlers.handle_correction(session, ws, TextMessage(text="I meant to climb")))
 
     campaign = _game_of(session).campaign

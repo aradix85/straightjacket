@@ -21,7 +21,7 @@ from straightjacket.i18n import all_strings, t
 from straightjacket.web.handlers import (
     _send,
     handle_advance_asset,
-    handle_burn_momentum,
+    handle_answer,
     handle_correction,
     handle_create_player,
     handle_debug_state,
@@ -48,7 +48,7 @@ from straightjacket.web.handlers import (
 )
 from straightjacket.web.messages import (
     AdvanceMessage,
-    BurnMessage,
+    AnswerMessage,
     CreationMessage,
     EmptyMessage,
     NameMessage,
@@ -85,7 +85,7 @@ _ROUTES: dict[str, _Route] = {
     "start_game": _route(CreationMessage, handle_start_game),
     "player_input": _route(TextMessage, handle_player_input),
     "correction": _route(TextMessage, handle_correction),
-    "burn_momentum": _route(BurnMessage, handle_burn_momentum),
+    "answer": _route(AnswerMessage, handle_answer),
     "list_saves": _route(EmptyMessage, handle_list_saves),
     "save": _route(NameMessage, handle_save),
     "load": _route(NameMessage, handle_load),

@@ -31,7 +31,7 @@ def _provider(correction: dict[str, object], *brains: dict[str, object]) -> Turn
 def _played_game(provider: TurnProvider, monkeypatch: pytest.MonkeyPatch) -> GameState:
     game = library_game()
     force_result(monkeypatch, "MISS")
-    _narration, _roll, _offer, _director = process_turn(provider, game, "I shove past the guard", stream=None)
+    process_turn(provider, game, "I shove past the guard", stream=None)
     return game
 
 
@@ -43,7 +43,7 @@ def test_correction_input_misread_full_flow(monkeypatch: pytest.MonkeyPatch) -> 
     scene_before = game.narrative.scene_count
     history_len_before = len(game.narrative.narration_history)
 
-    narration, _offer, _director_ctx = process_correction(provider, game, "I didn't want to attack")
+    narration = process_correction(provider, game, "I didn't want to attack").narration
 
     assert game.resources.meters["health"] == snap_health
     assert game.narrative.scene_count == scene_before
@@ -70,9 +70,7 @@ def test_an_analysis_with_a_value_of_another_type_changes_no_npc_and_keeps_the_s
 def test_correction_to_dialog_does_not_roll_even_with_a_stat(monkeypatch: pytest.MonkeyPatch) -> None:
     provider = _provider(_MISREAD, _SHOVE, {**_TALK, "stat": "heart", "dialog_only": False})
     game = _played_game(provider, monkeypatch)
-    narration, _offer, _director_ctx = process_correction(
-        provider, game, "That's not what I said, I was asking a question"
-    )
+    narration = process_correction(provider, game, "That's not what I said, I was asking a question").narration
 
     assert len(narration) > 10
     assert game.narrative.session_log[-1].result == "dialog"
@@ -84,7 +82,7 @@ def test_correction_state_error_full_flow(monkeypatch: pytest.MonkeyPatch) -> No
     assert game.npcs[0].disposition == "friendly"
     history_len_before = len(game.narrative.narration_history)
 
-    narration, _offer, _director_ctx = process_correction(provider, game, "Mira should be loyal")
+    narration = process_correction(provider, game, "Mira should be loyal").narration
 
     assert game.npcs[0].disposition == "loyal"
     assert len(narration) > 10

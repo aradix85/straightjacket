@@ -28,14 +28,7 @@ from straightjacket.engine.ruleset.succession import (
 )
 from straightjacket.engine.serialization import serialize
 from straightjacket.web.serializers import build_succession_summary
-from tests._creation import (
-    OPENING_TEXT,
-    OpeningProvider,
-    TurnProvider,
-    creation_data,
-    hearthwood_game,
-    library_game,
-)
+from tests._creation import OPENING_TEXT, OpeningProvider, TurnProvider, creation_data, hearthwood_game, library_game
 from tests._helpers import (
     make_character_entry,
     make_game_state,

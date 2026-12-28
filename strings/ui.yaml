@@ -40,8 +40,8 @@ ui.delete: Delete
 ui.delete_confirm: Delete?
 ui.burn_title: Burn Momentum?
 ui.burn_text: '{current} → {upgrade} (costs {cost} momentum)'
-ui.burn_yes: Yes!
-ui.burn_no: 'No'
+ui.yes: 'Yes'
+ui.no: 'No'
 ui.complete_title: The story has reached its conclusion
 ui.complete_text: You can keep playing or wrap up this chapter with an epilogue.
 ui.keep_playing: Keep Playing

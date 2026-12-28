@@ -242,7 +242,7 @@ def test_the_narration_reaches_the_director_after_the_turn_escaped(monkeypatch: 
     force_result(monkeypatch, "MISS")
     provider = _TaggingNarrator(brain_answer())
     game = library_game()
-    _narration, _roll, _offer, director_call = process_turn(provider, game, "I slip into the vault", stream=None)
+    director_call = process_turn(provider, game, "I slip into the vault", stream=None).director_call
     assert director_call is not None
 
     run_deferred_director(provider, game, director_call)

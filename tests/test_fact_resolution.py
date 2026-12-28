@@ -268,7 +268,7 @@ def test_the_turn_resolves_facts_at_the_place_it_moves_to(monkeypatch: pytest.Mo
     _force(monkeypatch, "MISS")
     provider = TurnProvider(_brain(location_change={"name": "Archive Vault", "kind": "location"}))
     game = _game()
-    _n, _r, _o, _d = process_turn(provider, game, "I force the vault door", stream=None)
+    process_turn(provider, game, "I force the vault door", stream=None)
 
     assert [(f.fact_type, f.location) for f in game.world.facts] == [("locked", "Archive Vault")]
     assert game.last_turn_snapshot is not None
@@ -281,7 +281,7 @@ def test_a_hit_clears_the_fact_but_the_narrator_still_gets_it(monkeypatch: pytes
     _force(monkeypatch, "STRONG_HIT")
     provider = TurnProvider(_brain())
     game = _game()
-    _n, _r, _o, _d = process_turn(provider, game, "I force the vault door", stream=None)
+    process_turn(provider, game, "I force the vault door", stream=None)
 
     assert not game.world.facts
     assert "<facts>" in provider.prompts[-1]
@@ -337,11 +337,11 @@ def test_a_burn_keeps_the_facts_and_clears_them_on_the_better_result(
     _force(monkeypatch, "MISS")
     provider = TurnProvider(_brain())
     game = _game()
-    _n, _r, offer, _d = process_turn(provider, game, "I force the vault door", stream=None)
+    offer = process_turn(provider, game, "I force the vault door", stream=None).question
     assert offer is not None
     assert [f.fact_type for f in game.world.facts] == ["locked"]
 
-    _narration, _director = process_momentum_burn(provider, game, offer)
+    process_momentum_burn(provider, game, offer)
 
     assert not game.world.facts
     assert "<facts>" in provider.prompts[-1]
@@ -362,7 +362,7 @@ def test_a_search_that_hits_is_not_told_that_nothing_useful_is_here(
 ) -> None:
     provider = _nothing_useful_search(monkeypatch, result)
     game = _game()
-    _n, _r, _o, _d = process_turn(provider, game, "I search the shelves", stream=None)
+    process_turn(provider, game, "I search the shelves", stream=None)
 
     told = gm().fact_resolution.types["useful"].description in provider.prompts[-1]
     assert told == (result == "MISS")
@@ -372,10 +372,10 @@ def test_a_search_that_hits_is_not_told_that_nothing_useful_is_here(
 def test_a_burn_to_a_hit_overrules_nothing_useful(monkeypatch: pytest.MonkeyPatch) -> None:
     provider = _nothing_useful_search(monkeypatch, "MISS")
     game = _game()
-    _n, _r, offer, _d = process_turn(provider, game, "I search the shelves", stream=None)
+    offer = process_turn(provider, game, "I search the shelves", stream=None).question
     assert offer is not None
 
-    _narration, _director = process_momentum_burn(provider, game, offer)
+    process_momentum_burn(provider, game, offer)
 
     assert gm().fact_resolution.types["useful"].description not in provider.prompts[-1]
     assert not game.world.facts
@@ -385,10 +385,10 @@ def test_a_correction_reuses_the_facts_of_the_turn(counted_fate: list[str], monk
     _force(monkeypatch, "MISS")
     provider = TurnProvider(_brain())
     game = _game()
-    _n, _r, _o, _d = process_turn(provider, game, "I force the vault door", stream=None)
+    process_turn(provider, game, "I force the vault door", stream=None)
     first = list(game.world.facts)
 
-    _narration, _offer, _director = process_correction(provider, game, "I meant with force")
+    process_correction(provider, game, "I meant with force")
 
     assert counted_fate == ["fifty_fifty"]
     assert game.world.facts == first
@@ -432,7 +432,7 @@ def test_a_target_that_is_not_present_leaves_the_scene(
         )
     )
     game = _game()
-    _n, _r, _o, _d = process_turn(provider, game, "I look for Mira among the stacks", stream=None)
+    process_turn(provider, game, "I look for Mira among the stacks", stream=None)
 
     assert game.last_turn_snapshot is not None
     assert game.last_turn_snapshot.brain is not None

@@ -36,9 +36,10 @@ def fixture_dice(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
 
 def _turn_then_correct(provider: TurnProvider) -> tuple[GameState, GameState, str, BurnOffer | None]:
     game = library_game()
-    _n, _r, _o, _d = process_turn(provider, game, "I slip into the vault", stream=None)
+    process_turn(provider, game, "I slip into the vault", stream=None)
     before = copy.deepcopy(game)
-    narration, offer, _director = process_correction(provider, game, "I meant I use force")
+    played = process_correction(provider, game, "I meant I use force")
+    narration, offer = played.narration, played.question
     return before, game, narration, offer
 
 
@@ -89,5 +90,5 @@ def test_elvira_accepts_a_replayed_turn_and_a_burn() -> None:
 
     assert offer is not None
     before_burn = copy.deepcopy(game)
-    narration, _director = process_momentum_burn(TurnProvider(brain_answer(stat="iron")), game, offer)
+    narration = process_momentum_burn(TurnProvider(brain_answer(stat="iron")), game, offer).narration
     assert not check_turn_replacement(before_burn, game, narration, 1, "momentum burn", keeps_location=True)

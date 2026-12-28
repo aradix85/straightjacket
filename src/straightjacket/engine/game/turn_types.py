@@ -39,10 +39,8 @@ class DirectorCall:
 
 
 @dataclass
-class BurnOffer:
+class RolledTurn:
     roll: RollResult
-    new_result: str
-    cost: int
     brain: BrainResult
     player_words: str
     scene_setup: SceneSetup
@@ -50,6 +48,21 @@ class BurnOffer:
     random_events: list[RandomEvent]
     facts: list[ResolvedFact]
     resume_snapshot: TurnSnapshot
+
+
+@dataclass
+class BurnOffer:
+    turn: RolledTurn
+    new_result: str
+    cost: int
+
+
+@dataclass
+class PlayedTurn:
+    narration: str
+    roll: RollResult | None
+    question: BurnOffer | None
+    director_call: DirectorCall | None
 
 
 @dataclass

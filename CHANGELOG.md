@@ -8,6 +8,14 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.28.0] — 2026-12-28
+
+One way for whatever the game asks the player about a turn, the ground for 9ad.1. A momentum burn was the only question, with a message, a dialog on the page, and a handler of its own. Now a played turn carries its question (`game/turn_types.py` → `PlayedTurn`, where the entry points gave tuples of three shapes), the session holds the one that stands, the page has one dialog that sends one answer, and the player's words, a correction, and an answer are told by the same code (`web/handlers.py` → `_tell_turn`), which each did for itself.
+
+Three things differ in play. NVDA reads a dialog's text and not only its title, since every dialog on the page now names the text that describes it; the burn's yes lost its exclamation mark; and after a correction for which the Director does not run, a reflection that fell due waits for the NPC's next memory, as after any other turn.
+
+Quality gate: 2131 tests, coverage 96.5%, mypy, pylint, and ruff clean. It was checked together with the release that follows. Save format unchanged.
+
 ## [2026.12.27.5] — 2026-12-27
 
 Two decisions of the user; documents only. In classic a character with a deadly weapon will inflict 2 harm, as the book has it, together with foes that hit by their rank (9ag.4). And this game is finished before a whole new system is added, while the engine is made as fit for one as it can be on the way: 9ah and 9ai keep their place, add no system to play, and 37 stays last. The checks of the documents pass; no code changed since the gate of 2026.12.27.2.

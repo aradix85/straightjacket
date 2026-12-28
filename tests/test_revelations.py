@@ -3,8 +3,7 @@ import pytest
 from straightjacket.engine.correction import process_correction
 from straightjacket.engine.director import should_call_director
 from straightjacket.engine.game import (
-    BurnOffer,
-    DirectorCall,
+    PlayedTurn,
     process_momentum_burn,
     process_turn,
     scene_finalization,
@@ -66,9 +65,7 @@ def _play_keyed(monkeypatch: pytest.MonkeyPatch, game: GameState, provider: Turn
     process_turn(provider, game, "I press on", stream=None)
 
 
-def _play(
-    monkeypatch: pytest.MonkeyPatch, game: GameState, provider: TurnProvider, result: str
-) -> tuple[str, RollResult | None, BurnOffer | None, DirectorCall | None]:
+def _play(monkeypatch: pytest.MonkeyPatch, game: GameState, provider: TurnProvider, result: str) -> PlayedTurn:
     force_result(monkeypatch, result)
     return process_turn(provider, game, "I press on", stream=None)
 
@@ -202,7 +199,7 @@ def test_a_momentum_burn_that_turns_a_miss_into_a_hit_lands_the_revelation(monke
     game = _game(_revelation("r1", 1, ""), scene=7)
     provider = TurnProvider(_ACT)
 
-    _narration, _roll, offer, _director = _play(monkeypatch, game, provider, "MISS")
+    offer = _play(monkeypatch, game, provider, "MISS").question
     assert offer is not None
     assert _revealed(game) == []
 

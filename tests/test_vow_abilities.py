@@ -391,7 +391,7 @@ def test_a_vow_sworn_on_a_burned_miss_keeps_its_mark(monkeypatch: pytest.MonkeyP
             location_change=None,
         )
     )
-    _narration, _roll, offer, _director = process_turn(provider, game, "I swear to restore it", None)
+    offer = process_turn(provider, game, "I swear to restore it", None).question
     assert offer is not None
     process_momentum_burn(provider, game, offer)
     assert game.progress_tracks[-1].marked_by == ["asset:classic/path/oathbreaker"]

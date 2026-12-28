@@ -19,12 +19,12 @@ class Session:
     chat_messages: list[ChatMessage] = field(default_factory=list)
     processing: bool
     active_ws: WebSocket | None = field(repr=False)
-    pending_burn: BurnOffer | None
+    question: BurnOffer | None
 
     def take_game(self, game: GameState, chat_messages: list[ChatMessage]) -> None:
         self.game = game
         self.chat_messages = chat_messages
-        self.pending_burn = None
+        self.question = None
 
     def begin_game(self, game: GameState, opening: str) -> None:
         self.take_game(game, [])
@@ -33,7 +33,7 @@ class Session:
     def clear_game(self) -> None:
         self.game = None
         self.chat_messages = []
-        self.pending_burn = None
+        self.question = None
 
     def append_chat(self, role: str, content: str, *, epilogue: bool = False) -> None:
         self.chat_messages.append(ChatMessage(role=role, content=content, epilogue=epilogue))
@@ -60,5 +60,5 @@ def new_session() -> Session:
         game=None,
         processing=False,
         active_ws=None,
-        pending_burn=None,
+        question=None,
     )

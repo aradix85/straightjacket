@@ -43,7 +43,7 @@ Normal turns, corrections of a misread input, and momentum burns run the turn's 
 
 **Nothing to correct.** A new game, a new chapter, or a succession leaves nothing to correct, since its opening is not a turn: `process_correction` raises, and the server refuses a correction before it starts (`correction.no_snapshot` in `strings/correction.yaml`). A game that is over is not corrected either: the server answers with the burn that still stands, or with its succession.
 
-**A momentum burn** restores a second snapshot, taken right after the roll, resets momentum, and runs `resolve_and_narrate_action` with the better result (`game/momentum_burn.py` → `process_momentum_burn`). On a turn that ended the game, the restore also takes back the succession the server prepared; the server prepares it again if the better result still ends the game.
+**A momentum burn** restores a second snapshot, taken right after the roll, resets momentum, and runs `resolve_and_narrate_action` with the better result (`game/turn_offers.py` → `process_momentum_burn`). On a turn that ended the game, the restore also takes back the succession the server prepared; the server prepares it again if the better result still ends the game.
 
 Every turn's narration, a correction's included, goes through `narrate_scene` and `apply_post_narration`; the openings and the epilogue call the narrator themselves.
 

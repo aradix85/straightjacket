@@ -41,7 +41,7 @@ def test_what_a_turn_rolls_with_or_plays_as_dialog(
     brain = brain_answer(
         move=move, stat=stat, dialog_only=dialog_only, location_change=None, track_name=None, track_rank=None
     )
-    _narration, roll, _offer, _director = process_turn(TurnProvider(brain), game, "I act.", stream=None)
+    roll = process_turn(TurnProvider(brain), game, "I act.", stream=None).roll
     assert (None if roll is None else (roll.stat_name, roll.stat_value)) == rolled
 
 

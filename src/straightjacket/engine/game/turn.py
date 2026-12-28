@@ -6,7 +6,13 @@ from straightjacket.engine.engine_loader import eng
 from straightjacket.engine.game.action_resolution import resolve_action_phase
 from straightjacket.engine.game.finalization import narrate_scene, update_crisis
 from straightjacket.engine.game.scene_finalization import finalize_scene
-from straightjacket.engine.game.turn_types import ActionResolution, BurnOffer, DirectorCall, SceneContext
+from straightjacket.engine.game.turn_types import (
+    ActionResolution,
+    BurnOffer,
+    PlayedTurn,
+    RolledTurn,
+    SceneContext,
+)
 from straightjacket.engine.gamemaster.clocks import check_npc_agency, purge_old_fired_clocks
 from straightjacket.engine.gamemaster.facts import (
     clear_facts_settled_by_hit,
@@ -31,7 +37,6 @@ from straightjacket.engine.models import (
     PlaceRecord,
     RandomEvent,
     ResolvedFact,
-    RollResult,
     SceneLogEntry,
     SceneSetup,
     TurnSnapshot,
@@ -58,7 +63,7 @@ def process_turn(
     game: GameState,
     player_message: str,
     stream: NarrationSink | None,
-) -> tuple[str, RollResult | None, BurnOffer | None, DirectorCall | None]:
+) -> PlayedTurn:
     if game.game_over:
         msg = (
             "process_turn called on a game with game_over=True. "
@@ -74,7 +79,7 @@ def process_turn(
     snapshot.scene_setup = scene_setup
     game.last_turn_snapshot = snapshot
 
-    narration, roll, burn_offer, director_ctx = _play_turn(
+    return _play_turn(
         provider,
         game,
         player_message,
@@ -85,7 +90,6 @@ def process_turn(
         narrator_note="",
         label=get_prompt("history_label_action"),
     )
-    return narration, roll, burn_offer, director_ctx
 
 
 def replay_turn(
@@ -93,7 +97,7 @@ def replay_turn(
     game: GameState,
     player_message: str,
     narrator_note: str,
-) -> tuple[str, BurnOffer | None, DirectorCall | None]:
+) -> PlayedTurn:
     snap = game.last_turn_snapshot
     if snap is None or snap.scene_setup is None:
         msg = "replay_turn needs the snapshot of a played turn, taken after its scene test"
@@ -110,7 +114,7 @@ def replay_turn(
         f"| Player: {player_message[: eng().truncations.log_long]}"
     )
 
-    narration, _roll, burn_offer, director_ctx = _play_turn(
+    return _play_turn(
         provider,
         game,
         player_message,
@@ -121,7 +125,6 @@ def replay_turn(
         narrator_note=narrator_note,
         label=get_prompt("history_label_corrected"),
     )
-    return narration, burn_offer, director_ctx
 
 
 def _play_turn(
@@ -135,7 +138,7 @@ def _play_turn(
     earlier_places: list[PlaceRecord],
     narrator_note: str,
     label: str,
-) -> tuple[str, RollResult | None, BurnOffer | None, DirectorCall | None]:
+) -> PlayedTurn:
     brain = _run_brain_phase(provider, game, player_message)
     _sanitize_brain_output(game, brain)
     moved = _apply_brain_state_mutations(game, brain)
@@ -159,18 +162,16 @@ def _play_turn(
     )
 
     if is_dialog_branch(brain) or plays_without_roll(brain.move):
-        narration, director_ctx = _process_unrolled_turn(ctx)
-        return narration, None, None, director_ctx
+        return _process_unrolled_turn(ctx)
 
     game.narrative.scene_count += 1
 
     roll_outcome = roll_move(game, brain, earlier.roll if earlier is not None else None)
     _snapshot_of_turn(game).roll = roll_outcome.roll
-    burn_offer = _offer_momentum_burn(ctx, roll_outcome)
-
-    narration, director_ctx = resolve_and_narrate_action(ctx, roll_outcome)
-
-    return narration, roll_outcome.roll, burn_offer, director_ctx
+    question = _offer_momentum_burn(ctx, roll_outcome)
+    played = resolve_and_narrate_action(ctx, roll_outcome)
+    played.question = question
+    return played
 
 
 def _sanitize_brain_output(game: GameState, brain: BrainResult) -> None:
@@ -278,7 +279,7 @@ def _history_key(result: str) -> str:
     return "history_dialog" if result == "dialog" else "history_unrolled_move"
 
 
-def _process_unrolled_turn(ctx: SceneContext) -> tuple[str, DirectorCall | None]:
+def _process_unrolled_turn(ctx: SceneContext) -> PlayedTurn:
     game = ctx.game
     brain = ctx.brain
     result = _unrolled_result(brain)
@@ -329,7 +330,7 @@ def _process_unrolled_turn(ctx: SceneContext) -> tuple[str, DirectorCall | None]
 
     _snapshot_of_turn(game).narration = narration
 
-    director_ctx = finalize_scene(
+    director_call = finalize_scene(
         ctx,
         narration,
         log_entry=SceneLogEntry(
@@ -352,7 +353,7 @@ def _process_unrolled_turn(ctx: SceneContext) -> tuple[str, DirectorCall | None]
         agency_clock_events=agency_clock_events,
         threat_events=threat_events,
     )
-    return narration, director_ctx
+    return PlayedTurn(narration=narration, roll=None, question=None, director_call=director_call)
 
 
 def _offer_momentum_burn(ctx: SceneContext, roll_outcome: RollOutcome) -> BurnOffer | None:
@@ -363,21 +364,23 @@ def _offer_momentum_burn(ctx: SceneContext, roll_outcome: RollOutcome) -> BurnOf
     new_result = can_burn_momentum(game, roll)
     if new_result is None:
         return None
-    return BurnOffer(
-        roll=roll,
-        new_result=new_result,
-        cost=momentum(game),
+    return BurnOffer(turn=_rolled_turn(ctx, roll_outcome), new_result=new_result, cost=momentum(game))
+
+
+def _rolled_turn(ctx: SceneContext, roll_outcome: RollOutcome) -> RolledTurn:
+    return RolledTurn(
+        roll=roll_outcome.roll,
         brain=ctx.brain,
         player_words=ctx.scene.player_words,
         scene_setup=ctx.scene.scene_setup,
         ds_move=roll_outcome.ds_move,
         random_events=list(ctx.pending_random_events),
         facts=list(ctx.facts),
-        resume_snapshot=game.snapshot(),
+        resume_snapshot=ctx.game.snapshot(),
     )
 
 
-def resolve_and_narrate_action(ctx: SceneContext, roll_outcome: RollOutcome) -> tuple[str, DirectorCall | None]:
+def resolve_and_narrate_action(ctx: SceneContext, roll_outcome: RollOutcome) -> PlayedTurn:
     action_res = resolve_action_phase(ctx.game, ctx.brain, roll_outcome)
     outcome = answers().outcome(roll_outcome.roll.result)
     clear_facts_settled_by_hit(ctx.game, ctx.facts, outcome)
@@ -396,7 +399,7 @@ def _narrate_action_and_finalize(
     ctx: SceneContext,
     roll_outcome: RollOutcome,
     action_res: ActionResolution,
-) -> tuple[str, DirectorCall | None]:
+) -> PlayedTurn:
     game = ctx.game
     brain = ctx.brain
     roll = roll_outcome.roll
@@ -438,7 +441,7 @@ def _narrate_action_and_finalize(
     snapshot.roll = roll
     snapshot.narration = narration
 
-    director_ctx = finalize_scene(
+    director_call = finalize_scene(
         ctx,
         narration,
         log_entry=SceneLogEntry(
@@ -464,4 +467,4 @@ def _narrate_action_and_finalize(
         agency_clock_events=action_res.agency_clock_events,
         threat_events=action_res.threat_events,
     )
-    return narration, director_ctx
+    return PlayedTurn(narration=narration, roll=roll, question=None, director_call=director_call)

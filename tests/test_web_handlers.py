@@ -12,7 +12,7 @@ from straightjacket.i18n import t
 from straightjacket.web import handlers
 from straightjacket.web.handlers import (
     handle_advance_asset,
-    handle_burn_momentum,
+    handle_answer,
     handle_correction,
     handle_create_player,
     handle_debug_state,
@@ -37,7 +37,7 @@ from straightjacket.web.handlers import (
 )
 from straightjacket.web.messages import (
     AdvanceMessage,
-    BurnMessage,
+    AnswerMessage,
     CreationMessage,
     EmptyMessage,
     NameMessage,
@@ -178,10 +178,10 @@ def test_handle_correction_processing_errors(session: Session, fake_ws: Recordin
     assert any(m["type"] == "error" for m in fake_ws.sent)
 
 
-def test_handle_burn_momentum_no_pending_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
+def test_handle_answer_no_pending_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="X", setting_id="starforged")
-    session.pending_burn = None
-    _run(handle_burn_momentum(session, fake_ws, BurnMessage(accept=True)))
+    session.question = None
+    _run(handle_answer(session, fake_ws, AnswerMessage(accept=True)))
     assert fake_ws.sent == []
 
 

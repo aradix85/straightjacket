@@ -79,7 +79,7 @@ def test_an_npc_name_comes_from_the_setting_tables() -> None:
 def test_a_move_to_an_unknown_place_generates_it() -> None:
     provider = TurnProvider(brain_answer(location_change={"name": "Archive Vault", "kind": "settlement"}))
     game = library_game()
-    _n, _r, _o, _d = process_turn(provider, game, "I slip past Mira into the archive vault", stream=None)
+    process_turn(provider, game, "I slip past Mira into the archive vault", stream=None)
 
     [place] = game.world.places
     assert place.name == "Archive Vault"
@@ -94,7 +94,7 @@ def test_a_place_already_seen_is_not_generated() -> None:
     game = library_game()
     game.world.location_history = ["Archive Vault"]
     provider = TurnProvider(brain_answer())
-    _n, _r, _o, _d = process_turn(provider, game, "I go back to the vault", stream=None)
+    process_turn(provider, game, "I go back to the vault", stream=None)
 
     assert game.world.current_location == "Archive Vault"
     assert not game.world.places
@@ -105,7 +105,7 @@ def test_a_place_already_seen_is_not_generated() -> None:
 def test_staying_put_generates_nothing() -> None:
     provider = TurnProvider(brain_answer(location_change=None))
     game = library_game()
-    _n, _r, _o, _d = process_turn(provider, game, "I search the shelves", stream=None)
+    process_turn(provider, game, "I search the shelves", stream=None)
     assert not game.world.places
 
 
@@ -113,9 +113,9 @@ def test_staying_put_generates_nothing() -> None:
 def test_a_misread_correction_keeps_the_generated_place() -> None:
     provider = TurnProvider(brain_answer(), brain_answer(stat="iron"))
     game = library_game()
-    _n, _r, _o, _d = process_turn(provider, game, "I slip into the vault", stream=None)
+    process_turn(provider, game, "I slip into the vault", stream=None)
     before = [p.to_dict() for p in game.world.places]
-    _narration, _offer, _director = process_correction(provider, game, "I meant I use force")
+    process_correction(provider, game, "I meant I use force")
 
     assert [p.to_dict() for p in game.world.places] == before
 

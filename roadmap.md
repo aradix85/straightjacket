@@ -189,7 +189,7 @@ A reload, a reconnect, a correction, and new input treat a standing question as 
 
 ### Reference patterns
 
-- A question between the roll and its outcome: `game/momentum_burn.py` → `process_momentum_burn`, `game/turn.py` → `_offer_momentum_burn`, `web/handlers.py` → `_offer_burn`, and in Elvira the burn decision.
+- A question between the roll and its outcome: `game/turn_offers.py` → `process_momentum_burn`, `game/turn.py` → `_offer_momentum_burn`, `web/handlers.py` → `_put_question`, and in Elvira the burn decision.
 - An effect of an ability: a clause in `ruleset/asset_abilities.yaml` (`docs/ruleset.md`, Assets).
 - A rule set per ruleset: `connection_aid` in `ruleset/roll_bonuses.yaml`.
 - Tests through the real path: `tests/test_vow_abilities.py`, `tests/_creation.py` → `create_game`.

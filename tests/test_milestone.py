@@ -82,7 +82,8 @@ def test_a_milestone_marks_the_named_vow_by_its_rank_without_a_roll(monkeypatch:
     scene = game.narrative.scene_count
 
     provider.brains = [_milestone(target_track=vow.id)]
-    _narration, roll, offer, _director = process_turn(provider, game, "The map is deciphered at last", stream=None)
+    played = process_turn(provider, game, "The map is deciphered at last", stream=None)
+    roll, offer = played.roll, played.question
 
     assert roll is None
     assert offer is None
@@ -167,7 +168,7 @@ def test_a_vow_is_fulfilled_after_its_milestones(monkeypatch: pytest.MonkeyPatch
     provider.brains = [
         brain_answer(move="quest/fulfill_your_vow", stat="none", location_change=None, target_track=vow.id)
     ]
-    _narration, roll, _offer, _director = process_turn(provider, game, "I bring the thief to justice", stream=None)
+    roll = process_turn(provider, game, "I bring the thief to justice", stream=None).roll
 
     assert roll is not None
     assert roll.result == "STRONG_HIT"

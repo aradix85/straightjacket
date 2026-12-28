@@ -6,11 +6,7 @@ from starlette.testclient import TestClient, WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
 from straightjacket.engine.engine_loader import eng
-from straightjacket.engine.game import BurnOffer
-from straightjacket.engine.models import (
-    GameState,
-    RollResult,
-)
+from straightjacket.engine.models import GameState
 from straightjacket.engine.persistence import ChatMessage, SaveInfo, save_game
 from straightjacket.engine.serialization import serialize
 from straightjacket.engine.user_management import create_user
@@ -27,11 +23,9 @@ from tests._creation import creation_data
 from tests._helpers import (
     make_act,
     make_blueprint,
-    make_brain_result,
     make_clock,
     make_game_state,
     make_npc,
-    make_scene_setup,
     use_users_dir,
 )
 
@@ -44,7 +38,7 @@ class TestSession:
         assert s.game is None
         assert s.processing is False
         assert not s.chat_messages
-        assert s.pending_burn is None
+        assert s.question is None
 
     @staticmethod
     def test_append_chat() -> None:
@@ -105,37 +99,10 @@ class TestSession:
         s = new_session()
         s.game = make_game_state(player_name="Test")
         s.append_chat("assistant", "x")
-        s.pending_burn = BurnOffer(
-            roll=RollResult(
-                1,
-                1,
-                1,
-                "wits",
-                2,
-                4,
-                "MISS",
-                "adventure/face_danger",
-                match=True,
-                thrown=[],
-                rerolls={},
-                rerolled_by=[],
-            ),
-            new_result="WEAK_HIT",
-            cost=5,
-            brain=make_brain_result(),
-            player_words="x",
-            scene_setup=make_scene_setup(scene_type="expected"),
-            ds_move=None,
-            random_events=[],
-            facts=[],
-            resume_snapshot=make_game_state().snapshot(),
-        )
         s.clear_game()
         game_after: GameState | None = s.game
-        offer_after: BurnOffer | None = s.pending_burn
         assert game_after is None
         assert not s.chat_messages
-        assert offer_after is None
 
 
 class TestHighlightDialog:
@@ -296,7 +263,7 @@ class TestWebSocket:
             ('{"type": "create_player"}', "message.create_player: missing keys ['name']"),
             ('{"type": "create_player", "name": 42}', "message.create_player.name: expected <class 'str'>, got 42"),
             ('{"type": "create_player", "name": "x", "admin": true}', "message.create_player: unknown keys ['admin']"),
-            ('{"type": "burn_momentum", "accept": 1}', "message.burn_momentum.accept: expected <class 'bool'>, got 1"),
+            ('{"type": "answer", "accept": 1}', "message.answer.accept: expected <class 'bool'>, got 1"),
         ],
     )
     def test_a_malformed_message_is_refused_by_what_is_wrong_and_the_connection_stays(

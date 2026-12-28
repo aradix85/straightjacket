@@ -63,12 +63,13 @@ def test_turn_action_produces_narration() -> None:
     game = library_game()
     initial_scene = game.narrative.scene_count
 
-    narration, roll, _burn_info, _director_ctx = process_turn(
+    played = process_turn(
         provider,
         game,
         "I search the room for clues",
         stream=None,
     )
+    narration, roll = played.narration, played.roll
 
     assert game.narrative.scene_count == initial_scene + 1
 
@@ -116,9 +117,7 @@ def test_a_turn_ends_the_act_at_its_last_scene_without_the_director() -> None:
         ],
     )
 
-    _narration, _roll, _burn_info, _director_ctx = process_turn(
-        TurnProvider(_SEARCH), game, "I search the room for clues", stream=None
-    )
+    process_turn(TurnProvider(_SEARCH), game, "I search the room for clues", stream=None)
 
     assert game.narrative.scene_count == 2
     blueprint: StoryBlueprint | None = game.narrative.story_blueprint
@@ -136,7 +135,7 @@ def test_a_journey_is_started_once_and_then_continued_by_its_id() -> None:
     game = library_game()
     hits = 0
     for _ in range(2):
-        _narration, roll, _burn_info, _director_ctx = process_turn(provider, game, "I travel on", stream=None)
+        roll = process_turn(provider, game, "I travel on", stream=None).roll
         assert roll is not None
         hits += roll.result in {"STRONG_HIT", "WEAK_HIT"}
     [track] = [t for t in game.progress_tracks if t.track_type == "journey"]
@@ -158,7 +157,7 @@ def test_a_connection_made_in_play_grows_through_its_tests_and_once_bonded_devel
         brain_answer(move="connection/test_your_relationship", stat="heart", target_npc=kira, location_change=None),
         brain_answer(move="connection/develop_your_relationship", stat="none", target_npc=kira, location_change=None),
     )
-    _narration, _roll, _burn, _director = process_turn(provider, game, "I share a drink with Kira", stream=None)
+    process_turn(provider, game, "I share a drink with Kira", stream=None)
     connections = [t for t in game.progress_tracks if t.track_type == "connection"]
 
     if result == "MISS":
@@ -169,7 +168,7 @@ def test_a_connection_made_in_play_grows_through_its_tests_and_once_bonded_devel
     process_turn(provider, game, "I stand by Kira when her crew turns on her", stream=None)
     assert track.ticks == ticks_per_mark(track)
     track.status = "bonded"
-    _narration, roll, _burn, _director = process_turn(provider, game, "I help Kira fix her ship", stream=None)
+    roll = process_turn(provider, game, "I help Kira fix her ship", stream=None).roll
     assert roll is not None
     assert (roll.move, roll.stat_name) == ("connection/develop_your_relationship", "dangerous")
 
@@ -177,7 +176,8 @@ def test_a_connection_made_in_play_grows_through_its_tests_and_once_bonded_devel
 def test_turn_dialog_skips_roll() -> None:
     provider = TurnProvider(_TALK)
     game = library_game()
-    narration, roll, _burn_info, _director_ctx = process_turn(provider, game, "I talk to Mira", stream=None)
+    played = process_turn(provider, game, "I talk to Mira", stream=None)
+    narration, roll = played.narration, played.roll
 
     assert roll is None
     assert narration == provider.narrations[-1]

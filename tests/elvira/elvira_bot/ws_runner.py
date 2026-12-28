@@ -508,14 +508,14 @@ async def _handle_burn(run: _WsRun, burn_offer: _BurnOffer, rec: TurnRecord) -> 
     rec.burn_taken = should_burn
     say(f"  [BURN] {current} → {upgrade} (cost {cost}) | {'BURN' if should_burn else 'skip'}")
 
-    await client.send({"type": "burn_momentum", "accept": should_burn})
+    await client.send({"type": "answer", "accept": should_burn})
     td = await client.collect_turn("turn_complete")
     if td.error is not None:
         rec.burn_error = td.error
         say(f"  [BURN] Failed: {td.error}")
         async with asyncio.timeout(120):
             await client.recv_until("burn_offer")
-        await client.send({"type": "burn_momentum", "accept": False})
+        await client.send({"type": "answer", "accept": False})
         await client.collect_turn("turn_complete")
     elif td.replace_narration is not None:
         say("  [BURN] Re-narrated")

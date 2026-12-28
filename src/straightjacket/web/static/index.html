@@ -94,20 +94,20 @@ main { max-width: 48rem; width: 100%; margin: 0 auto; padding: 0 1rem; flex: 1; 
     </div>
   </div>
 
-  <!-- Burn offer -->
-  <div id="burn-overlay" class="overlay hidden" role="alertdialog">
+  <!-- A question about the turn -->
+  <div id="question-overlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="question-title" aria-describedby="question-text">
     <div class="overlay-card">
-      <h2 id="burn-title"></h2>
-      <p id="burn-text"></p>
+      <h2 id="question-title"></h2>
+      <p id="question-text"></p>
       <div class="actions">
-        <button id="burn-yes" class="primary"></button>
-        <button id="burn-no"></button>
+        <button id="question-yes" class="primary"></button>
+        <button id="question-no"></button>
       </div>
     </div>
   </div>
 
   <!-- Story complete -->
-  <div id="complete-overlay" class="overlay hidden" role="alertdialog">
+  <div id="complete-overlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="complete-title" aria-describedby="complete-text">
     <div class="overlay-card">
       <h2 id="complete-title"></h2>
       <p id="complete-text"></p>
@@ -119,7 +119,7 @@ main { max-width: 48rem; width: 100%; margin: 0 auto; padding: 0 1rem; flex: 1; 
   </div>
 
   <!-- Succession (character death / despair / retire) -->
-  <div id="succession-overlay" class="overlay hidden" role="alertdialog" aria-modal="true">
+  <div id="succession-overlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="succession-title" aria-describedby="succession-headline">
     <div class="overlay-card">
       <h2 id="succession-title"></h2>
       <p id="succession-headline"></p>
@@ -135,7 +135,7 @@ main { max-width: 48rem; width: 100%; margin: 0 auto; padding: 0 1rem; flex: 1; 
   </div>
 
   <!-- Retire confirmation -->
-  <div id="retire-overlay" class="overlay hidden" role="alertdialog" aria-modal="true">
+  <div id="retire-overlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="retire-title" aria-describedby="retire-text">
     <div class="overlay-card">
       <h2 id="retire-title"></h2>
       <p id="retire-text"></p>
@@ -205,13 +205,10 @@ function applyStrings() {
   $("player-input").setAttribute("aria-label", s("ui.input_placeholder"));
   $("input-form").querySelector("button").setAttribute("aria-label", s("ui.send"));
   $("btn-saves").textContent = s("ui.save_load");
-  $("burn-title").textContent = s("ui.burn_title");
-  $("burn-overlay").setAttribute("aria-label", s("ui.burn_title"));
-  $("burn-yes").textContent = s("ui.burn_yes");
-  $("burn-no").textContent = s("ui.burn_no");
+  $("question-yes").textContent = s("ui.yes");
+  $("question-no").textContent = s("ui.no");
   $("complete-title").textContent = s("ui.complete_title");
   $("complete-text").textContent = s("ui.complete_text");
-  $("complete-overlay").setAttribute("aria-label", s("ui.complete_title"));
   $("complete-continue").textContent = s("ui.keep_playing");
   $("complete-epilogue").textContent = s("ui.generate_epilogue");
   // Succession (character death / despair / retire). The dynamic title,
@@ -225,7 +222,7 @@ function applyStrings() {
   $("retire-title").textContent = s("ui.retire");
   $("retire-text").textContent = s("ui.retire_confirm");
   $("retire-yes").textContent = s("ui.retire");
-  $("retire-no").textContent = s("ui.burn_no");
+  $("retire-no").textContent = s("ui.no");
   $("btn-retire").textContent = s("ui.retire");
   $("btn-saves").onclick = () => showSaves();
 }
@@ -518,24 +515,26 @@ function renderSavesList(msg) {
   raf(() => { const first = div.querySelector("button"); if (first) first.focus(); });
 }
 
-// ── Burn offer ──────────────────────────────────────────────
-function showBurnOffer(msg) {
-  $("burn-text").textContent = s("ui.burn_text", {
-    current: s(`result.${msg.current}.label`), upgrade: s(`result.${msg.upgrade}.label`), cost: msg.cost
-  });
-  $("burn-overlay").classList.remove("hidden");
-  raf(() => $("burn-yes").focus());
+// ── Questions about the turn ────────────────────────────────
+function ask(title, text, focused) {
+  $("question-title").textContent = title;
+  $("question-text").textContent = text;
+  $("question-overlay").classList.remove("hidden");
+  raf(() => $(focused).focus());
 }
-$("burn-yes").onclick = () => {
-  $("burn-overlay").classList.add("hidden");
-  send({type: "burn_momentum", accept: true});
+function answer(accept) {
+  $("question-overlay").classList.add("hidden");
+  send({type: "answer", accept});
   playerInput.focus();
-};
-$("burn-no").onclick = () => {
-  $("burn-overlay").classList.add("hidden");
-  send({type: "burn_momentum", accept: false});
-  playerInput.focus();
-};
+}
+$("question-yes").onclick = () => answer(true);
+$("question-no").onclick = () => answer(false);
+
+function showBurnOffer(msg) {
+  ask(s("ui.burn_title"), s("ui.burn_text", {
+    current: s(`result.${msg.current}.label`), upgrade: s(`result.${msg.upgrade}.label`), cost: msg.cost
+  }), "question-yes");
+}
 
 // ── Story complete / game over / succession ────────────────
 $("complete-continue").onclick = () => {

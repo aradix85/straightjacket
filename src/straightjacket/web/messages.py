@@ -24,7 +24,7 @@ class CreationMessage:
 
 
 @dataclass(frozen=True)
-class BurnMessage:
+class AnswerMessage:
     accept: bool
 
 
