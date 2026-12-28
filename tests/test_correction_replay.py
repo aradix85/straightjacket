@@ -3,12 +3,12 @@ import copy
 import pytest
 
 from straightjacket.engine.correction import process_correction
-from straightjacket.engine.game import BurnOffer, process_momentum_burn, process_turn, turn
+from straightjacket.engine.game import BurnOffer, RerollOffer, process_turn, take_up, turn
 from straightjacket.engine.gamemaster.scene import check_scene
 from straightjacket.engine.models import GameState, RollResult, SceneSetup
 from straightjacket.engine.ruleset import make_move
 from straightjacket.engine.ruleset.rolls import score_action_roll
-from tests._creation import TurnProvider, brain_answer, library_game
+from tests._creation import TurnProvider, brain_answer, library_game, told_turn
 from tests._helpers import fix_dice
 from tests.elvira.elvira_bot.invariants import check_turn_replacement
 
@@ -38,9 +38,9 @@ def _turn_then_correct(provider: TurnProvider) -> tuple[GameState, GameState, st
     game = library_game()
     process_turn(provider, game, "I slip into the vault", stream=None)
     before = copy.deepcopy(game)
-    played = process_correction(provider, game, "I meant I use force")
-    narration, offer = played.narration, played.question
-    return before, game, narration, offer
+    played = told_turn(process_correction(provider, game, "I meant I use force"))
+    assert not isinstance(played.question, RerollOffer)
+    return before, game, played.narration, played.question
 
 
 def test_a_misread_correction_keeps_the_dice_and_scores_the_new_stat(dice: dict[str, int]) -> None:
@@ -90,5 +90,5 @@ def test_elvira_accepts_a_replayed_turn_and_a_burn() -> None:
 
     assert offer is not None
     before_burn = copy.deepcopy(game)
-    narration = process_momentum_burn(TurnProvider(brain_answer(stat="iron")), game, offer).narration
+    narration = take_up(TurnProvider(brain_answer(stat="iron")), game, offer, None).narration
     assert not check_turn_replacement(before_burn, game, narration, 1, "momentum burn", keeps_location=True)

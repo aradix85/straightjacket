@@ -220,15 +220,15 @@ A path or asset has the abilities Datasworn enables by default, until an upgrade
 - `add`, `automatic` (the result, whatever the dice), and `reroll` (`any` dice, the `challenge` dice, or the `tens` among them) act on the roll.
 - `effects`: per result, `no_roll`, `rerolled`, or `boxes_filled`, in the vocabulary of `ruleset/move_outcomes.yaml` (Outcomes and effects above).
 
-**Rerolls** are the engine's, by one rule (`ruleset/rolls.py` → `dice_to_reroll`): of the dice the ability allows, it rerolls the action die where a new throw scores higher on average and cannot cost a hit, and a challenge die where a new throw is likelier to be beaten than the one that lies. A reroll without a price comes before one with a price. A correction's replay keeps them (`docs/gamemaster.md`, Replaying a turn).
+**Rerolls** are the engine's, by one rule (`ruleset/rolls.py` → `dice_to_reroll`): of the dice the ability allows, it rerolls the action die where a new throw scores higher on average and cannot cost a hit, and a challenge die where a new throw is likelier to be beaten than the one that lies. A reroll with a price, a clause with an effect under `rerolled`, is never made by itself: after the others, where it could better the roll, the engine throws its dice unseen and offers it to the player, with the ability's own words from the sentence that names the move (`ruleset/abilities.py` → `reroll_at_a_price`; `docs/gamemaster.md`, Questions to the player). A correction's replay makes the others again with the same dice, and offers one with a price again (`docs/gamemaster.md`, Replaying a turn).
 
 **An asset as an impact.** An asset Datasworn counts as an impact (`count_as_impact`), as Oathbreaker, is one while it is held, and Fated's becomes one while its protection is spent. `ruleset/assets.py` → `marked_impacts` gives them beside the character's own, and `asset_impacts` in the same yaml tells the narrator what they mean.
 
 **The vow abilities in play.**
 
-- Fated's fulfilled background vow is a final sacrifice that ends the character's story (`end_story`), and a successor takes over (`docs/story.md`, Succession). `/tracks` and the Brain's list of tracks say so beforehand (`ruleset/abilities.py` → `ends_the_story`).
+- Fated's fulfilled background vow is a final sacrifice that ends the character's story (`end_story`), and a successor takes over (`docs/story.md`, Succession). `/tracks` and the Brain's list of tracks say so beforehand (`ruleset/abilities.py` → `ends_the_story`), and the game asks the player before such a turn plays (`vow_that_would_end_the_story`; `docs/gamemaster.md`, Questions to the player).
 - A redeemed Oathbreaker loses the asset and earns a raise of one stat, which the player chooses with `/advance stat <stat>` whenever they like (`ruleset/legacy.py` → `raise_stat`).
-- Sorcerer's ritual rerolls only when the player's words call on its powers, and then makes Face Desolation.
+- Sorcerer's ritual offers the player a reroll of its challenge dice, whatever their words, and a yes makes Face Desolation.
 
 ## Threats
 

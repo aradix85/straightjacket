@@ -16,6 +16,7 @@ from tests._creation import (
     create_game,
     creation_data,
     force_result,
+    roll_of,
 )
 from tests.elvira.elvira_bot.invariants import assert_game_state
 
@@ -113,7 +114,8 @@ def test_a_created_game_plays_a_turn_in_every_playable_setting(
     )
     assert not assert_game_state(game, turn=0)
     force_result(monkeypatch, "MISS")
-    roll = process_turn(TurnProvider(brain_answer()), game, "I slip into the vault", stream=None).roll
+    process_turn(TurnProvider(brain_answer()), game, "I slip into the vault", stream=None)
+    roll = roll_of(game)
 
     assert roll is not None
     assert game.narrative.scene_count == 2

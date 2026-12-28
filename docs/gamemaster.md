@@ -23,7 +23,7 @@ What it tells the ruleset: that it needs a new danger (`docs/ruleset.md`, Threat
 
 - to the ruleset;
 - to the narrator, as the type of its `<result>` tag; the outcome chooses the tag's text and narrative direction, and the narrator's rules name results by the ruleset's own names (`ruleset/answers.py` → `results_by_outcome`);
-- to the player, in a momentum burn's offer, under its label in `strings/result.yaml`.
+- to the player, in the offer of a momentum burn or a reroll, under its label in `strings/result.yaml`.
 
 ## The game master's moves
 
@@ -31,9 +31,9 @@ Dialog and asking the oracle are the game master's own moves in any system, with
 
 ## Replaying a turn
 
-Normal turns, corrections of a misread input, and momentum burns run the turn's own code in `game/turn.py`. Each turn keeps the snapshot taken right after its scene test, with the scene type, as `GameState.last_turn_snapshot`.
+Normal turns, corrections of a misread input, momentum burns, and rerolls run the turn's own code in `game/turn.py`. Each turn keeps the snapshot taken right after its scene test, with the scene type, as `GameState.last_turn_snapshot`.
 
-**A correction of a misread input** restores that snapshot and plays the turn again with the corrected input (`game/turn.py` → `replay_turn`). It keeps the scene type, the facts already settled at that place, and the dice as they were first thrown, rescored with the new stat (`RollResult.thrown`). So it rolls only dice the turn, as it last played, did not roll: all of them when a dialog is corrected into a roll, the action die when a progress roll is corrected into an action roll. A reroll an ability gave is made again with the dice it gave then, and falls away with its price while the corrected input does not call on the ability (`RollResult.rerolls`).
+**A correction of a misread input** restores that snapshot and plays the turn again with the corrected input (`game/turn.py` → `replay_turn`). It keeps the scene type, the facts already settled at that place, and the dice as they were first thrown, rescored with the new stat (`RollResult.thrown`). So it rolls only dice the turn, as it last played, did not roll: all of them when a dialog is corrected into a roll, the action die when a progress roll is corrected into an action roll. A reroll an ability gave is made again with the dice it gave then, while the corrected input still calls on the ability; one with a price is offered again, with the same dice (`RollResult.rerolls`).
 
 **A correction of the state** edits the state and narrates the turn again (`correction/orchestrator.py` → `_rewrite_prompt`) with what the turn told the narrator: its random events, threat events, filled clocks, and NPC agency, which the snapshot keeps (`TurnSnapshot.random_events`, `threat_events`, `clock_fill_results`, `npc_agency`). Nothing is drawn or ticked a second time.
 
@@ -41,11 +41,21 @@ Normal turns, corrections of a misread input, and momentum burns run the turn's 
 - An operation the engine cannot apply (no NPC named, an NPC's edit that names no value, a time of day that does not exist) is skipped with a warning, and so is an empty name in an NPC's edit, whose other fields apply.
 - A split that names no second figure rolls its name like any new NPC.
 
-**Nothing to correct.** A new game, a new chapter, or a succession leaves nothing to correct, since its opening is not a turn: `process_correction` raises, and the server refuses a correction before it starts (`correction.no_snapshot` in `strings/correction.yaml`). A game that is over is not corrected either: the server answers with the burn that still stands, or with its succession.
-
-**A momentum burn** restores a second snapshot, taken right after the roll, resets momentum, and runs `resolve_and_narrate_action` with the better result (`game/turn_offers.py` → `process_momentum_burn`). On a turn that ended the game, the restore also takes back the succession the server prepared; the server prepares it again if the better result still ends the game.
+**Nothing to correct.** A new game, a new chapter, or a succession leaves nothing to correct, since its opening is not a turn: `process_correction` raises, and the server refuses a correction before it starts (`correction.no_snapshot` in `strings/correction.yaml`). A game that is over is not corrected either: the server answers with the offer that still stands, or with its succession.
 
 Every turn's narration, a correction's included, goes through `narrate_scene` and `apply_post_narration`; the openings and the epilogue call the narrator themselves.
+
+## Questions to the player
+
+What the player has to decide about a turn is put to them as a question with a yes and a no (`game/turn_types.py` → `Question`), and `game/turn_offers.py` → `take_up` plays the yes. What a standing question does on new words, a correction, a reload, or a reconnect is in ARCHITECTURE.md (Questions about a turn).
+
+**After the roll: a momentum burn or a reroll at a price.** The turn is told with the roll as it fell, and the offer follows. A no leaves it so. A yes restores a second snapshot, taken right after the roll, and runs `resolve_and_narrate_action` with the better result, after the burn has reset momentum, or with the rerolled dice, whose price follows from the roll (`docs/ruleset.md`, Assets). On a turn that ended the game, the restore also takes back the succession the server prepared; the server prepares it again if the new result still ends the game.
+
+**Before an ending.** A move that would end the character's story by their own hand, today fulfilling the background vow of a Fated character, stops the turn once the Brain has read it (`EndingQuestion`). No die has fallen, nothing is told, and the last turn told stays the one a correction corrects.
+
+- A yes plays the turn on as the Brain read it, without a second reading (`game/turn.py` → `play_to_the_ending`).
+- A no leaves the vow as it was. The scene test the turn made holds for the player's next words (`NarrativeState.waiting_scene`, saved with the game), so that taking a turn back rolls no new scene. A correction that plays the turn before it again, a new chapter, or a successor drops it.
+- A correction that would turn the last turn told into such an ending asks too, and a no leaves that turn as it was told.
 
 ## What a miss withholds
 

@@ -6,7 +6,7 @@ from straightjacket.engine.ruleset.make_move import roll_move
 from straightjacket.engine.ruleset.moves import get_moves
 from straightjacket.engine.ruleset.progress import new_track
 from straightjacket.engine.ruleset.roll_sources import roll_source_without_stat
-from tests._creation import TurnProvider, brain_answer, create_game
+from tests._creation import TurnProvider, brain_answer, create_game, roll_of
 from tests._helpers import make_brain_result, make_game_state, make_npc
 
 
@@ -41,7 +41,8 @@ def test_what_a_turn_rolls_with_or_plays_as_dialog(
     brain = brain_answer(
         move=move, stat=stat, dialog_only=dialog_only, location_change=None, track_name=None, track_rank=None
     )
-    roll = process_turn(TurnProvider(brain), game, "I act.", stream=None).roll
+    process_turn(TurnProvider(brain), game, "I act.", stream=None)
+    roll = roll_of(game)
     assert (None if roll is None else (roll.stat_name, roll.stat_value)) == rolled
 
 

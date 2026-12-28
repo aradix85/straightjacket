@@ -136,6 +136,9 @@ class TurnRecord:
     burn_offered: str = ""
     burn_taken: bool = False
     burn_error: str = ""
+    question: str = ""
+    question_error: str = ""
+    taken_back: bool = False
     director_ran: bool = False
     director_error: str = ""
     director_guidance: GuidanceRecord | None = None
@@ -190,6 +193,7 @@ class TurnRecord:
             spatial_issues=self.spatial_issues,
             error=self.error,
             burn=f"{self.burn_offered}->{'taken' if self.burn_taken else 'skip'}" if self.burn_offered else "",
+            question=self.question,
         )
         d["narration"] = self.narration
         d |= _present(
@@ -326,6 +330,7 @@ class SessionLog:
     succession: SuccessionRecord | None = None
     query_issues: list[str] = field(default_factory=list)
     rollback_issues: list[str] = field(default_factory=list)
+    decision_issues: list[str] = field(default_factory=list)
     scenario: ScenarioRecord | None = None
     engine_warnings: list[str] = field(default_factory=list)
 

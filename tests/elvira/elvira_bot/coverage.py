@@ -29,6 +29,8 @@ TARGETS = (
     "director",
     "burn_offered",
     "burn_taken",
+    "reroll_offered",
+    "ending_asked",
     "correction",
     "chapter_transition",
     "game_over",

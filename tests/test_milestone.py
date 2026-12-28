@@ -12,7 +12,7 @@ from straightjacket.engine.ruleset import rolls
 from straightjacket.engine.ruleset.answers import action_kind, action_phrase
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.move_availability import available_moves
-from tests._creation import TurnProvider, brain_answer, create_game, force_result, library_game
+from tests._creation import TurnProvider, brain_answer, create_game, force_result, library_game, roll_of, told_turn
 
 MILESTONE = "quest/reach_a_milestone"
 
@@ -82,8 +82,8 @@ def test_a_milestone_marks_the_named_vow_by_its_rank_without_a_roll(monkeypatch:
     scene = game.narrative.scene_count
 
     provider.brains = [_milestone(target_track=vow.id)]
-    played = process_turn(provider, game, "The map is deciphered at last", stream=None)
-    roll, offer = played.roll, played.question
+    played = told_turn(process_turn(provider, game, "The map is deciphered at last", stream=None))
+    roll, offer = roll_of(game), played.question
 
     assert roll is None
     assert offer is None
@@ -168,7 +168,8 @@ def test_a_vow_is_fulfilled_after_its_milestones(monkeypatch: pytest.MonkeyPatch
     provider.brains = [
         brain_answer(move="quest/fulfill_your_vow", stat="none", location_change=None, target_track=vow.id)
     ]
-    roll = process_turn(provider, game, "I bring the thief to justice", stream=None).roll
+    process_turn(provider, game, "I bring the thief to justice", stream=None)
+    roll = roll_of(game)
 
     assert roll is not None
     assert roll.result == "STRONG_HIT"

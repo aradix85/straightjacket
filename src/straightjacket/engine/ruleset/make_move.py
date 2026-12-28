@@ -13,6 +13,7 @@ from straightjacket.engine.ruleset.abilities import (
     apply_unrolled_effects,
     clauses_met,
     dice_by_abilities,
+    reroll_at_a_price,
 )
 from straightjacket.engine.ruleset.boasts import apply_boasts
 from straightjacket.engine.ruleset.bond import connection_track, is_bonded
@@ -39,6 +40,7 @@ from straightjacket.engine.setting.oracle_rolls import plain_text, roll_rows
 
 if TYPE_CHECKING:
     from straightjacket.engine.models import BrainResult, GameState, ProgressTrack, RollResult
+    from straightjacket.engine.ruleset.abilities import PricedReroll
     from straightjacket.engine.ruleset.config_types import OracleMove
     from straightjacket.engine.ruleset.moves import Move
     from straightjacket.engine.ruleset.outcome_result import OutcomeResult
@@ -50,19 +52,27 @@ class RollOutcome:
     roll: RollResult
     ds_move: Move | None
     track: ProgressTrack | None
+    reroll: PricedReroll | None
+
+
+def track_rolled(game: GameState, brain: BrainResult, ds_move: Move | None) -> ProgressTrack | None:
+    if ds_move is None or not ds_move.is_progress_roll:
+        return None
+    return find_progress_track(game, ds_move.track_category, brain.target_track)
 
 
 def roll_move(game: GameState, brain: BrainResult, earlier: RollResult | None) -> RollOutcome:
     ds_move = get_moves(game.setting_id).get(brain.move)
-    track: ProgressTrack | None = None
+    track = track_rolled(game, brain, ds_move)
     met = clauses_met(game, move_made(game, brain))
 
-    if ds_move is not None and ds_move.is_progress_roll:
-        track = find_progress_track(game, ds_move.track_category, brain.target_track)
+    if track is not None:
         filled = filled_boxes(track)
         rescore = partial(keep_progress_dice, track_name=track.name, filled_boxes=filled, move=brain.move)
         roll = roll_progress(track.name, filled, brain.move) if earlier is None else rescore(as_first_thrown(earlier))
-        roll = downgrade_in_position(game, dice_by_abilities(roll, met, rescore))
+        roll = dice_by_abilities(roll, met, rescore)
+        reroll = reroll_at_a_price(game, roll, met, rescore)
+        roll = downgrade_in_position(game, roll)
         log(
             f"[Roll] {roll.move} (progress: {track.name}={filled} boxes): "
             f"{roll.action_score} vs [{roll.c1},{roll.c2}] "
@@ -85,10 +95,11 @@ def roll_move(game: GameState, brain: BrainResult, earlier: RollResult | None) -
         else:
             roll = rescore(as_first_thrown(earlier))
         roll = dice_by_abilities(roll, met, rescore)
+        reroll = reroll_at_a_price(game, roll, met, rescore)
         game.resources.next_move_bonus = 0
         _log_action_roll(roll, adds, cancelled=rolled_momentum < 0 and -rolled_momentum == roll.d1)
 
-    return RollOutcome(roll=roll, ds_move=ds_move, track=track)
+    return RollOutcome(roll=roll, ds_move=ds_move, track=track, reroll=reroll)
 
 
 def plays_without_roll(move: str) -> bool:

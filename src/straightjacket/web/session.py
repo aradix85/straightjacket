@@ -8,8 +8,15 @@ from straightjacket.engine.persistence import ChatMessage
 if TYPE_CHECKING:
     from starlette.websockets import WebSocket
 
-    from straightjacket.engine.game import BurnOffer
+    from straightjacket.engine.game import Question
     from straightjacket.engine.models import GameState
+
+
+@dataclass(frozen=True)
+class StandingQuestion:
+    question: Question
+    new_words: str | None
+    correction: str | None
 
 
 @dataclass(kw_only=True)
@@ -19,12 +26,12 @@ class Session:
     chat_messages: list[ChatMessage] = field(default_factory=list)
     processing: bool
     active_ws: WebSocket | None = field(repr=False)
-    question: BurnOffer | None
+    standing: StandingQuestion | None
 
     def take_game(self, game: GameState, chat_messages: list[ChatMessage]) -> None:
         self.game = game
         self.chat_messages = chat_messages
-        self.question = None
+        self.standing = None
 
     def begin_game(self, game: GameState, opening: str) -> None:
         self.take_game(game, [])
@@ -33,7 +40,7 @@ class Session:
     def clear_game(self) -> None:
         self.game = None
         self.chat_messages = []
-        self.question = None
+        self.standing = None
 
     def append_chat(self, role: str, content: str, *, epilogue: bool = False) -> None:
         self.chat_messages.append(ChatMessage(role=role, content=content, epilogue=epilogue))
@@ -60,5 +67,5 @@ def new_session() -> Session:
         game=None,
         processing=False,
         active_ws=None,
-        question=None,
+        standing=None,
     )

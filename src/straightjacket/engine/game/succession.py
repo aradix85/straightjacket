@@ -6,7 +6,7 @@ from straightjacket.engine.ai.metadata import process_deceased_npcs
 from straightjacket.engine.director import new_guidance
 from straightjacket.engine.game.chapters import _close_previous_chapter, _prepare_npcs_for_new_chapter
 from straightjacket.engine.game.game_start import take_up_character
-from straightjacket.engine.game.setup_common import generate_opening, record_opening
+from straightjacket.engine.game.setup_common import clear_the_story_told, generate_opening, record_opening
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.keyed_scenes import drop_keyed_scenes_from
 from straightjacket.engine.gamemaster.random_events import drop_scenes_of_departed_npcs
@@ -87,10 +87,7 @@ def _reset_for_successor(
     game.world.location_history = []
     clear_facts(game)
 
-    game.narrative.session_log = []
-    game.narrative.narration_history = []
-    game.narrative.scene_intensity_history = []
-    game.narrative.story_blueprint = None
+    clear_the_story_told(game)
     game.narrative.director_guidance = new_guidance()
 
     game.narrative.threads = surviving_threads

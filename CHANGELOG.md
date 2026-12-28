@@ -8,11 +8,27 @@ This log holds the releases of the step in progress (roadmap.md, NEXT STEP). Whe
 
 Calendar versioning: `YYYY.MM.DD.N`, where `N` is a zero-based counter for releases on the same day.
 
+## [2026.12.28.1] — 2026-12-28
+
+No story ends any more by the character's own hand without the player's yes, roadmap 9ad.1.
+
+- **Before the ending.** A turn that would fulfil a Fated character's background vow stops once the Brain has read it, and the game asks. No die has fallen and nothing is told. A yes plays the turn on as it was read; a no leaves the vow as it stood, and the scene test already made holds for the player's next words, also after a reload (`NarrativeState.waiting_scene`). A correction that would turn the last turn into such an ending asks too, and a no leaves that turn as it was told.
+- **Sorcerer's reroll** was made whenever the Brain read a wish for it in the player's words. Now the ritual is told as the dice fell, and the game offers the reroll where it could better the result, with the ability's own words for its price; a yes tells the turn again and makes Face Desolation. The Brain names the ability only for the vow it swears.
+- **On the page** both open the dialog of the momentum burn, with the focus on no, since a yes can end the story. The error banner, which a screen reader passed over in silence, is now an alert, and its text stands before the text of a question that is put again after it; and a question the player leaves by typing on closes on the page as it does on the server. Tried in the browser on a scripted narrator, not with NVDA.
+- **Elvira** answers both questions in her two modes, after a correction too. On the way: a failed correction is rolled back, an answer her player fails to give is a problem in the report instead of a silent no, her WebSocket mode goes on from the narration a burn or a reroll retold and reads it without the page's markup, and the judge hears whether the dice that count matched.
+- **The checks leave the laptop to the user** (CLAUDE.md, Where the work happens): one after the other at idle priority, at their request, and pylint no longer takes every core.
+
+Two checkers read the release with the one before it. They found, among more, the silent errors, a reroll after a correction that forgot what the correction had told the narrator, a yes given while the last turn was still finishing, and a sentence on corrections that no longer held; each is mended, the first seen on the page and the others with a test.
+
+The rules are in `docs/gamemaster.md` (Questions to the player). Save format changed. No Elvira run: the one that closes 9ad plays with these questions, and until then only tests hold them.
+
+Quality gate: 2154 tests, coverage 96.57%, mypy clean on 285 files, pylint and ruff clean.
+
 ## [2026.12.28.0] — 2026-12-28
 
 One way for whatever the game asks the player about a turn, the ground for 9ad.1. A momentum burn was the only question, with a message, a dialog on the page, and a handler of its own. Now a played turn carries its question (`game/turn_types.py` → `PlayedTurn`, where the entry points gave tuples of three shapes), the session holds the one that stands, the page has one dialog that sends one answer, and the player's words, a correction, and an answer are told by the same code (`web/handlers.py` → `_tell_turn`), which each did for itself.
 
-Three things differ in play. NVDA reads a dialog's text and not only its title, since every dialog on the page now names the text that describes it; the burn's yes lost its exclamation mark; and after a correction for which the Director does not run, a reflection that fell due waits for the NPC's next memory, as after any other turn.
+Three things differ in play. Every dialog on the page now points a screen reader to its text as well as its title; the burn's yes lost its exclamation mark; and after a correction for which the Director does not run, a reflection that fell due waits for the NPC's next memory, as after any other turn.
 
 Quality gate: 2131 tests, coverage 96.5%, mypy, pylint, and ruff clean. It was checked together with the release that follows. Save format unchanged.
 

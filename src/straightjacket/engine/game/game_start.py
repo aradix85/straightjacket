@@ -45,7 +45,9 @@ def new_game_state(setting_id: str) -> GameState:
         backstory="",
         resources=starting_resources(setting_id),
         world=new_world(),
-        narrative=NarrativeState(scene_count=0, story_blueprint=None, director_guidance=new_guidance()),
+        narrative=NarrativeState(
+            scene_count=0, story_blueprint=None, director_guidance=new_guidance(), waiting_scene=None
+        ),
         campaign=new_campaign(setting_id),
         preferences=PlayerPreferences(player_wishes="", content_lines=""),
         crisis_mode=False,

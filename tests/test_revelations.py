@@ -4,16 +4,24 @@ from straightjacket.engine.correction import process_correction
 from straightjacket.engine.director import should_call_director
 from straightjacket.engine.game import (
     PlayedTurn,
-    process_momentum_burn,
     process_turn,
     scene_finalization,
+    take_up,
     turn,
 )
 from straightjacket.engine.gamemaster.keyed_scenes import add_keyed_scene
 from straightjacket.engine.models import GameState, Revelation, RollResult
 from straightjacket.engine.ruleset import make_move
 from straightjacket.engine.ruleset.rolls import score_action_roll
-from tests._creation import TurnProvider, brain_answer, correction_answer, fixed_roll, force_result, library_game
+from tests._creation import (
+    TurnProvider,
+    brain_answer,
+    correction_answer,
+    fixed_roll,
+    force_result,
+    library_game,
+    told_turn,
+)
 from tests._helpers import make_act, make_blueprint, make_revelation, make_scene_setup
 
 _SOURCE = "ac:The Plot Thickens"
@@ -67,7 +75,7 @@ def _play_keyed(monkeypatch: pytest.MonkeyPatch, game: GameState, provider: Turn
 
 def _play(monkeypatch: pytest.MonkeyPatch, game: GameState, provider: TurnProvider, result: str) -> PlayedTurn:
     force_result(monkeypatch, result)
-    return process_turn(provider, game, "I press on", stream=None)
+    return told_turn(process_turn(provider, game, "I press on", stream=None))
 
 
 def _director_reasons(monkeypatch: pytest.MonkeyPatch) -> list[tuple[bool, str | None]]:
@@ -203,7 +211,7 @@ def test_a_momentum_burn_that_turns_a_miss_into_a_hit_lands_the_revelation(monke
     assert offer is not None
     assert _revealed(game) == []
 
-    process_momentum_burn(provider, game, offer)
+    take_up(provider, game, offer, None)
     assert _tag("r1") in provider.prompts[-1]
     assert _revealed(game) == ["r1"]
 

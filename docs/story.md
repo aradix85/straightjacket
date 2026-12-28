@@ -23,7 +23,7 @@ At every opening, of a new game, a chapter, or a succession, `crafters/blueprint
 - only on a turn whose outcome `story_state.revelation_outcomes` in `gamemaster/story.yaml` names, today every outcome but failure. A failure holds it to the next turn that does not fail, even past its act.
 - One lands per turn, the oldest first.
 
-**Telling.** The narrator receives it as a `<revelation>` tag beside the consequences, which it must tell; the engine marks it revealed in the same turn, and the Director runs after it (`docs/ai.md`). A momentum burn decides again with the better result, a correction of a misread input plays the turn again, and a state correction tells the same revelation again (`TurnSnapshot.revelation`).
+**Telling.** The narrator receives it as a `<revelation>` tag beside the consequences, which it must tell; the engine marks it revealed in the same turn, and the Director runs after it (`docs/ai.md`). A momentum burn or a reroll decides again with the new result, a correction of a misread input plays the turn again, and a state correction tells the same revelation again (`TurnSnapshot.revelation`).
 
 ## Act transitions
 
@@ -59,7 +59,7 @@ A game that is over continues through succession, never a new chapter.
 
 ## Succession
 
-When the protagonist dies (on a miss at Face Death or Face Desolation, or in classic on a miss on the vow sworn there; `docs/ruleset.md`, Harm, stress, and death), fulfils a fated background vow by a final sacrifice (`docs/ruleset.md`, Assets), or retires, the game records it as its `end_reason` (death, despair, sacrifice, or retire); the game is over while it is set. The campaign then continues with a new protagonist in the same world, in two steps gated by `CampaignState.pending_succession`.
+When the protagonist dies (on a miss at Face Death or Face Desolation, or in classic on a miss on the vow sworn there; `docs/ruleset.md`, Harm, stress, and death), fulfils a fated background vow by a final sacrifice, to which the player has said yes (`docs/ruleset.md`, Assets), or retires, the game records it as its `end_reason` (death, despair, sacrifice, or retire); the game is over while it is set. The campaign then continues with a new protagonist in the same world, in two steps gated by `CampaignState.pending_succession`.
 
 1. **Preparing.** `game/succession.py` → `prepare_succession`, which the server calls as soon as a turn ends the game or the player retires, archives the predecessor into `campaign.predecessors` and locks the inheritance rolls onto that record, which keeps the inheritance the same across a reload.
 2. **Starting.** `start_succession_with_character` reads those rolls and closes the chapter.

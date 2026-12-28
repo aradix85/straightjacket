@@ -7,11 +7,16 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
+
+from straightjacket.engine.game import start_new_game, turn
 from straightjacket.engine.gamemaster import questions
-from straightjacket.engine.ruleset import answers, threats
+from straightjacket.engine.ruleset import answers, rolls, threats
+from straightjacket.engine.ruleset.assets import enable_next_ability
+from straightjacket.engine.ruleset.legacy import advance_asset
 from straightjacket.web import handlers
 from tests._creation import TurnProvider, brain_answer
-from tests._helpers import emit_engine_log, use_users_dir
+from tests._helpers import emit_engine_log, make_progress_track, make_scene_setup, use_users_dir
 from tests.elvira.elvira_bot import ai_helpers, runner, ws_runner
 from tests.elvira.elvira_bot.config import load_config
 from tests.elvira.elvira_bot.models import SessionLog, TurnRecord
@@ -19,8 +24,9 @@ from tests.elvira.elvira_bot.report import _event_lines, collect_problems
 from tests.elvira.elvira_bot.runner import _EventCapture
 
 if TYPE_CHECKING:
-    import pytest
-
+    from straightjacket.engine.ai.provider_base import AIProvider
+    from straightjacket.engine.models import GameState
+    from straightjacket.engine.ruleset.character import CreationData
     from tests.elvira.elvira_bot.config import ElviraConfig
 
 ELVIRA_CONFIG = Path(__file__).resolve().parent / "elvira" / "elvira_config.yaml"
@@ -118,7 +124,9 @@ def test_elvira_plays_a_short_session_end_to_end(monkeypatch: pytest.MonkeyPatch
     assert {"narrator", "opening_setup", "brain"} <= {use.role for use in session.turns[0].token_usage}
 
 
-def _ws_session(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SessionLog:
+def _ws_session(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, setting_id: str = "starforged", turns: int = 2
+) -> SessionLog:
     users = tmp_path / "users"
     users.mkdir()
     use_users_dir(monkeypatch, users)
@@ -131,10 +139,10 @@ def _ws_session(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SessionLog:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
 
-    bot_cfg = _config(2)
+    bot_cfg = _config(turns)
     bot_cfg = replace(
         bot_cfg,
-        game=replace(bot_cfg.game, setting_id="starforged"),
+        game=replace(bot_cfg.game, setting_id=setting_id),
         bot_behavior=replace(bot_cfg.bot_behavior, style="explorer"),
     )
     return asyncio.run(ws_runner.run_ws_session(bot_cfg, auto_override=True, turns_override=None, port=port))
@@ -164,6 +172,97 @@ def test_a_websocket_chapter_that_ends_on_an_error_says_so(monkeypatch: pytest.M
     assert [ch.ended_reason for ch in session.chapters] == ["engine_error"]
     assert session.ended_reason == "engine_error"
     assert session.turns[0].error
+
+
+def _start_before_a_ritual(provider: AIProvider, creation: CreationData) -> tuple[GameState, str]:
+    game, narration = start_new_game(provider, replace(creation, paths=["sorcerer"], assets=[]))
+    game.campaign.xp = 3
+    assert advance_asset(game, "fated", "new") is None
+    for _ in range(2):
+        enable_next_ability(game, "sorcerer")
+    ritual = make_progress_track(id="vow_ritual", name="Raise the drowned", rank="extreme", ticks=24)
+    ritual.marked_by = ["asset:sundered_isles/path/sorcerer"]
+    game.progress_tracks.append(ritual)
+    return game, narration
+
+
+@pytest.mark.parametrize("websocket", [False, True])
+def test_elvira_answers_every_question_the_game_puts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, websocket: bool
+) -> None:
+    fulfil = brain_answer(
+        move="quest/fulfill_your_vow", stat="none", target_track="vow_background", location_change=None
+    )
+    provider = TurnProvider(fulfil, fulfil | {"target_track": "vow_ritual"}, fulfil)
+    monkeypatch.setattr("tests.test_elvira_smoke._provider", lambda: provider)
+    asked: list[str] = []
+
+    def answer(_system: str, question: str, *, max_tokens: int) -> str:
+        asked.append(f"{question} {max_tokens}")
+        return "no" if len(asked) == 1 else "yes"
+
+    monkeypatch.setattr(ai_helpers, "ask_bot", answer)
+    monkeypatch.setattr(handlers if websocket else runner, "start_new_game", _start_before_a_ritual)
+    monkeypatch.setattr(turn, "check_scene", lambda _game: make_scene_setup(scene_type="expected"))
+    dice = [(9, 9)]
+    monkeypatch.setattr(rolls, "_roll_challenge_dice", lambda: dice.pop(0) if dice else (1, 2))
+    if websocket:
+        session = _ws_session(monkeypatch, tmp_path, setting_id="sundered_isles", turns=3)
+    else:
+        _mock_direct_runner(monkeypatch, tmp_path)
+        monkeypatch.setattr(runner, "selectable_settings", lambda: ["sundered_isles"])
+        session = runner.run_session(_config(3), auto_override=True, turns_override=None)
+
+    assert [(t.question, t.error) for t in session.turns] == [
+        ("ending: no", ""),
+        ("reroll: yes", ""),
+        ("ending: yes", ""),
+    ]
+    assert "Face Desolation" in asked[1]
+    assert [t.taken_back for t in session.turns] == [True, False, False]
+    assert (session.turns[0].narration, session.turns[1].narration) == ("", provider.narrations[2])
+    assert not session.violations
+    assert not session.decision_issues
+    assert session.coverage is not None
+    counts = session.coverage.counts
+    assert (counts["ending_asked"], counts["reroll_offered"]) == (2, 1)
+
+
+def test_a_retelling_that_fails_and_a_bot_that_does_not_answer_are_problems_and_play_goes_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _mock_direct_runner(monkeypatch, tmp_path)
+    ritual = brain_answer(move="quest/fulfill_your_vow", stat="none", target_track="vow_ritual", location_change=None)
+    provider = TurnProvider(ritual, ritual | {"target_track": "vow_background"})
+    monkeypatch.setattr(runner, "get_provider", lambda: provider)
+    monkeypatch.setattr(runner, "selectable_settings", lambda: ["sundered_isles"])
+    monkeypatch.setattr(runner, "start_new_game", _start_before_a_ritual)
+    monkeypatch.setattr(rolls, "_roll_challenge_dice", lambda: (9, 9))
+    asked: list[str] = []
+
+    def answer(_system: str, question: str, *, max_tokens: int) -> str:
+        asked.append(f"{question} {max_tokens}")
+        if len(asked) == 1:
+            return "yes"
+        msg = "bot unreachable"
+        raise ConnectionError(msg)
+
+    def failing(*_args: object) -> None:
+        msg = "narrator unreachable"
+        raise ConnectionError(msg)
+
+    monkeypatch.setattr(ai_helpers, "ask_bot", answer)
+    monkeypatch.setattr(runner, "take_up", failing)
+
+    session = runner.run_session(_config(2), auto_override=True, turns_override=None)
+
+    assert [(t.question, t.question_error, t.error) for t in session.turns] == [
+        ("reroll: yes", "narrator unreachable", ""),
+        ("ending: no", "", ""),
+    ]
+    problems = collect_problems(session)
+    assert "Turn 1: reroll: yes, error: narrator unreachable" in problems
+    assert "Decision: Turn 2: no answer on the ending, taken as a no: bot unreachable" in problems
 
 
 def test_event_capture_keeps_only_the_configured_prefixes() -> None:

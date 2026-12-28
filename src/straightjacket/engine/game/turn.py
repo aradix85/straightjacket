@@ -9,9 +9,12 @@ from straightjacket.engine.game.scene_finalization import finalize_scene
 from straightjacket.engine.game.turn_types import (
     ActionResolution,
     BurnOffer,
+    EndingQuestion,
     PlayedTurn,
+    RerollOffer,
     RolledTurn,
     SceneContext,
+    TurnToPlay,
 )
 from straightjacket.engine.gamemaster.clocks import check_npc_agency, purge_old_fired_clocks
 from straightjacket.engine.gamemaster.facts import (
@@ -34,7 +37,6 @@ from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import (
     BrainResult,
     GameState,
-    PlaceRecord,
     RandomEvent,
     ResolvedFact,
     SceneLogEntry,
@@ -45,6 +47,7 @@ from straightjacket.engine.prompt_action import build_action_prompt
 from straightjacket.engine.prompt_dialog import build_dialog_prompt
 from straightjacket.engine.prompt_loader import get_prompt
 from straightjacket.engine.prompt_shared import PromptScene, TurnEvents
+from straightjacket.engine.ruleset.abilities import vow_that_would_end_the_story
 from straightjacket.engine.ruleset.config import rules
 from straightjacket.engine.ruleset.consequences import consequence_texts, generate_consequence_sentences
 from straightjacket.engine.ruleset.make_move import RollOutcome, make_move_without_roll, plays_without_roll, roll_move
@@ -55,6 +58,7 @@ from straightjacket.engine.ruleset.outcome_result import new_outcome
 from straightjacket.engine.ruleset.rolls import can_burn_momentum
 from straightjacket.engine.ruleset.suffer import tick_dying_clock
 from straightjacket.engine.ruleset.threats import advance_threat_by_id, resolve_full_menace, take_pending_threat_events
+from straightjacket.engine.ruleset.tracks import move_made
 from straightjacket.engine.story_state import land_revelation
 
 
@@ -63,7 +67,7 @@ def process_turn(
     game: GameState,
     player_message: str,
     stream: NarrationSink | None,
-) -> PlayedTurn:
+) -> PlayedTurn | EndingQuestion:
     if game.game_over:
         msg = (
             "process_turn called on a game with game_over=True. "
@@ -72,24 +76,37 @@ def process_turn(
         raise RuntimeError(msg)
 
     _begin_turn(game, player_message)
-    scene_setup = check_scene(game)
-    _advance_threats_targeted_by(game, drain_pending_events())
+    scene_setup = _scene_to_play(game)
+    last_told = game.last_turn_snapshot
     snapshot = game.snapshot()
     snapshot.player_input = player_message
     snapshot.scene_setup = scene_setup
     game.last_turn_snapshot = snapshot
 
-    return _play_turn(
-        provider,
-        game,
-        player_message,
-        scene_setup,
-        stream,
+    turn = TurnToPlay(
+        player_words=player_message,
+        scene_setup=scene_setup,
         earlier=None,
         earlier_places=[],
         narrator_note="",
         label=get_prompt("history_label_action"),
     )
+    result = _play_turn(provider, game, turn, stream)
+    if isinstance(result, EndingQuestion):
+        game.last_turn_snapshot = last_told
+        game.narrative.waiting_scene = scene_setup
+    return result
+
+
+def _scene_to_play(game: GameState) -> SceneSetup:
+    waiting = game.narrative.waiting_scene
+    game.narrative.waiting_scene = None
+    if waiting is not None:
+        log(f"[Turn] The scene test of the turn that was taken back holds: {waiting.scene_type}")
+        return waiting
+    scene_setup = check_scene(game)
+    _advance_threats_targeted_by(game, drain_pending_events())
+    return scene_setup
 
 
 def replay_turn(
@@ -97,52 +114,66 @@ def replay_turn(
     game: GameState,
     player_message: str,
     narrator_note: str,
-) -> PlayedTurn:
+) -> PlayedTurn | EndingQuestion:
     snap = game.last_turn_snapshot
     if snap is None or snap.scene_setup is None:
         msg = "replay_turn needs the snapshot of a played turn, taken after its scene test"
         raise ValueError(msg)
-    scene_setup = snap.scene_setup
-    earlier = copy.deepcopy(snap)
-    earlier_places = list(game.world.places)
-    game.restore(snap)
-    cap_momentum(game)
-    game.last_turn_snapshot = snap
+    as_told, earlier = game.snapshot(), copy.deepcopy(snap)
+    turn = TurnToPlay(
+        player_words=player_message,
+        scene_setup=snap.scene_setup,
+        earlier=earlier,
+        earlier_places=list(game.world.places),
+        narrator_note=narrator_note,
+        label=get_prompt("history_label_corrected"),
+    )
+    _go_back_to(game, snap)
     snap.player_input = player_message
     log(
         f"[Turn] Replaying scene {game.narrative.scene_count + 1} "
         f"| Player: {player_message[: eng().truncations.log_long]}"
     )
 
-    return _play_turn(
-        provider,
-        game,
-        player_message,
-        scene_setup,
-        None,
-        earlier=earlier,
-        earlier_places=earlier_places,
-        narrator_note=narrator_note,
-        label=get_prompt("history_label_corrected"),
-    )
+    result = _play_turn(provider, game, turn, None)
+    if isinstance(result, EndingQuestion):
+        game.restore(as_told)
+        game.last_turn_snapshot = copy.deepcopy(earlier)
+    return result
+
+
+def play_to_the_ending(
+    provider: AIProvider, game: GameState, question: EndingQuestion, stream: NarrationSink | None
+) -> PlayedTurn:
+    asked = copy.deepcopy(question)
+    _go_back_to(game, asked.snapshot)
+    return _play_as_read(provider, game, asked.brain, asked.turn, stream)
+
+
+def _go_back_to(game: GameState, snap: TurnSnapshot) -> None:
+    game.restore(snap)
+    cap_momentum(game)
+    game.last_turn_snapshot = snap
 
 
 def _play_turn(
-    provider: AIProvider,
-    game: GameState,
-    player_message: str,
-    scene_setup: SceneSetup,
-    stream: NarrationSink | None,
-    *,
-    earlier: TurnSnapshot | None,
-    earlier_places: list[PlaceRecord],
-    narrator_note: str,
-    label: str,
-) -> PlayedTurn:
-    brain = _run_brain_phase(provider, game, player_message)
+    provider: AIProvider, game: GameState, turn: TurnToPlay, stream: NarrationSink | None
+) -> PlayedTurn | EndingQuestion:
+    brain = _run_brain_phase(provider, game, turn.player_words)
     _sanitize_brain_output(game, brain)
+    vow = None if is_dialog_branch(brain) else vow_that_would_end_the_story(game, move_made(game, brain))
+    if vow is not None:
+        log(f"[Turn] Fulfilling '{vow.name}' would end the story; the turn waits for the player's yes")
+        return EndingQuestion(vow=vow.name, brain=brain, turn=turn, snapshot=_snapshot_of_turn(game))
+    return _play_as_read(provider, game, brain, turn, stream)
+
+
+def _play_as_read(
+    provider: AIProvider, game: GameState, brain: BrainResult, turn: TurnToPlay, stream: NarrationSink | None
+) -> PlayedTurn:
+    earlier = turn.earlier
     moved = _apply_brain_state_mutations(game, brain)
-    generate_place_on_arrival(game, brain, moved=moved, earlier=earlier_places)
+    generate_place_on_arrival(game, brain, moved=moved, earlier=turn.earlier_places)
     if earlier is not None:
         remember_facts(game, earlier.facts)
     facts, pending_random_events = _resolve_brain_requests(game, brain)
@@ -152,13 +183,13 @@ def _play_turn(
         provider,
         game,
         brain,
-        player_message,
-        scene_setup,
+        turn.player_words,
+        turn.scene_setup,
         pending_random_events=pending_random_events,
         facts=facts,
-        summary_label=label,
+        summary_label=turn.label,
         stream=stream,
-        narrator_note=narrator_note,
+        narrator_note=turn.narrator_note,
     )
 
     if is_dialog_branch(brain) or plays_without_roll(brain.move):
@@ -168,7 +199,7 @@ def _play_turn(
 
     roll_outcome = roll_move(game, brain, earlier.roll if earlier is not None else None)
     _snapshot_of_turn(game).roll = roll_outcome.roll
-    question = _offer_momentum_burn(ctx, roll_outcome)
+    question = _offer_after(ctx, roll_outcome)
     played = resolve_and_narrate_action(ctx, roll_outcome)
     played.question = question
     return played
@@ -353,7 +384,13 @@ def _process_unrolled_turn(ctx: SceneContext) -> PlayedTurn:
         agency_clock_events=agency_clock_events,
         threat_events=threat_events,
     )
-    return PlayedTurn(narration=narration, roll=None, question=None, director_call=director_call)
+    return PlayedTurn(narration=narration, question=None, director_call=director_call)
+
+
+def _offer_after(ctx: SceneContext, roll_outcome: RollOutcome) -> BurnOffer | RerollOffer | None:
+    if roll_outcome.reroll is not None:
+        return RerollOffer(turn=_rolled_turn(ctx, roll_outcome), reroll=roll_outcome.reroll)
+    return _offer_momentum_burn(ctx, roll_outcome)
 
 
 def _offer_momentum_burn(ctx: SceneContext, roll_outcome: RollOutcome) -> BurnOffer | None:
@@ -376,6 +413,8 @@ def _rolled_turn(ctx: SceneContext, roll_outcome: RollOutcome) -> RolledTurn:
         ds_move=roll_outcome.ds_move,
         random_events=list(ctx.pending_random_events),
         facts=list(ctx.facts),
+        narrator_note=ctx.narrator_note,
+        label=ctx.summary_label,
         resume_snapshot=ctx.game.snapshot(),
     )
 
@@ -467,4 +506,4 @@ def _narrate_action_and_finalize(
         agency_clock_events=action_res.agency_clock_events,
         threat_events=action_res.threat_events,
     )
-    return PlayedTurn(narration=narration, roll=roll, question=None, director_call=director_call)
+    return PlayedTurn(narration=narration, question=None, director_call=director_call)

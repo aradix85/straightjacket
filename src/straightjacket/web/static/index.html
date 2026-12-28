@@ -55,7 +55,7 @@ main { max-width: 48rem; width: 100%; margin: 0 auto; padding: 0 1rem; flex: 1; 
 <body>
 
 <div id="reconnect-banner"></div>
-<div id="error-banner"></div>
+<div id="error-banner" role="alert"></div>
 
 <main>
   <h1 id="app-title" style="padding:0.75rem 0;font-size:1.1rem;border-bottom:1px solid var(--border)"></h1>
@@ -95,7 +95,7 @@ main { max-width: 48rem; width: 100%; margin: 0 auto; padding: 0 1rem; flex: 1; 
   </div>
 
   <!-- A question about the turn -->
-  <div id="question-overlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="question-title" aria-describedby="question-text">
+  <div id="question-overlay" class="overlay hidden" role="alertdialog" aria-labelledby="question-title" aria-describedby="question-text">
     <div class="overlay-card">
       <h2 id="question-title"></h2>
       <p id="question-text"></p>
@@ -107,7 +107,7 @@ main { max-width: 48rem; width: 100%; margin: 0 auto; padding: 0 1rem; flex: 1; 
   </div>
 
   <!-- Story complete -->
-  <div id="complete-overlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="complete-title" aria-describedby="complete-text">
+  <div id="complete-overlay" class="overlay hidden" role="alertdialog" aria-labelledby="complete-title" aria-describedby="complete-text">
     <div class="overlay-card">
       <h2 id="complete-title"></h2>
       <p id="complete-text"></p>
@@ -163,7 +163,7 @@ let creationMode = "new_game";
 let S = {};
 function s(key, vars) {
   let t = S[key] || key;
-  if (vars) Object.entries(vars).forEach(([k,v]) => { t = t.replace(`{${k}}`, v); });
+  if (vars) Object.entries(vars).forEach(([k,v]) => { t = t.replace(`{${k}}`, () => v); });
   return t;
 }
 
@@ -262,6 +262,8 @@ function connect() {
       case "epilogue": appendEpilogue(msg.text); break;
       case "scene_marker": if (!(streamEl && msg.scene === streamScene)) appendSceneHeading(msg.scene, msg.location); break;
       case "burn_offer": showBurnOffer(msg); break;
+      case "reroll_offer": showRerollOffer(msg); break;
+      case "ending_question": showEndingQuestion(msg); break;
       case "story_complete": $("complete-overlay").classList.remove("hidden"); raf(() => $("complete-epilogue").focus()); break;
       case "game_over": onGameOver(msg); break;
       case "chapter_started": onChapterStarted(msg); break;
@@ -276,10 +278,17 @@ function connect() {
   };
 }
 
-function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+// What the server takes as leaving the question that stands; one that still stands after it comes back.
+const LEAVES_QUESTION = ["player_input", "correction", "retire", "load", "select_player"];
+function send(obj) {
+  errorBanner.style.display = "none";
+  if (LEAVES_QUESTION.includes(obj.type)) $("question-overlay").classList.add("hidden");
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
 
 // ── Player list ─────────────────────────────────────────────
 function renderPlayerList(players) {
+  $("question-overlay").classList.add("hidden");
   showPhase("players");
   const list = $("player-list");
   list.innerHTML = "";
@@ -518,7 +527,7 @@ function renderSavesList(msg) {
 // ── Questions about the turn ────────────────────────────────
 function ask(title, text, focused) {
   $("question-title").textContent = title;
-  $("question-text").textContent = text;
+  $("question-text").textContent = errorBanner.style.display === "block" ? `${errorBanner.textContent} ${text}` : text;
   $("question-overlay").classList.remove("hidden");
   raf(() => $(focused).focus());
 }
@@ -534,6 +543,15 @@ function showBurnOffer(msg) {
   ask(s("ui.burn_title"), s("ui.burn_text", {
     current: s(`result.${msg.current}.label`), upgrade: s(`result.${msg.upgrade}.label`), cost: msg.cost
   }), "question-yes");
+}
+function showRerollOffer(msg) {
+  ask(s("ui.reroll_title"), s("ui.reroll_text", {
+    current: s(`result.${msg.current}.label`), asset: msg.asset, terms: msg.terms
+  }), "question-no");
+}
+function showEndingQuestion(msg) {
+  clearStatus();
+  ask(s("ui.ending_title"), `${s("status.track_ends_story", {name: msg.vow})} ${s("ui.ending_text")}`, "question-no");
 }
 
 // ── Story complete / game over / succession ────────────────

@@ -23,14 +23,14 @@ Ordered by what a player notices.
 
 ### A3. A fight's position is not touched by the other moves, and two moves are offered that a fight excludes
 - Book (V/Chapter3/Moves/Combat/_SF_CH3_Combat Moves, p. 184): a move that is no combat move also sets the position in a fight, unless its text says otherwise: strong hit in control, weak hit or miss in a bad spot. Endure Harm (p. 201), Endure Stress (p. 203), and Withstand Damage (p. 207) say it outright for their strong hit.
-- Engine: only the combat moves' own `position` effects set it (`ruleset/move_outcomes.yaml`; `ruleset/make_move.py` line 161). Compel, Heal, Check Your Gear, Gather Information, and the endure moves leave it; follow-up moves could not set it, since `ruleset/move_outcome.py` `_make_follow_up` hands on only consequences.
+- Engine: only the combat moves' own `position` effects set it (`ruleset/move_outcomes.yaml`; `ruleset/make_move.py` → `resolve_move`). Compel, Heal, Check Your Gear, Gather Information, and the endure moves leave it; follow-up moves could not set it, since `ruleset/move_outcome.py` `_make_follow_up` hands on only consequences.
 - Book (V cards of Face Danger p. 147 and Secure an Advantage p. 148, prose of React Under Fire p. 191 and Gain Ground p. 190): in a fight React Under Fire is used "instead of" Face Danger, and Gain Ground is the combat version of Secure an Advantage.
 - Engine: `ruleset/move_availability.yaml` offers `adventure/face_danger` and `adventure/secure_an_advantage` always. From a bad spot the player can Secure an Advantage for +2 momentum with no change of position, or Face Danger and stay in control on a miss.
 - Notice: in every fight that is not pure blows. Fix is small: a default position rule for a move without a `position` effect while a combat track is open, and `no_active_track: combat` on the two moves, both for Starforged and Sundered Isles only (the yaml's rules are shared with classic, so availability needs a per-ruleset entry).
 
 ### A4. No momentum burn on a move the engine makes itself, Face Death included
 - Book (V/Chapter1/SF_CH1_Momentum, p. 36): after any action roll the player may burn. Datasworn has `allow_momentum_burn: true` on Face Death, Face Desolation, Endure Harm, Endure Stress, Swear an Iron Vow, and Test Your Relationship.
-- Engine: `game/turn.py` line 358 `_offer_momentum_burn` looks at the turn's own roll only; `_make_follow_up` and `_chain_move` roll and resolve at once. The register's "A chained move is rolled at once" speaks of the roll, not of the lost burn.
+- Engine: `game/turn.py` → `_offer_momentum_burn` looks at the turn's own roll only; `_make_follow_up` and `_chain_move` roll and resolve at once. The register's "A chained move is rolled at once" speaks of the roll, not of the lost burn.
 - Notice: seldom, but it can end the character: with +8 momentum a missed Face Death on 7 and 3 would be a strong hit. It belongs to 9ad.2, which lets a turn stop at Face Death anyway.
 
 ### A5. A second weak hit on Face Death or Face Desolation

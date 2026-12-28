@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 
-from straightjacket.engine.models_base import ClockEvent, Consequence, ProgressTrack
+from straightjacket.engine.models_base import ClockEvent, Consequence, ProgressTrack, SceneSetup
 from straightjacket.engine.serialization import SerializableMixin
 
 
@@ -150,6 +150,7 @@ class NarrativeSnapshot(SerializableMixin):
     keyed_scenes: list[KeyedScene]
     director_guidance: DirectorGuidance
     scene_intensity_history: list[str]
+    waiting_scene: SceneSetup | None
     story_blueprint_snapshot: BlueprintProgress | None
 
 
@@ -165,6 +166,7 @@ class NarrativeState(SerializableMixin):
     characters_list: list[CharacterListEntry] = field(default_factory=list)
     plotlines_list: list[PlotlineEntry] = field(default_factory=list)
     keyed_scenes: list[KeyedScene] = field(default_factory=list)
+    waiting_scene: SceneSetup | None
 
     def snapshot(self) -> NarrativeSnapshot:
         blueprint = self.story_blueprint
@@ -179,6 +181,7 @@ class NarrativeState(SerializableMixin):
                 keyed_scenes=self.keyed_scenes,
                 director_guidance=self.director_guidance,
                 scene_intensity_history=self.scene_intensity_history,
+                waiting_scene=self.waiting_scene,
                 story_blueprint_snapshot=BlueprintProgress(
                     revealed=blueprint.revealed,
                     triggered_transitions=blueprint.triggered_transitions,
@@ -205,6 +208,7 @@ class NarrativeState(SerializableMixin):
         self.keyed_scenes = held.keyed_scenes
         self.director_guidance = held.director_guidance
         self.scene_intensity_history = held.scene_intensity_history
+        self.waiting_scene = held.waiting_scene
         if blueprint is not None and progress is not None:
             blueprint.revealed = progress.revealed
             blueprint.triggered_transitions = progress.triggered_transitions

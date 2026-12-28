@@ -38,7 +38,7 @@ class TestSession:
         assert s.game is None
         assert s.processing is False
         assert not s.chat_messages
-        assert s.question is None
+        assert s.standing is None
 
     @staticmethod
     def test_append_chat() -> None:

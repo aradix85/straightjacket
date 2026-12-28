@@ -25,6 +25,7 @@ from straightjacket.engine.xml_utils import xe as _xe
 
 if TYPE_CHECKING:
     from straightjacket.engine.ai.provider_base import AIProvider
+    from straightjacket.engine.game import EndingQuestion
     from straightjacket.engine.models import (
         BrainResult,
         CorrectionAnalysis,
@@ -116,7 +117,7 @@ def _maybe_queue_director(
     return DirectorCall(narration=narration)
 
 
-def process_correction(provider: AIProvider, game: GameState, correction_text: str) -> PlayedTurn:
+def process_correction(provider: AIProvider, game: GameState, correction_text: str) -> PlayedTurn | EndingQuestion:
     snap = game.last_turn_snapshot
     if snap is None:
         msg = "No turn to correct: the game holds no snapshot of a played turn"
@@ -135,9 +136,7 @@ def process_correction(provider: AIProvider, game: GameState, correction_text: s
 
     if analysis.correction_source == "input_misread":
         corrected_input = analysis.corrected_input or snap.player_input
-        replayed = replay_turn(provider, game, corrected_input, note)
-        log("[Correction] Complete: source=input_misread, turn replayed")
-        return replayed
+        return replay_turn(provider, game, corrected_input, note)
 
     corrected = _correct_state(provider, game, analysis, snap=snap, brain=brain, scene_setup=scene_setup, note=note)
     log("[Correction] Complete: source=state_error, rewrite done")
@@ -183,7 +182,6 @@ def _correct_state(
 
     return PlayedTurn(
         narration=narration,
-        roll=snap.roll,
         question=None,
         director_call=_maybe_queue_director(game, analysis, narration, metadata),
     )

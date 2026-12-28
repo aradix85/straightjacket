@@ -25,6 +25,7 @@ from tests._creation import (
     creation_data,
     force_result,
     library_game,
+    told_turn,
 )
 from tests._helpers import (
     dialog_prompt,
@@ -242,7 +243,7 @@ def test_the_narration_reaches_the_director_after_the_turn_escaped(monkeypatch: 
     force_result(monkeypatch, "MISS")
     provider = _TaggingNarrator(brain_answer())
     game = library_game()
-    director_call = process_turn(provider, game, "I slip into the vault", stream=None).director_call
+    director_call = told_turn(process_turn(provider, game, "I slip into the vault", stream=None)).director_call
     assert director_call is not None
 
     run_deferred_director(provider, game, director_call)

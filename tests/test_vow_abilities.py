@@ -11,7 +11,7 @@ import pytest
 from straightjacket.engine.config_loader import PROJECT_ROOT
 from straightjacket.engine.correction import process_correction
 from straightjacket.engine.engine_loader import eng
-from straightjacket.engine.game import process_momentum_burn, process_turn, start_new_game, turn
+from straightjacket.engine.game import EndingQuestion, RerollOffer, process_turn, start_new_game, take_up, turn
 from straightjacket.engine.models import labels_of
 from straightjacket.engine.ruleset import move_outcome, rolls
 from straightjacket.engine.ruleset.assets import enable_next_ability, enabled_abilities, held_assets, marked_impacts
@@ -30,16 +30,26 @@ from straightjacket.web import handlers
 from straightjacket.web.messages import AdvanceMessage, EmptyMessage, TextMessage
 from straightjacket.web.serializers import build_tracks_status
 from straightjacket.web.session import new_session
-from tests._creation import OpeningProvider, TurnProvider, brain_answer, creation_data, fixed_roll, force_result
+from tests._creation import (
+    OpeningProvider,
+    TurnProvider,
+    brain_answer,
+    creation_data,
+    fixed_roll,
+    force_result,
+    told_turn,
+)
 from tests._helpers import make_scene_setup, make_threat, use_users_dir
 from tests._mocks import RecordingWebSocket
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from straightjacket.engine.game import BurnOffer
     from straightjacket.engine.models import GameState, ProgressTrack
     from straightjacket.web.session import Session
 
+_Enacted = tuple[TurnProvider, "BurnOffer | RerollOffer | None"]
 SWEAR, MILESTONE, FULFILL = "quest/swear_an_iron_vow", "quest/reach_a_milestone", "quest/fulfill_your_vow"
 
 
@@ -62,7 +72,9 @@ def _background(game: GameState) -> ProgressTrack:
 
 def _turn(game: GameState, move: str, **answer: object) -> TurnProvider:
     provider = TurnProvider(brain_answer(move=move, location_change=None, **answer))
-    process_turn(provider, game, "I do what must be done", None)
+    result = process_turn(provider, game, "I do what must be done", None)
+    if isinstance(result, EndingQuestion):
+        take_up(provider, game, result, None)
     return provider
 
 
@@ -333,27 +345,46 @@ def _ritual(monkeypatch: pytest.MonkeyPatch) -> tuple[GameState, ProgressTrack]:
     return game, vow
 
 
-@pytest.mark.parametrize(
-    ("named", "first", "result", "follow_up"),
-    [
-        (["sorcerer#2"], (9, 9), "STRONG_HIT", True),
-        (["sorcerer#2"], (1, 1), "STRONG_HIT", False),
-        ([], (9, 9), "MISS", False),
-    ],
-)
-def test_a_sorcerer_who_calls_on_the_powers_rerolls_and_then_faces_desolation(
-    monkeypatch: pytest.MonkeyPatch, named: list[str], first: tuple[int, int], result: str, *, follow_up: bool
+def _enact(monkeypatch: pytest.MonkeyPatch, game: GameState, vow: ProgressTrack, *dice: tuple[int, int]) -> _Enacted:
+    monkeypatch.setattr(move_outcome, "roll_action", fixed_roll("STRONG_HIT"))
+    _dice(monkeypatch, *dice)
+    provider = TurnProvider(brain_answer(move=FULFILL, stat="none", target_track=vow.id, location_change=None))
+    return provider, told_turn(process_turn(provider, game, "I raise the drowned", None)).question
+
+
+def test_a_ritual_that_fails_stands_as_rolled_until_the_player_takes_the_reroll(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     game, vow = _ritual(monkeypatch)
+    provider, offer = _enact(monkeypatch, game, vow, (9, 9), (1, 2))
+
+    assert game.narrative.session_log[-1].result == "MISS"
+    assert not any("Face Desolation" in label for label in _labels(game))
+    assert isinstance(offer, RerollOffer)
+    assert offer.reroll.asset == "Sorcerer"
+    assert offer.reroll.terms.startswith("When you enact the ritual to Fulfill Your Vow, you may reroll")
+    assert offer.reroll.terms.endswith("If you do, Face Desolation.")
+
+    retold = take_up(provider, game, offer, None)
+
+    assert (retold.question, game.narrative.session_log[-1].result) == (None, "STRONG_HIT")
+    assert "follow-up move Face Desolation: STRONG_HIT" in _labels(game)
+    assert [(t.id, t.status) for t in game.progress_tracks if t.id == vow.id] == [(vow.id, "completed")]
+    assert game.last_turn_snapshot is not None
+    assert game.last_turn_snapshot.roll == offer.reroll.roll
+
+
+def test_a_ritual_the_dice_cannot_better_offers_no_reroll(monkeypatch: pytest.MonkeyPatch) -> None:
+    game, vow = _ritual(monkeypatch)
+    _provider, offer = _enact(monkeypatch, game, vow, (1, 1))
+    assert (offer, game.narrative.session_log[-1].result) == (None, "STRONG_HIT")
+
+
+def test_the_brain_names_the_ritual_only_for_the_vow_it_swears(monkeypatch: pytest.MonkeyPatch) -> None:
+    game, _vow = _ritual(monkeypatch)
     condition = next(bonus.condition for bonus in roll_bonuses(game) if bonus.id == "sorcerer#2")
-    assert "at the risk of your soul" in condition
-    monkeypatch.setattr(move_outcome, "roll_action", fixed_roll("STRONG_HIT"))
-    _dice(monkeypatch, first, (1, 2))
-
-    _turn(game, FULFILL, stat="none", target_track=vow.id, bonus_ids=named)
-
-    assert game.narrative.session_log[-1].result == result
-    assert ("follow-up move Face Desolation: STRONG_HIT" in _labels(game)) is follow_up
+    assert condition.startswith("When you Swear an Iron Vow")
+    assert "at the risk of your soul" not in condition
 
 
 def test_a_corrected_turn_keeps_its_rerolled_dice_and_rolls_them_no_further(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -391,9 +422,9 @@ def test_a_vow_sworn_on_a_burned_miss_keeps_its_mark(monkeypatch: pytest.MonkeyP
             location_change=None,
         )
     )
-    offer = process_turn(provider, game, "I swear to restore it", None).question
+    offer = told_turn(process_turn(provider, game, "I swear to restore it", None)).question
     assert offer is not None
-    process_momentum_burn(provider, game, offer)
+    take_up(provider, game, offer, None)
     assert game.progress_tracks[-1].marked_by == ["asset:classic/path/oathbreaker"]
 
 
@@ -432,25 +463,21 @@ def test_a_progress_roll_rerolls_only_where_its_boxes_can_beat_a_die(
     assert rolls.dice_to_reroll(rolls.score_progress_roll(8, 9, "t", boxes, "x"), "any", rescore) == rerolled
 
 
-def test_a_correction_that_drops_the_ability_goes_back_to_the_dice_first_thrown(
+def test_a_corrected_ritual_goes_back_to_the_dice_first_thrown_and_offers_the_same_reroll(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     game, vow = _ritual(monkeypatch)
-    monkeypatch.setattr(move_outcome, "roll_action", fixed_roll("STRONG_HIT"))
-    _dice(monkeypatch, (9, 9), (1, 2))
-    fulfil = brain_answer(move=FULFILL, stat="none", target_track=vow.id, location_change=None)
-    named = fulfil | {"bonus_ids": ["sorcerer#2"]}
-    provider = TurnProvider(named, fulfil, named)
-    process_turn(provider, game, "I call on the powers below to raise them", None)
+    provider, offer = _enact(monkeypatch, game, vow, (9, 9), (1, 2))
+    assert offer is not None
+    take_up(provider, game, offer, None)
     assert game.narrative.session_log[-1].result == "STRONG_HIT"
 
-    process_correction(provider, game, "I raise them without the powers")
+    again = told_turn(process_correction(provider, game, "I raise them at dawn")).question
+
     assert game.narrative.session_log[-1].result == "MISS"
     assert not any("Face Desolation" in label for label in _labels(game))
-
-    process_correction(provider, game, "I did call on them")
-    assert game.narrative.session_log[-1].result == "STRONG_HIT"
-    assert any("Face Desolation" in label for label in _labels(game))
+    assert isinstance(again, RerollOffer)
+    assert (again.reroll.roll.c1, again.reroll.roll.c2) == (1, 2)
 
 
 def test_a_die_thrown_for_a_correction_stays_through_the_next(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -479,10 +506,10 @@ def test_a_free_reroll_comes_before_one_with_a_price(monkeypatch: pytest.MonkeyP
     enable_next_ability(game, "fated")
     _dice(monkeypatch, (10, 3), (1, 1))
 
-    _turn(game, FULFILL, stat="none", target_track=vow.id, bonus_ids=["sorcerer#2", "fated#2"])
+    fulfil = brain_answer(move=FULFILL, stat="none", target_track=vow.id, bonus_ids=["fated#2"], location_change=None)
+    played = told_turn(process_turn(TurnProvider(fulfil), game, "I raise the drowned", None))
 
-    assert game.narrative.session_log[-1].result == "STRONG_HIT"
-    assert not any("Face Desolation" in label for label in _labels(game))
+    assert (game.narrative.session_log[-1].result, played.question) == ("STRONG_HIT", None)
 
 
 def test_nothing_more_befalls_a_character_whose_story_ended(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -27,6 +27,8 @@ from tests._creation import (
     fixed_roll,
     force_result,
     library_game,
+    roll_of,
+    told_turn,
 )
 from tests._helpers import (
     action_prompt,
@@ -63,13 +65,15 @@ def test_turn_action_produces_narration() -> None:
     game = library_game()
     initial_scene = game.narrative.scene_count
 
-    played = process_turn(
-        provider,
-        game,
-        "I search the room for clues",
-        stream=None,
+    played = told_turn(
+        process_turn(
+            provider,
+            game,
+            "I search the room for clues",
+            stream=None,
+        )
     )
-    narration, roll = played.narration, played.roll
+    narration, roll = played.narration, roll_of(game)
 
     assert game.narrative.scene_count == initial_scene + 1
 
@@ -135,7 +139,8 @@ def test_a_journey_is_started_once_and_then_continued_by_its_id() -> None:
     game = library_game()
     hits = 0
     for _ in range(2):
-        roll = process_turn(provider, game, "I travel on", stream=None).roll
+        process_turn(provider, game, "I travel on", stream=None)
+        roll = roll_of(game)
         assert roll is not None
         hits += roll.result in {"STRONG_HIT", "WEAK_HIT"}
     [track] = [t for t in game.progress_tracks if t.track_type == "journey"]
@@ -168,7 +173,8 @@ def test_a_connection_made_in_play_grows_through_its_tests_and_once_bonded_devel
     process_turn(provider, game, "I stand by Kira when her crew turns on her", stream=None)
     assert track.ticks == ticks_per_mark(track)
     track.status = "bonded"
-    roll = process_turn(provider, game, "I help Kira fix her ship", stream=None).roll
+    process_turn(provider, game, "I help Kira fix her ship", stream=None)
+    roll = roll_of(game)
     assert roll is not None
     assert (roll.move, roll.stat_name) == ("connection/develop_your_relationship", "dangerous")
 
@@ -176,8 +182,8 @@ def test_a_connection_made_in_play_grows_through_its_tests_and_once_bonded_devel
 def test_turn_dialog_skips_roll() -> None:
     provider = TurnProvider(_TALK)
     game = library_game()
-    played = process_turn(provider, game, "I talk to Mira", stream=None)
-    narration, roll = played.narration, played.roll
+    played = told_turn(process_turn(provider, game, "I talk to Mira", stream=None))
+    narration, roll = played.narration, roll_of(game)
 
     assert roll is None
     assert narration == provider.narrations[-1]

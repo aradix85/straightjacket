@@ -1,6 +1,6 @@
 [project]
 name = "straightjacket"
-version = "2026.12.28.0"
+version = "2026.12.28.1"
 requires-python = ">=3.11"
 dependencies = [
     "starlette>=1.0,<2",
@@ -54,7 +54,7 @@ ignore = [
 "src/straightjacket/engine/ai/{brain,narrator,recap,blueprint_voicing,provider_base}.py" = ["blind-except"]
 "src/straightjacket/engine/{director,correction/analysis}.py" = ["blind-except"]
 "src/straightjacket/web/{handlers,server}.py" = ["blind-except"]
-"tests/elvira/elvira_bot/{runner,ws_runner,judge}.py" = ["blind-except"]
+"tests/elvira/elvira_bot/{decisions,runner,ws_runner,judge}.py" = ["blind-except"]
 
 [tool.ruff.lint.flake8-type-checking]
 strict = true
@@ -68,7 +68,7 @@ known-first-party = ["straightjacket"]
 
 [tool.pylint.main]
 py-version = "3.11"
-jobs = 0
+jobs = 1
 
 [tool.pylint.format]
 max-line-length = 120

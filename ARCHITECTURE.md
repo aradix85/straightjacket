@@ -43,6 +43,8 @@ Snapshot (game/turn.py) → the turn's state, which a correction restores
   ↓
 Brain (ai/brain.py) → one classification call with the game state in its prompt, asked again once for a wrong stat
   ↓
+Ending (game/turn.py) → a move that would end the character's story by their own hand stops the turn until the player says yes
+  ↓
 Location and time (gamemaster/world.py) → the Brain's move to another place clears the facts of the old one
   ↓
 Place generation (gamemaster/generation.py) → a place the world does not know yet is rolled from the setting's tables
@@ -51,7 +53,7 @@ Fact resolution (gamemaster/generation.py, gamemaster/facts.py) → each undeter
   ↓
 NPC activation (gamemaster/npc/activation.py) → decides which NPCs get full context
   ↓
-Roll (ruleset/make_move.py) → the move's Ironsworn roll, with the rerolls the character's abilities give: STRONG_HIT, WEAK_HIT, or MISS; the momentum-burn offer and a second snapshot
+Roll (ruleset/make_move.py) → the move's Ironsworn roll, with the rerolls the character's abilities give: STRONG_HIT, WEAK_HIT, or MISS; the offer of a reroll at a price or a momentum burn, with a second snapshot
   ↓
 Consequences (game/action_resolution.py) → position and effect, move outcome, combat position, clock ticks, a bond test a forsaken vow asks, threats, the dying clock, follow-up moves (Endure, Face Death), crisis check
   ↓
@@ -72,7 +74,7 @@ Director (game/director_runner.py) → after the turn is returned, when the scen
 
 **Turns without a roll.** Dialog turns and moves without a roll, such as Reach a Milestone, skip the roll and a rolled move's consequences; a move without a roll applies its own effects instead (`docs/ruleset.md`, Moves without a roll). They still resolve pending clock fills, NPC agency, a bond test a forsaken vow asks of the NPC they are aimed at, pending threat events, the dying clock, a full menace track, their follow-up moves, the crisis, and a revelation.
 
-**Replays.** A `##` correction of a misread input and a momentum burn play parts of this pipeline again from a snapshot, and a correction of the state edits it and narrates again (`docs/gamemaster.md`, Replaying a turn).
+**Replays.** A `##` correction of a misread input, a momentum burn, and a reroll the player takes play parts of this pipeline again from a snapshot, and a correction of the state edits it and narrates again (`docs/gamemaster.md`, Replaying a turn).
 
 ## Code map
 
@@ -86,7 +88,7 @@ The source lives under `src/straightjacket/`.
 - `engine/ruleset/` — the ruleset layer, the Ironsworn rules, with no AI: the rules, moves, and assets of the ruleset's Datasworn files; the character a player creates; stats and meters; rolls; Datasworn moves and which of them a situation offers; move outcomes with their effects and handlers; progress tracks and a connection's bond; impacts, harm, and stress; legacy; assets, what their abilities do, and roll bonuses; boasts; threats; the narrator's sentences for consequences; the mechanical side of succession; and its answers to the game master's questions.
 - `engine/ai/` — provider adapters and routing, output schemas, sentence streaming, and the AI calls of the Brain, the narrator, the metadata and opening extractions (applied with the NPC layer by `ai/metadata.py` and `game/setup_common.py`), recap, and blueprint voicing. Two calls live with the code that uses them: the Director's in `director.py` and the correction analysis in `correction/analysis.py`.
 - `engine/tools/` — the Director's tool registry, its tool, and the execution of its tool calls.
-- `engine/game/` — orchestration: the turn, action resolution, shared narration and finalization, momentum burn, game start, chapters, succession, the deferred Director run, and the check at startup (`startup.py`).
+- `engine/game/` — orchestration: the turn, action resolution, shared narration and finalization, the questions the player answers (`turn_offers.py`), game start, chapters, succession, the deferred Director run, and the check at startup (`startup.py`).
 - `engine/correction/` — the `##` correction: the analysis call, the replay of a misread input, and state patches with re-narration.
 - `web/` — the Starlette server, the messages the page sends (`messages.py`) with one handler for each, session state, serializers that turn game state into client JSON, and the single-page client `web/static/index.html`.
 
@@ -112,7 +114,7 @@ Beside them, `i18n.py` serves user-facing strings, which any layer may import.
 
 **Typed dataclasses.** `GameState` holds typed sub-objects (resources, world, narrative, campaign). Every other piece of state (NPCs, memories, moves, progress tracks, threads, clocks, threats, chapter summaries) is a dataclass with fixed fields, reached by attribute, never as a dict; only a consequence keeps what its label is filled with in two mappings, its texts and its numbers. The character's stats and meters are values keyed by the names their ruleset gives them (`GameState.stats`, `Resources.meters`), since another ruleset names others. `serialization.py` → `SerializableMixin` writes every class as plain data and reads it back without manual overrides.
 
-**Snapshot and restore.** `GameState.snapshot()` captures all the state a turn can change, including every entry of the story lists, the backstory, and the predecessors the server archives once a turn ends the game; `restore()` reverts it atomically. The snapshot holds its parts as dataclasses copied from the state, and a restore copies them again, so a snapshot can be restored more than once. What the player decides between turns, an advance, a raised stat, or a dismissed epilogue, is not in it and stays. A correction of a misread input, a momentum burn, and a turn whose AI call fails restore from snapshots (`docs/gamemaster.md`, Replaying a turn; `docs/ai.md`, When an AI call fails). A resolved fact lives in `WorldState.facts`, so the snapshot carries it like any other world state.
+**Snapshot and restore.** `GameState.snapshot()` captures all the state a turn can change, including every entry of the story lists, the backstory, and the predecessors the server archives once a turn ends the game; `restore()` reverts it atomically. The snapshot holds its parts as dataclasses copied from the state, and a restore copies them again, so a snapshot can be restored more than once. What the player decides between turns, an advance, a raised stat, or a dismissed epilogue, is not in it and stays. A correction of a misread input, an answer that plays a turn on or again, and a turn whose AI call fails restore from snapshots (`docs/gamemaster.md`, Replaying a turn; `docs/ai.md`, When an AI call fails). A resolved fact lives in `WorldState.facts`, so the snapshot carries it like any other world state.
 
 **Saves.** A save is JSON in the users folder: the project's `users` folder, or the folder `STRAIGHTJACKET_USERS_DIR` names.
 
@@ -155,13 +157,15 @@ A single HTML page with inline CSS and JavaScript and no build step. The server 
 
 **Built for screen readers.** Semantic HTML, a heading per scene for navigation, an ARIA live region that reads each narration aloud, and native form controls. Narration streams sentence by sentence, so the screen reader starts after the first sentence (`docs/ai.md`, Narration streaming).
 
-**The page.** Before play it shows the players and then character creation. During play there is one text input plus the Save/Load and Retire buttons. Everything else appears only when needed, as overlays with native controls: the momentum-burn offer, story completion, succession, and the retire confirmation.
+**The page.** Before play it shows the players and then character creation. During play there is one text input plus the Save/Load and Retire buttons. Everything else appears only when needed, as overlays with native controls: a question about the turn, story completion, succession, and the retire confirmation. Each names its title and its text for the screen reader, and a question whose yes can end the character's story puts the focus on its no.
 
-**The end of a game.** On a turn that ends the game or completes the story, the burn offer comes first, and the end is announced once the player has taken or declined it (`web/handlers.py` → `_settle_turn_end`). A game that is over answers new input and a correction with what still stands, the burn offer or else its succession, and a reconnect does the same; a reload drops a standing burn offer and shows the succession (`send_player_selected`).
+**Questions about a turn.** The game asks the player three things, each a yes or a no (`docs/gamemaster.md`, Questions to the player): a momentum burn, a reroll at a price, and whether a turn that would end the character's story goes on. One question stands at a time (`web/session.py` → `StandingQuestion`). New words withdraw it, and so do a correction, retiring, and a reload; a reconnect puts it again, and so does an answer or a correction that failed, with the error before its text. The page leaves the story behind the question within reach, so that the player can read it again before they answer.
+
+**The end of a game.** On a turn that ends the game or completes the story, the offer of a burn or a reroll comes first, and the end is announced once the player has taken or declined it (`web/handlers.py` → `_settle_turn_end`). A game that is over answers new input and a correction with what still stands, that offer or else its succession, and a reconnect does the same; after a reload it shows the succession (`send_player_selected`).
 
 **Commands.** `/status`, `/score`, `/tracks`, and `/threats` are answered by the engine without an AI call, in narrative form: "seriously wounded" rather than "health 2". `/advance` spends experience on an asset or takes an earned raise of a stat, `recap` asks the AI for a recap, and a line starting with `##` is a correction.
 
-**No numbers in the story.** Narration and status never show numbers, dice, or system terms; the burn offer, `/advance`, and character creation name the costs and values the player chooses among.
+**No numbers in the story.** Narration and status never show numbers, dice, or system terms; the burn and reroll offers, `/advance`, and character creation name the costs and values the player chooses among.
 
 ## Constraints
 

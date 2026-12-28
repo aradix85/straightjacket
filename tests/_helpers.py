@@ -175,7 +175,7 @@ def make_game_state(*, setting_id: str = "starforged", **changes: Unpack[_GameCh
 
 
 def make_narrative() -> NarrativeState:
-    return NarrativeState(scene_count=0, story_blueprint=None, director_guidance=new_guidance())
+    return NarrativeState(scene_count=0, story_blueprint=None, director_guidance=new_guidance(), waiting_scene=None)
 
 
 make_thread = partial(ThreadEntry, thread_type="vow", source="creation", weight=1, linked_track_id=None, active=True)

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from typing_extensions import override
 
 from straightjacket.engine.ai.provider_base import AIResponse
-from straightjacket.engine.game import start_new_game, turn
+from straightjacket.engine.game import PlayedTurn, start_new_game, turn
 from straightjacket.engine.models import RollResult
 from straightjacket.engine.ruleset import make_move
 from straightjacket.engine.ruleset.character import CreationData
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     import pytest
 
     from straightjacket.engine.ai.provider_base import AICallSpec
+    from straightjacket.engine.game import EndingQuestion
     from straightjacket.engine.models import GameState
 
 OPENING_TEXT = "The opening scene settles around you."
@@ -157,6 +158,16 @@ class TurnProvider(ScriptedProvider):
             self.narrations.append(text)
             self.prompts.append(str(spec.messages[-1]["content"]))
         return AIResponse(content=text, usage={"input_tokens": 10, "output_tokens": 10})
+
+
+def told_turn(result: PlayedTurn | EndingQuestion) -> PlayedTurn:
+    assert isinstance(result, PlayedTurn)
+    return result
+
+
+def roll_of(game: GameState) -> RollResult | None:
+    assert game.last_turn_snapshot is not None
+    return game.last_turn_snapshot.roll
 
 
 def fixed_roll(result: str) -> Callable[[str, int, str, int, int], RollResult]:

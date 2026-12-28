@@ -22,6 +22,18 @@ if TYPE_CHECKING:
     from straightjacket.engine.models import GameState, RollResult
 
 
+def roll_record(roll: RollResult) -> RollRecord:
+    return RollRecord(
+        stat=roll.stat_name,
+        d1=roll.d1,
+        total=roll.action_score,
+        c1=roll.c1,
+        c2=roll.c2,
+        result=roll.result,
+        match=roll.match,
+    )
+
+
 def record_turn(
     game: GameState,
     turn: int,
@@ -39,15 +51,7 @@ def record_turn(
     )
 
     if roll:
-        rec.roll = RollRecord(
-            stat=roll.stat_name,
-            d1=roll.d1,
-            total=roll.action_score,
-            c1=roll.c1,
-            c2=roll.c2,
-            result=roll.result,
-            match=roll.match,
-        )
+        rec.roll = roll_record(roll)
 
     snap = game.last_turn_snapshot
     if snap and snap.brain:

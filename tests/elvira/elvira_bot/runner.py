@@ -20,15 +20,18 @@ from straightjacket.engine.ai.sentence_stream import SentenceStream
 from straightjacket.engine.config_loader import VERSION, model_for_role, narration_language, provider_for_role
 from straightjacket.engine.correction import process_correction
 from straightjacket.engine.game import (
+    BurnOffer,
+    EndingQuestion,
+    RerollOffer,
     check_startup,
     generate_epilogue,
     prepare_succession,
-    process_momentum_burn,
     process_turn,
     run_deferred_director,
     start_new_chapter,
     start_new_game,
     start_succession_with_character,
+    take_up,
 )
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.questions import install_answers
@@ -43,12 +46,12 @@ from tests.elvira.elvira_bot.ai_helpers import (
     bot_label,
     build_turn_context,
     configure_bot,
-    decide_burn_momentum,
     get_persona,
 )
 from tests.elvira.elvira_bot.console import say
 from tests.elvira.elvira_bot.coverage import Coverage, world_view
 from tests.elvira.elvira_bot.creation import roll_character
+from tests.elvira.elvira_bot.decisions import decide_burn, decide_ending, decide_reroll
 from tests.elvira.elvira_bot.display import print_narration, print_state, print_summary
 from tests.elvira.elvira_bot.faults import NarratorOutage
 from tests.elvira.elvira_bot.fixed_results import fixed_result
@@ -72,18 +75,14 @@ from tests.elvira.elvira_bot.quality_checks import (
     check_narration_quality,
     check_npc_spatial_consistency,
 )
-from tests.elvira.elvira_bot.recorder import record_turn, snapshot_npcs
+from tests.elvira.elvira_bot.recorder import record_turn, roll_record, snapshot_npcs
 from tests.elvira.elvira_bot.report import write_report
 from tests.elvira.elvira_bot.scenarios import fixed_result_of_turn, prepare_scenario
 from tests.elvira.elvira_bot.tokens import TokenMeter, aggregate_token_stats
 
 if TYPE_CHECKING:
-    from straightjacket.engine.ai.provider_base import AIProvider
-    from straightjacket.engine.game import (
-        BurnOffer,
-        DirectorCall,
-        PlayedTurn,
-    )
+    from straightjacket.engine.ai.provider_base import AIProvider, NarrationSink
+    from straightjacket.engine.game import DirectorCall, PlayedTurn
     from straightjacket.engine.models import GameState, TurnSnapshot
     from tests.elvira.elvira_bot.config import ElviraConfig, GameConfig, JudgeConfig, Scenario
     from tests.elvira.elvira_bot.coverage import WorldView
@@ -167,6 +166,7 @@ class _StreamCapture:
 @dataclass
 class _Played:
     turn: PlayedTurn
+    question: str
     world_before: WorldView
     warnings_before: int
     capture: _StreamCapture
@@ -341,10 +341,11 @@ def _play_next_turn(run: _Run, prev_action: str) -> tuple[TurnRecord, bool]:
 
 
 def _keep_turn(run: _Run, turn_rec: TurnRecord) -> None:
-    run.prev_npcs = list(turn_rec.npcs)
     run.slog.turns.append(turn_rec)
-    run.chat_messages.append(ChatMessage(role="user", content=turn_rec.action, epilogue=False))
-    run.chat_messages.append(_narrated(run.narration))
+    if not turn_rec.rolled_back and not turn_rec.taken_back:
+        run.prev_npcs = list(turn_rec.npcs)
+        run.chat_messages.append(ChatMessage(role="user", content=turn_rec.action, epilogue=False))
+        run.chat_messages.append(_narrated(run.narration))
     s = run.settings
     if run.total_turns % s.save_every == 0:
         _save_and_verify(run.game, s.username, run.chat_messages, s.save_out, slog=run.slog, coverage=run.coverage)
@@ -362,17 +363,6 @@ def _next_chapter(run: _Run, *, chapter_num: int, chapter_idx: int) -> bool:
 
 def is_correction_turn(turn: int, game: GameState) -> bool:
     return turn > 1 and turn % CORRECTION_TEST_INTERVAL == 0 and game.last_turn_snapshot is not None
-
-
-def decide_burn(settings: SessionSettings, game: GameState, current: str, upgrade: str) -> bool:
-    if settings.burn_setting == "always":
-        return True
-    if settings.burn_setting == "never":
-        return False
-    try:
-        return decide_burn_momentum(game, current, upgrade, settings.style)
-    except Exception:
-        return False
 
 
 def burn_stats(slog: SessionLog) -> BurnStats:
@@ -469,7 +459,7 @@ def _play_turn(run: _Run, turn: int, prev_action: str) -> tuple[TurnRecord, bool
     run.events.lines.clear()
     played = _engine_turn(run, turn, action)
     if isinstance(played, TurnRecord):
-        return played, not played.rolled_back
+        return played, bool(played.error)
     return _record_played_turn(run, turn, action, played), False
 
 
@@ -485,7 +475,8 @@ def _engine_turn(run: _Run, turn: int, action: str) -> _Played | TurnRecord:
     turn_provider = NarratorOutage(run.provider) if inject_failure else run.provider
     try:
         with fixed_result(fixed) if fixed else nullcontext():
-            played = process_turn(turn_provider, game, action, capture.stream)
+            result = process_turn(turn_provider, game, action, capture.stream)
+            played, asked = _settle_ending(run, turn_provider, result, capture.stream)
     except AIUnavailableError as e:
         _restore(game, snapshot, last_snapshot)
         rec = TurnRecord(
@@ -503,16 +494,41 @@ def _engine_turn(run: _Run, turn: int, action: str) -> _Played | TurnRecord:
         say(f"[ERROR] process_turn failed: {e}")
         traceback.print_exc()
         return TurnRecord(turn=turn, chapter=game.campaign.chapter_number, action=action, error=str(e))
+    if played is None:
+        return _taken_back(run, turn, action, asked)
     return _Played(
         turn=played,
+        question=asked,
         world_before=world_before,
         warnings_before=warnings_before,
         capture=capture,
     )
 
 
+def _settle_ending(
+    run: _Run, provider: AIProvider, result: PlayedTurn | EndingQuestion, stream: NarrationSink | None
+) -> tuple[PlayedTurn | None, str]:
+    if not isinstance(result, EndingQuestion):
+        return result, ""
+    if decide_ending(run, result.vow):
+        return take_up(provider, run.game, result, stream), "ending: yes"
+    return None, "ending: no"
+
+
+def _taken_back(run: _Run, turn: int, action: str, asked: str) -> TurnRecord:
+    return TurnRecord(
+        turn=turn,
+        chapter=run.game.campaign.chapter_number,
+        action=action,
+        question=asked,
+        taken_back=True,
+        token_usage=run.provider.drain(),
+    )
+
+
 def _record_played_turn(run: _Run, turn: int, action: str, played: _Played) -> TurnRecord:
-    game, s, roll = run.game, run.settings, played.turn.roll
+    game, s = run.game, run.settings
+    roll = game.last_turn_snapshot.roll if game.last_turn_snapshot else None
     previous_narration = run.narration
     print_narration(played.turn.narration, full=s.print_full)
     if roll and s.print_rolls:
@@ -523,6 +539,7 @@ def _record_played_turn(run: _Run, turn: int, action: str, played: _Played) -> T
         )
 
     rec = record_turn(game, turn, action, played.turn.narration, roll)
+    rec.question = played.question
     rec.turn_secs = round(time.monotonic() - played.capture.started, 1)
     _record_stream(rec, played.capture, played.turn.narration, slog=run.slog, coverage=run.coverage)
     result, played_move = game.narrative.session_log[-1].result, game.narrative.session_log[-1].move
@@ -530,7 +547,9 @@ def _record_played_turn(run: _Run, turn: int, action: str, played: _Played) -> T
     run.coverage.observe_turn(
         played.world_before, world_view(game), result, match=match, move=roll.move if roll else ""
     )
-    narration, result = _burn_and_direct(run, rec, turn, played, result)
+    narration = _answer_and_direct(run, rec, turn, played.turn)
+    result = game.narrative.session_log[-1].result
+    kept_roll = game.last_turn_snapshot.roll if game.last_turn_snapshot else None
 
     print_state(game)
     check_turn(game, narration, turn, run.prev_npcs, do_invariants=s.do_invariants, slog=run.slog, rec=rec)
@@ -546,7 +565,7 @@ def _record_played_turn(run: _Run, turn: int, action: str, played: _Played) -> T
             action,
             narration,
             result,
-            match=match,
+            match=bool(kept_roll and kept_roll.match),
             previous=previous_narration,
             move_id=played_move,
             revelation=rec.revelation,
@@ -562,12 +581,11 @@ def _record_played_turn(run: _Run, turn: int, action: str, played: _Played) -> T
     return rec
 
 
-def _burn_and_direct(run: _Run, rec: TurnRecord, turn: int, played: _Played, result: str) -> tuple[str, str]:
-    narration, director_ctx = played.turn.narration, played.turn.director_call
-    if played.turn.question:
-        narration, director_ctx = _handle_burn(run, played.turn.question, narration, director_ctx, rec=rec, turn=turn)
-        if rec.burn_taken and not rec.burn_error:
-            result = played.turn.question.new_result
+def _answer_and_direct(run: _Run, rec: TurnRecord, turn: int, played: PlayedTurn) -> str:
+    narration, director_ctx = played.narration, played.director_call
+    if played.question:
+        narration, director_ctx = _handle_offer(run, played.question, narration, director_ctx, rec=rec, turn=turn)
+        rec.narration = narration
     if director_ctx:
         try:
             run_deferred_director(run.provider, run.game, director_ctx)
@@ -577,7 +595,7 @@ def _burn_and_direct(run: _Run, rec: TurnRecord, turn: int, played: _Played, res
         except Exception as e:
             rec.director_error = str(e)
     rec.token_usage = run.provider.drain()
-    return narration, result
+    return narration
 
 
 def check_turn(
@@ -767,10 +785,12 @@ def _play_correction_turn(run: _Run, turn: int) -> TurnRecord:
 
     before = copy.deepcopy(game)
     try:
-        corrected = process_correction(provider, game, correction_text.lstrip("# ").strip())
+        result = process_correction(provider, game, correction_text.lstrip("# ").strip())
+        corrected, asked = _settle_ending(run, provider, result, None)
     except Exception as e:
         say(f"  [CORRECTION] Failed: {e}")
         traceback.print_exc()
+        run.game = before
         rec = TurnRecord(
             turn=turn,
             chapter=game.campaign.chapter_number,
@@ -785,9 +805,14 @@ def _play_correction_turn(run: _Run, turn: int) -> TurnRecord:
         )
         return rec
 
-    new_narration = corrected.narration
-    rec = record_turn(game, turn, correction_text, new_narration, None)
+    if corrected is None:
+        rec = _taken_back(run, turn, correction_text, asked)
+        rec.is_correction = True
+        return rec
+    rec = record_turn(game, turn, correction_text, corrected.narration, None)
     rec.is_correction = True
+    rec.question = asked
+    new_narration = _answer_and_direct(run, rec, turn, corrected)
 
     quality_issues = check_narration_quality(new_narration)
     if quality_issues:
@@ -795,21 +820,13 @@ def _play_correction_turn(run: _Run, turn: int) -> TurnRecord:
         for issue in quality_issues:
             slog.narration_quality_issues.append(f"Turn {turn} (correction): {issue}")
 
-    if corrected.director_call:
-        try:
-            run_deferred_director(provider, game, corrected.director_call)
-            rec.director_ran = True
-        except Exception as e:
-            rec.director_error = str(e)
-    rec.token_usage = provider.drain()
-
     print_narration(new_narration, full=False)
     print_state(game)
 
     violations = assert_game_state(game, turn)
     violations += check_turn_replacement(before, game, new_narration, turn, "correction", keeps_location=False)
     if violations:
-        rec.violations = violations
+        rec.violations.extend(violations)
         for v in violations:
             say(f"  !!  {v}")
             slog.violations.append(v)
@@ -829,49 +846,58 @@ def _play_correction_turn(run: _Run, turn: int) -> TurnRecord:
     return rec
 
 
-def _handle_burn(
+def _decide_offer(run: _Run, offer: BurnOffer | RerollOffer, rec: TurnRecord) -> tuple[str, str, bool]:
+    current = offer.turn.roll.result
+    if isinstance(offer, BurnOffer):
+        accepted = decide_burn(run, current, offer.new_result)
+        rec.burn_offered, rec.burn_taken = offer.new_result, accepted
+        return "momentum burn", offer.new_result, accepted
+    accepted = decide_reroll(run, current, offer.reroll.asset, offer.reroll.terms)
+    rec.question = f"reroll: {'yes' if accepted else 'no'}"
+    return "reroll", offer.reroll.roll.result, accepted
+
+
+def _handle_offer(
     run: _Run,
-    offer: BurnOffer,
+    offer: BurnOffer | RerollOffer,
     narration: str,
     director_ctx: DirectorCall | None,
     *,
     rec: TurnRecord,
     turn: int,
 ) -> tuple[str, DirectorCall | None]:
-    provider, game, slog = run.provider, run.game, run.slog
-    should_burn = decide_burn(run.settings, game, offer.turn.roll.result, offer.new_result)
+    game, slog = run.game, run.slog
+    what, better, accepted = _decide_offer(run, offer, rec)
+    say(f"  [OFFER] {what} ({offer.turn.roll.result} -> {better}) | Decision: {'yes' if accepted else 'no'}")
+    if not accepted:
+        return narration, director_ctx
 
-    rec.burn_offered = offer.new_result
-    rec.burn_taken = should_burn
-    say(
-        f"  [BURN] Available ({offer.turn.roll.result} -> "
-        f"{offer.new_result}) | Decision: {'BURN' if should_burn else 'skip'}"
-    )
-
-    if should_burn:
-        before = copy.deepcopy(game)
-        snapshot, last_snapshot = game.snapshot(), copy.deepcopy(game.last_turn_snapshot)
-        try:
-            burned = process_momentum_burn(provider, game, offer)
-            narration, director_ctx = burned.narration, burned.director_call
-            say(f"  [BURN] Re-narrated: {narration.replace(chr(10), ' ')[:180]}...")
-        except Exception as e:
-            _restore(game, snapshot, last_snapshot)
+    before = copy.deepcopy(game)
+    snapshot, last_snapshot = game.snapshot(), copy.deepcopy(game.last_turn_snapshot)
+    try:
+        retold = take_up(run.provider, game, offer, None)
+    except Exception as e:
+        _restore(game, snapshot, last_snapshot)
+        if isinstance(offer, BurnOffer):
             rec.burn_error = str(e)
-            say(f"  [BURN] Failed: {e}")
-            return narration, director_ctx
-        violations = check_turn_replacement(before, game, narration, turn, "momentum burn", keeps_location=True)
-        snap_roll = game.last_turn_snapshot.roll if game.last_turn_snapshot else None
-        if snap_roll is None or snap_roll.result != offer.new_result:
-            violations.append(f"[TURN {turn}] momentum burn: turn snapshot does not hold the burned result")
-        if game.narrative.session_log and game.narrative.session_log[-1].result != offer.new_result:
-            violations.append(f"[TURN {turn}] momentum burn: last session log entry is not the burned result")
-        for v in violations:
-            say(f"  !!  {v}")
-            slog.violations.append(v)
-        rec.violations.extend(violations)
-
-    return narration, director_ctx
+        else:
+            rec.question_error = str(e)
+        say(f"  [OFFER] Failed: {e}")
+        return narration, director_ctx
+    say(f"  [OFFER] Re-narrated: {retold.narration.replace(chr(10), ' ')[:180]}...")
+    if isinstance(offer, RerollOffer):
+        rec.roll = roll_record(offer.reroll.roll)
+    violations = check_turn_replacement(before, game, retold.narration, turn, what, keeps_location=True)
+    snap_roll = game.last_turn_snapshot.roll if game.last_turn_snapshot else None
+    if snap_roll is None or snap_roll.result != better:
+        violations.append(f"[TURN {turn}] {what}: turn snapshot does not hold the new result")
+    if game.narrative.session_log and game.narrative.session_log[-1].result != better:
+        violations.append(f"[TURN {turn}] {what}: last session log entry is not the new result")
+    for v in violations:
+        say(f"  !!  {v}")
+        slog.violations.append(v)
+    rec.violations.extend(violations)
+    return retold.narration, retold.director_call
 
 
 def _chapter_transition(run: _Run, *, chapter_num: int, chapter_idx: int) -> bool:

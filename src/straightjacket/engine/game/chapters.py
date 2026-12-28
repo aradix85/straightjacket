@@ -5,7 +5,7 @@ from straightjacket.engine.ai.narrator import call_narrator
 from straightjacket.engine.ai.provider_base import AIProvider
 from straightjacket.engine.director import new_guidance
 from straightjacket.engine.engine_loader import eng
-from straightjacket.engine.game.setup_common import generate_opening, record_opening
+from straightjacket.engine.game.setup_common import clear_the_story_told, generate_opening, record_opening
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.keyed_scenes import drop_keyed_scenes_from
 from straightjacket.engine.gamemaster.npc.memory import consolidate_memory
@@ -131,10 +131,7 @@ def _reset_chapter_mechanics(game: GameState) -> None:
     game.narrative.scene_count = 1
     game.world.chaos_factor = gm().chaos.start
     game.campaign.epilogue_dismissed = False
-    game.narrative.session_log = []
-    game.narrative.narration_history = []
-    game.narrative.scene_intensity_history = []
-    game.narrative.story_blueprint = None
+    clear_the_story_told(game)
     drop_keyed_scenes_from(game.narrative, (AC_SOURCE_PREFIX,))
     game.world.time_of_day = gm().opening.time_of_day
     game.world.location_history = []

@@ -103,8 +103,19 @@ def clauses_met(game: GameState, made: MoveMade) -> list[HeldClause]:
     return [met for met in _held_clauses(game) if _is_met(game, met, made)]
 
 
+def _sentences(held: HeldAbility) -> list[str]:
+    return _SENTENCE_END.split(plain_text(held.ability.text))
+
+
+def _terms(game: GameState, met: HeldClause, move: str) -> str:
+    sentences = _sentences(met.held)
+    name = get_moves(game.setting_id)[move].name
+    first = next(i for i, sentence in enumerate(sentences) if name in sentence)
+    return " ".join(sentences[first:])
+
+
 def named_condition(game: GameState, held: HeldAbility) -> str:
-    sentences = _SENTENCE_END.split(plain_text(held.ability.text))
+    sentences = _sentences(held)
     conditions: list[str] = []
     for clause in held.clauses:
         met = HeldClause(held=held, clause=clause)
@@ -118,13 +129,19 @@ def marks_of(met_clauses: Sequence[HeldClause]) -> list[str]:
     return [met.held.asset.id for met in met_clauses if met.clause.marks_vow is not None]
 
 
+def _ends_a_story(clause: AbilityClause) -> bool:
+    return any(effect.startswith("end_story") for effects in clause.effects.values() for effect in effects)
+
+
 def ends_the_story(game: GameState, vow: ProgressTrack) -> bool:
     return any(
-        met.clause.on_vow is not None
-        and _is_the_vow(vow, met.clause.on_vow, met)
-        and any(effect.startswith("end_story") for effects in met.clause.effects.values() for effect in effects)
+        met.clause.on_vow is not None and _is_the_vow(vow, met.clause.on_vow, met) and _ends_a_story(met.clause)
         for met in _held_clauses(game)
     )
+
+
+def vow_that_would_end_the_story(game: GameState, made: MoveMade) -> ProgressTrack | None:
+    return made.vow if any(_ends_a_story(met.clause) for met in clauses_met(game, made)) else None
 
 
 def marks_on(game: GameState, vow: ProgressTrack) -> list[str]:
@@ -141,6 +158,25 @@ def _has_a_price(met: HeldClause) -> bool:
     return "rerolled" in met.clause.effects
 
 
+def _shown(roll: RollResult) -> str:
+    return f"{roll.d1} vs [{roll.c1},{roll.c2}]"
+
+
+def _rerolled(roll: RollResult, met: HeldClause, rescore: Callable[[RollResult], RollResult]) -> RollResult | None:
+    if met.clause.reroll is None:
+        return None
+    again = dice_to_reroll(roll, met.clause.reroll, rescore)
+    if not any(again):
+        return None
+    ability = met.held.ability.id
+    dice = roll.rerolls[ability] if ability in roll.rerolls else throw_dice()
+    d1, c1, c2 = (
+        new if rerolled else old for new, old, rerolled in zip(dice, (roll.d1, roll.c1, roll.c2), again, strict=True)
+    )
+    shown = dataclasses.replace(roll, d1=d1, c1=c1, c2=c2, rerolls={**roll.rerolls, ability: dice})
+    return rescore(dataclasses.replace(shown, rerolled_by=[*roll.rerolled_by, ability]))
+
+
 def dice_by_abilities(
     roll: RollResult,
     met_clauses: Sequence[HeldClause],
@@ -150,25 +186,33 @@ def dice_by_abilities(
         if met.clause.automatic is not None:
             log(f"[Ability] {met.held.asset.name}: {roll.move} is an automatic {met.clause.automatic}")
             return dataclasses.replace(roll, result=met.clause.automatic.upper(), match=False)
-    for met in sorted(met_clauses, key=_has_a_price):
-        if met.clause.reroll is None:
-            continue
-        again = dice_to_reroll(roll, met.clause.reroll, rescore)
-        if not any(again):
-            continue
-        ability = met.held.ability.id
-        dice = roll.rerolls[ability] if ability in roll.rerolls else throw_dice()
-        d1, c1, c2 = (
-            new if rerolled else old
-            for new, old, rerolled in zip(dice, (roll.d1, roll.c1, roll.c2), again, strict=True)
-        )
-        log(
-            f"[Ability] {met.held.asset.name} rerolls {roll.move}: "
-            f"{roll.d1} vs [{roll.c1},{roll.c2}] → {d1} vs [{c1},{c2}]"
-        )
-        shown = dataclasses.replace(roll, d1=d1, c1=c1, c2=c2, rerolls={**roll.rerolls, ability: dice})
-        roll = rescore(dataclasses.replace(shown, rerolled_by=[*roll.rerolled_by, ability]))
+    for met in met_clauses:
+        rerolled = None if _has_a_price(met) else _rerolled(roll, met, rescore)
+        if rerolled is not None:
+            log(f"[Ability] {met.held.asset.name} rerolls {roll.move}: {_shown(roll)} → {_shown(rerolled)}")
+            roll = rerolled
     return roll
+
+
+@dataclass(frozen=True)
+class PricedReroll:
+    asset: str
+    terms: str
+    roll: RollResult
+
+
+def reroll_at_a_price(
+    game: GameState,
+    roll: RollResult,
+    met_clauses: Sequence[HeldClause],
+    rescore: Callable[[RollResult], RollResult],
+) -> PricedReroll | None:
+    for met in (one for one in met_clauses if _has_a_price(one)):
+        rerolled = _rerolled(roll, met, rescore)
+        if rerolled is not None:
+            log(f"[Ability] {met.held.asset.name} can reroll {roll.move} at a price: {_shown(roll)}")
+            return PricedReroll(asset=met.held.asset.name, terms=_terms(game, met, roll.move), roll=rerolled)
+    return None
 
 
 def _apply(game: GameState, met: HeldClause, event: str, outcome: OutcomeResult) -> None:

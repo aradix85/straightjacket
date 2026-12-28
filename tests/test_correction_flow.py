@@ -5,7 +5,7 @@ import pytest
 from straightjacket.engine.correction import process_correction
 from straightjacket.engine.game import finalization, process_turn
 from straightjacket.engine.models import ClockEvent, ClockFillResult, GameState, NarratorMetadata, ThreatEvent
-from tests._creation import TurnProvider, brain_answer, correction_answer, force_result, library_game
+from tests._creation import TurnProvider, brain_answer, correction_answer, force_result, library_game, told_turn
 from tests._helpers import make_clock, make_random_event, make_scene_setup, state_op_answer
 
 if TYPE_CHECKING:
@@ -43,7 +43,7 @@ def test_correction_input_misread_full_flow(monkeypatch: pytest.MonkeyPatch) -> 
     scene_before = game.narrative.scene_count
     history_len_before = len(game.narrative.narration_history)
 
-    narration = process_correction(provider, game, "I didn't want to attack").narration
+    narration = told_turn(process_correction(provider, game, "I didn't want to attack")).narration
 
     assert game.resources.meters["health"] == snap_health
     assert game.narrative.scene_count == scene_before
@@ -70,7 +70,7 @@ def test_an_analysis_with_a_value_of_another_type_changes_no_npc_and_keeps_the_s
 def test_correction_to_dialog_does_not_roll_even_with_a_stat(monkeypatch: pytest.MonkeyPatch) -> None:
     provider = _provider(_MISREAD, _SHOVE, {**_TALK, "stat": "heart", "dialog_only": False})
     game = _played_game(provider, monkeypatch)
-    narration = process_correction(provider, game, "That's not what I said, I was asking a question").narration
+    narration = told_turn(process_correction(provider, game, "I was asking a question")).narration
 
     assert len(narration) > 10
     assert game.narrative.session_log[-1].result == "dialog"
@@ -82,7 +82,7 @@ def test_correction_state_error_full_flow(monkeypatch: pytest.MonkeyPatch) -> No
     assert game.npcs[0].disposition == "friendly"
     history_len_before = len(game.narrative.narration_history)
 
-    narration = process_correction(provider, game, "Mira should be loyal").narration
+    narration = told_turn(process_correction(provider, game, "Mira should be loyal")).narration
 
     assert game.npcs[0].disposition == "loyal"
     assert len(narration) > 10

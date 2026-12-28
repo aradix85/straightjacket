@@ -40,6 +40,10 @@ ui.delete: Delete
 ui.delete_confirm: Delete?
 ui.burn_title: Burn Momentum?
 ui.burn_text: '{current} → {upgrade} (costs {cost} momentum)'
+ui.reroll_title: Reroll the dice?
+ui.reroll_text: '{current}. {asset} can still turn it. {terms} If you miss that move, your character''s story ends.'
+ui.ending_title: End your character's story?
+ui.ending_text: Do you go through with it? If not, nothing changes.
 ui.yes: 'Yes'
 ui.no: 'No'
 ui.complete_title: The story has reached its conclusion

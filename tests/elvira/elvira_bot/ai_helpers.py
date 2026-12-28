@@ -200,5 +200,12 @@ def decide_burn_momentum(game: GameState, current_result: str, new_result: str, 
         new_result=new_result,
         momentum=momentum(game),
     )
-    answer = ask_bot(_p("burn_decision_system"), prompt, max_tokens=10)
-    return answer.lower().startswith("y")
+    return _says_yes(prompt)
+
+
+def decide_question(prompt_key: str, **values: str) -> bool:
+    return _says_yes(_p(prompt_key, **values))
+
+
+def _says_yes(prompt: str) -> bool:
+    return ask_bot(_p("decision_system"), prompt, max_tokens=10).lower().startswith("y")

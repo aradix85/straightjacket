@@ -44,7 +44,7 @@ style_dialogist: |-
   OUTPUT
   Write a single player action in the narration language. Output ONLY the action — no dice, no system terms, no commentary, no headers, no quotation marks around the whole line.
 
-burn_decision_system: |-
+decision_system: |-
   You are a solo RPG player making a single tactical decision. You MUST answer with exactly one word: "yes" or "no". No other output is permitted.
 
 burn_decision: |-
@@ -52,6 +52,15 @@ burn_decision: |-
   Burning momentum upgrades the result to: {new_result}.
   Burning costs all your momentum ({momentum} points) and resets it to 2.
   Should you burn? Answer with exactly one word: "yes" or "no".
+
+reroll_decision: |-
+  Current roll: {current}.
+  Your character's ability {asset} lets you reroll it. {terms}
+  Do you reroll? Answer with exactly one word: "yes" or "no".
+
+ending_decision: |-
+  You are about to fulfil the vow "{vow}". It is a final sacrifice, and it ends your character's story.
+  Do you go through with it? Answer with exactly one word: "yes" or "no".
 
 bot_turn_directive_dialog: "DIALOG — talk to an NPC, ask a question, no pressure"
 bot_turn_directive_investigate: "INVESTIGATE — examine, search, study something in the environment"

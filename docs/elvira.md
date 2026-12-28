@@ -18,7 +18,7 @@ She runs on the maintainer's laptop, where the API keys are and the sessions wor
 
 ## Two modes
 
-- **Direct mode** drives the engine and is the faster way to test engine changes. Only direct mode has the judge with its audit and revelation check, the record of each turn's engine events, the checks after a burn or a correction, the coverage steering, the load-back, succession, the injected failure, and the scenarios.
+- **Direct mode** drives the engine and is the faster way to test engine changes. Only direct mode has the judge with its audit and revelation check, the record of each turn's engine events, the checks after a burn, a reroll, or a correction, the coverage steering, the load-back, succession, the injected failure, and the scenarios.
 - **WebSocket mode** (`--ws`) plays through the real server stack, which runs in her own process and so saves in her own users folder (Reports and folders), and also probes the status, tracks, threats, and recap messages. Her token meter stands in for the server's provider.
 
 ## Player and judge
@@ -42,13 +42,15 @@ Each run picks its setting (classic, starforged, or sundered_isles) and its play
 
 **Every turn:** state invariants (including combat-track sync), leaked mechanics, NPC spatial consistency, and streaming (time to the first sentence, streamed text equal to the final text). In direct mode the judge scores result integrity, prompt elements, NPC voice, player agency, restraint, and prose.
 
+**Questions:** in both modes her player answers what the game asks (`docs/gamemaster.md`, Questions to the player): a burn by `bot_behavior.burn_momentum`, a reroll at a price and an ending by a yes or a no of her own, also after a correction. When her player gives no answer, it counts as a no and the report names it. Coverage counts the questions, and a turn she takes back counts as played but is not checked, with its answer in the session log.
+
 **Corrections:** every eighth turn is a `##` correction instead of an action, which gets the leak and invariant checks.
 
 **In direct mode also:**
 
 - She saves every `session.save_every_n_turns` turns and at the end, loads each save back, and compares the whole state.
 - On game over she continues through succession.
-- After a momentum burn and after a correction she checks that only the turn's own narration and log entry changed and the scene count stayed, and after a burn that the turn's location and the burned result hold.
+- After a momentum burn, a reroll, and a correction she checks that only the turn's own narration and log entry changed and the scene count stayed, and after a burn or a reroll that the turn's location and the new result hold.
 - Once per run (`session.inject_ai_failure_turn`) she makes the narrator unreachable for one turn and checks that the turn is rolled back to exactly the state before it. A real AI failure is rolled back the same way, reported as a problem, and play continues.
 - A coverage tracker records which parts of the game a run touched. In the second half of a run without a scenario it steers her towards dialog, a fight, or a change of place when the run has had none.
 

@@ -16,15 +16,17 @@ from straightjacket.engine.director import reset_stale_reflection_flags
 from straightjacket.engine.engine_loader import eng
 from straightjacket.engine.game import (
     BurnOffer,
+    EndingQuestion,
     PlayedTurn,
+    RerollOffer,
     generate_epilogue,
     prepare_succession,
-    process_momentum_burn,
     process_turn,
     run_deferred_director,
     start_new_chapter,
     start_new_game,
     start_succession_with_character,
+    take_up,
 )
 from straightjacket.engine.logging_util import log
 from straightjacket.engine.models import GameState, TurnSnapshot
@@ -55,8 +57,9 @@ from straightjacket.web.serializers import (
     build_threats_status,
     build_tracks_status,
     highlight_dialog,
+    question_message,
 )
-from straightjacket.web.session import Session
+from straightjacket.web.session import Session, StandingQuestion
 
 
 async def _send(ws: WebSocket, msg: dict[str, object]) -> None:
@@ -91,8 +94,8 @@ async def send_player_selected(session: Session, ws: WebSocket) -> None:
 
 
 async def _send_what_stands(session: Session, ws: WebSocket) -> None:
-    if session.question is not None:
-        await _put_question(session, ws, session.question)
+    if session.standing is not None:
+        await _put_question(session, ws, session.standing)
     elif session.game is not None and session.game.campaign.pending_succession:
         await _send_game_over(ws, session.game)
 
@@ -211,10 +214,9 @@ def _restore_after_failed_turn(
     game.last_turn_snapshot = last_turn_snapshot
 
 
-async def _put_question(session: Session, ws: WebSocket, question: BurnOffer) -> None:
-    session.question = question
-    current, upgrade = question.turn.roll.result, question.new_result
-    await _send(ws, {"type": "burn_offer", "current": current, "upgrade": upgrade, "cost": question.cost})
+async def _put_question(session: Session, ws: WebSocket, standing: StandingQuestion) -> None:
+    session.standing = standing
+    await _send(ws, question_message(standing.question))
 
 
 async def _send_game_over(ws: WebSocket, game: GameState) -> None:
@@ -232,7 +234,9 @@ async def _announce_turn_end(ws: WebSocket, game: GameState) -> None:
         await _send(ws, {"type": "story_complete"})
 
 
-async def _settle_turn_end(session: Session, ws: WebSocket, game: GameState, question: BurnOffer | None) -> None:
+async def _settle_turn_end(
+    session: Session, ws: WebSocket, game: GameState, question: BurnOffer | RerollOffer | None
+) -> None:
     if game.game_over:
         await asyncio.to_thread(prepare_succession, game)
     snapshot = game.last_turn_snapshot
@@ -241,48 +245,56 @@ async def _settle_turn_end(session: Session, ws: WebSocket, game: GameState, que
     if question is None:
         await _announce_turn_end(ws, game)
     else:
-        await _put_question(session, ws, question)
+        await _put_question(session, ws, StandingQuestion(question=question, new_words=None, correction=None))
 
 
 @dataclass(frozen=True)
 class _Telling:
     what: str
     status: str
-    words: str | None
-    retells: bool
-    play: Callable[[AIProvider, SentenceStream | None], PlayedTurn]
+    new_words: str | None
+    correction: str | None
+    play: Callable[[AIProvider, SentenceStream | None], PlayedTurn | EndingQuestion]
 
 
 async def _tell_turn(session: Session, ws: WebSocket, game: GameState, telling: _Telling) -> None:
     session.processing = True
-    standing, session.question = session.question, None
+    standing, session.standing = session.standing, None
     try:
-        if not telling.retells and telling.words is not None:
-            session.append_chat("user", telling.words)
+        if telling.new_words is not None:
+            session.append_chat("user", telling.new_words)
         await _send(ws, {"type": "status", "text": t(telling.status)})
         provider = get_provider()
-        streams = cfg().server.stream_narration and not telling.retells
+        streams = cfg().server.stream_narration and telling.new_words is not None
         stream, pending_sentences = _narration_stream(ws, game) if streams else (None, [])
         before, last_before = game.snapshot(), copy.deepcopy(game.last_turn_snapshot)
         try:
-            played = await asyncio.to_thread(telling.play, provider, stream)
+            result = await asyncio.to_thread(telling.play, provider, stream)
         except Exception as e:
             _restore_after_failed_turn(game, before, last_before)
-            if not telling.retells:
+            if telling.new_words is not None:
                 session.pop_last_user_message()
             await _report_failure(ws, telling.what, e)
             if standing is not None:
                 await _put_question(session, ws, standing)
             return
+        if isinstance(result, EndingQuestion):
+            if telling.new_words is not None:
+                session.pop_last_user_message()
+            waiting = StandingQuestion(question=result, new_words=telling.new_words, correction=telling.correction)
+            await _put_question(session, ws, waiting)
+            await _autosave(session, game)
+            await _send(ws, {"type": "turn_complete"})
+            return
         for sent in pending_sentences:
             await asyncio.wrap_future(sent)
         stream_complete = stream is not None and stream.complete
-        await _show_narration(session, ws, game, telling, narration=played.narration, stream_complete=stream_complete)
-        await _settle_turn_end(session, ws, game, played.question)
+        await _show_narration(session, ws, game, telling, narration=result.narration, stream_complete=stream_complete)
+        await _settle_turn_end(session, ws, game, result.question)
         await _autosave(session, game)
 
-        if played.director_call:
-            await asyncio.to_thread(run_deferred_director, provider, game, played.director_call)
+        if result.director_call:
+            await asyncio.to_thread(run_deferred_director, provider, game, result.director_call)
             await _autosave(session, game)
         elif any(n.needs_reflection for n in game.npcs):
             reset_stale_reflection_flags(game)
@@ -295,12 +307,12 @@ async def _tell_turn(session: Session, ws: WebSocket, game: GameState, telling: 
 async def _show_narration(
     session: Session, ws: WebSocket, game: GameState, telling: _Telling, *, narration: str, stream_complete: bool
 ) -> None:
-    if telling.retells:
+    if telling.new_words is None:
         await _send(ws, {"type": "replace_narration", "text": highlight_dialog(narration)})
-        if telling.words is None:
+        if telling.correction is None:
             session.replace_last_assistant(narration)
         else:
-            session.append_chat("user", telling.words)
+            session.append_chat("user", telling.correction)
             session.append_chat("assistant", narration)
         return
     session.append_chat("assistant", narration)
@@ -332,12 +344,12 @@ async def handle_player_input(session: Session, ws: WebSocket, msg: TextMessage)
     if not text:
         return
 
-    session.question = None
+    session.standing = None
     telling = _Telling(
         what="turn",
         status="game.processing",
-        words=text,
-        retells=False,
+        new_words=text,
+        correction=None,
         play=lambda provider, stream: process_turn(provider, game, text, stream),
     )
     await _tell_turn(session, ws, game, telling)
@@ -363,29 +375,34 @@ async def handle_correction(session: Session, ws: WebSocket, msg: TextMessage) -
     telling = _Telling(
         what="correction",
         status="game.processing",
-        words=f"## {text}",
-        retells=True,
+        new_words=None,
+        correction=f"## {text}",
         play=lambda provider, _stream: process_correction(provider, game, text),
     )
     await _tell_turn(session, ws, game, telling)
 
 
 async def handle_answer(session: Session, ws: WebSocket, msg: AnswerMessage) -> None:
-    game, question = session.game, session.question
-    if not game or question is None:
+    game, standing = session.game, session.standing
+    if not game or standing is None:
+        return
+    if session.processing:
+        await _send(ws, {"type": "error", "text": t("game.still_processing")})
+        await _put_question(session, ws, standing)
         return
     if not msg.accept:
-        session.question = None
+        session.standing = None
         await _announce_turn_end(ws, game)
         await _send(ws, {"type": "turn_complete"})
         return
 
+    question = standing.question
     telling = _Telling(
-        what="momentum burn",
-        status="momentum.gathering",
-        words=None,
-        retells=True,
-        play=lambda provider, _stream: process_momentum_burn(provider, game, question),
+        what="answer",
+        status="game.processing" if isinstance(question, EndingQuestion) else "momentum.gathering",
+        new_words=standing.new_words,
+        correction=standing.correction,
+        play=lambda provider, stream: take_up(provider, game, question, stream),
     )
     await _tell_turn(session, ws, game, telling)
 
@@ -573,7 +590,7 @@ async def handle_retire(session: Session, ws: WebSocket, _msg: EmptyMessage) -> 
         if game.campaign.pending_succession:
             await _send(ws, {"type": "error", "text": t("succession.error_already_pending")})
             return
-        session.question = None
+        session.standing = None
         game.end_reason = "retire"
         await asyncio.to_thread(prepare_succession, game)
         await _autosave(session, game)

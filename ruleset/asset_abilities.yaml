@@ -198,7 +198,6 @@ asset_abilities:
       - momentum +2
   - moves:
     - quest/fulfill_your_vow
-    named: true
     on_vow: marked
     reroll: challenge
     effects:

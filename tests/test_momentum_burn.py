@@ -6,9 +6,9 @@ import pytest
 from starlette.testclient import TestClient
 from typing_extensions import override
 
-from straightjacket.engine.ai.provider_base import AICallSpec, AIResponse, AIUnavailableError
+from straightjacket.engine.ai.provider_base import AICallSpec, AIResponse
 from straightjacket.engine.engine_loader import eng
-from straightjacket.engine.game import DirectorCall, process_momentum_burn, process_turn
+from straightjacket.engine.game import BurnOffer, DirectorCall, process_turn, take_up
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.models import (
     GameState,
@@ -30,6 +30,8 @@ from tests._creation import (
     fixed_roll,
     force_result,
     library_game,
+    roll_of,
+    told_turn,
 )
 from tests._helpers import make_progress_track, use_users_dir
 from tests._mocks import RecordingWebSocket
@@ -42,13 +44,13 @@ def forced_miss(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _turn_then_burn(provider: TurnProvider, game: GameState) -> tuple[GameState, str, DirectorCall | None]:
-    played = process_turn(provider, game, "I slip past Mira into the archive vault", stream=None)
-    roll, offer = played.roll, played.question
+    played = told_turn(process_turn(provider, game, "I slip past Mira into the archive vault", stream=None))
+    roll, offer = roll_of(game), played.question
     assert roll is not None
     assert roll.result == "MISS"
-    assert offer is not None
+    assert isinstance(offer, BurnOffer)
     assert offer.new_result == "STRONG_HIT"
-    played = process_momentum_burn(provider, game, offer)
+    played = take_up(provider, game, offer, None)
     narration, director = played.narration, played.director_call
     return game, narration, director
 
@@ -142,33 +144,13 @@ def test_a_burn_at_the_history_cap_keeps_the_earlier_entries() -> None:
         NarrationEntry(scene=n, prompt_summary=f"Scene {n}", narration=f"Earlier scene {n}.") for n in range(1, cap + 1)
     ]
     provider = TurnProvider(brain_answer())
-    offer = process_turn(provider, game, "I slip past Mira into the archive vault", stream=None).question
+    offer = told_turn(process_turn(provider, game, "I slip past Mira into the archive vault", stream=None)).question
     assert offer is not None
     before = copy.deepcopy(game)
 
-    narration = process_momentum_burn(provider, game, offer).narration
+    narration = take_up(provider, game, offer, None).narration
 
     assert not check_turn_replacement(before, game, narration, 2, "momentum burn", keeps_location=True)
-
-
-@pytest.mark.usefixtures("forced_miss")
-def test_new_player_input_withdraws_a_question_offer(monkeypatch: pytest.MonkeyPatch) -> None:
-    game = library_game()
-    offer = process_turn(TurnProvider(brain_answer()), game, "I slip into the vault", stream=None).question
-    session = new_session()
-    session.game = game
-    session.question = offer
-
-    def failing_turn(*_args: object) -> None:
-        msg = "narrator: test"
-        raise AIUnavailableError(msg)
-
-    monkeypatch.setattr(handlers, "process_turn", failing_turn)
-    monkeypatch.setattr(handlers, "get_provider", lambda: None)
-
-    asyncio.run(handlers.handle_player_input(session, RecordingWebSocket(), TextMessage(text="I walk away")))
-
-    assert session.question is None
 
 
 class _FlakyNarrator(TurnProvider):
@@ -279,7 +261,7 @@ def test_a_burn_that_does_not_save_the_character_archives_them_once(
 def test_a_failed_burn_is_rolled_back_and_offered_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     provider = _FlakyNarrator(_HEAL)
     session, _ws, _provider = _dying_on_a_miss(monkeypatch, tmp_path, provider)
-    offer = session.question
+    offer = session.standing
     before = _game_of(session).to_dict()
     provider.narrator_down = True
     ws = RecordingWebSocket()
@@ -287,7 +269,7 @@ def test_a_failed_burn_is_rolled_back_and_offered_again(monkeypatch: pytest.Monk
     asyncio.run(handlers.handle_answer(session, ws, AnswerMessage(accept=True)))
 
     assert _types(ws)[-2:] == ["error", "burn_offer"]
-    assert session.question is offer
+    assert session.standing is offer
     assert _game_of(session).to_dict() == before
 
 
@@ -326,7 +308,7 @@ def test_a_reload_drops_a_standing_burn_and_shows_the_end_while_a_reconnect_offe
     reloaded = RecordingWebSocket()
     asyncio.run(handlers.handle_select_player(session, reloaded, NameMessage(name="Kael")))
     assert _types(reloaded) == ["player_selected", "game_over"]
-    assert session.question is None
+    assert session.standing is None
 
 
 def test_a_correction_that_replays_the_turn_into_death_prepares_the_succession_once(
@@ -356,7 +338,7 @@ def test_a_failed_correction_leaves_the_burn_offer_standing(monkeypatch: pytest.
     provider = _FlakyNarrator(_PRESS_ON)
     session = _session(monkeypatch, tmp_path, provider)
     _play(session, "I slip into the vault")
-    offer = session.question
+    offer = session.standing
     assert offer is not None
     provider.narrator_down = True
     ws = RecordingWebSocket()
@@ -364,20 +346,33 @@ def test_a_failed_correction_leaves_the_burn_offer_standing(monkeypatch: pytest.
     asyncio.run(handlers.handle_correction(session, ws, TextMessage(text="I meant to climb")))
 
     assert _types(ws)[-2:] == ["error", "burn_offer"]
-    assert session.question is offer
+    assert session.standing is offer
+
+
+@pytest.mark.usefixtures("forced_miss")
+def test_new_player_input_withdraws_a_standing_burn_offer(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    provider = _FlakyNarrator(_PRESS_ON)
+    session = _session(monkeypatch, tmp_path, provider)
+    assert "burn_offer" in _types(_play(session, "I slip into the vault"))
+    provider.narrator_down = True
+
+    ws = _play(session, "I walk away")
+
+    assert _types(ws)[-1] == "error"
+    assert session.standing is None
 
 
 @pytest.mark.usefixtures("forced_miss")
 def test_retiring_withdraws_a_standing_burn_offer(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     session = _session(monkeypatch, tmp_path, TurnProvider(_PRESS_ON))
     _play(session, "I slip into the vault")
-    offer = session.question
+    offer = session.standing
     assert offer is not None
     ws = RecordingWebSocket()
 
     asyncio.run(handlers.handle_retire(session, ws, EmptyMessage()))
 
-    assert (session.question, _types(ws)) == (None, ["game_over"])
+    assert (session.standing, _types(ws)) == (None, ["game_over"])
 
 
 @pytest.mark.usefixtures("forced_miss")
@@ -388,7 +383,7 @@ def test_deleting_the_player_withdraws_a_standing_burn_offer(monkeypatch: pytest
 
     asyncio.run(handlers.handle_delete_player(session, ws, NameMessage(name="Kael")))
 
-    assert (session.game, session.question) == (None, None)
+    assert (session.game, session.standing) == (None, None)
 
 
 @pytest.mark.usefixtures("forced_miss")

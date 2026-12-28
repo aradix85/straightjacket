@@ -101,7 +101,7 @@ The `AIProvider` protocol has two implementations, `ai/provider_anthropic.py` an
 
 **The Brain and the narrator** are the two calls a turn cannot do without, and they do not degrade. After the retries they raise `ai/provider_base.py` → `AIUnavailableError`. So do a persistent refusal, a Brain answer that never meets its schema or that `call_brain` refuses, and a narration that is empty or of which `parser.py` → `parse_narrator_response` leaves nothing after cleanup. A narration cut at the token limit loses its unfinished last sentence (`parser.py` → `salvage_truncated_narration`); one the provider reports as complete is kept whole.
 
-The web handler for a turn, a correction, or a momentum burn then restores the snapshot it took before the call and tells the player that nothing in the story changed, as the design document asks (`web/handlers.py` → `_restore_after_failed_turn`, `_report_failure`). A burn that still stood, after a failed burn or a failed correction, is offered again. A new chapter and a succession run on a copy of the game, which replaces it only when the opening succeeds, so a failed opening leaves the game as it was. A handler catches only the call that reaches the AI; `web/server.py` → `_dispatch_one_message` logs any other fault in a handler at error level and tells the player an unexpected error occurred.
+The web handler for a turn, a correction, or an answer to a question then restores the snapshot it took before the call and tells the player that nothing in the story changed, as the design document asks (`web/handlers.py` → `_restore_after_failed_turn`, `_report_failure`). A question that still stood, after an answer or a correction that failed, is put again. A new chapter and a succession run on a copy of the game, which replaces it only when the opening succeeds, so a failed opening leaves the game as it was. A handler catches only the call that reaches the AI; `web/server.py` → `_dispatch_one_message` logs any other fault in a handler at error level and tells the player an unexpected error occurred.
 
 **Every other call degrades** without a wrong state change, an answer its dataclass refuses (Roles above) as much as an unreachable AI:
 
@@ -121,7 +121,7 @@ With `server.stream_narration: true` in `config.yaml`, a player turn streams the
 2. The stream buffers text until a sentence is complete (abbreviations and hold markers live in `engine/parser.yaml`) and cleans it with `parser.py` → `clean_sentence`; the handler sends it as a `narration_sentence` message, which the client appends to the log.
 3. The `narration` message still carries the authoritative, fully parsed text and a `stream_complete` flag. When the streamed text matches, the client leaves it; otherwise it replaces it and announces only the part the player has not heard.
 
-A hold marker (`stream_hold_markers`: a tag, a code fence, JSON, a rule, a heading) stops the stream and leaves the rest to the final message. A failed stream, the sentence stream's own handling of a delta included, falls back to a normal call. Openings, corrections, and momentum burns do not stream.
+A hold marker (`stream_hold_markers`: a tag, a code fence, JSON, a rule, a heading) stops the stream and leaves the rest to the final message. A failed stream, the sentence stream's own handling of a delta included, falls back to a normal call. Openings, corrections, momentum burns, and rerolls do not stream; a turn that waited for the player's yes does.
 
 ## Tool calling and prompt injection
 

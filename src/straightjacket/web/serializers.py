@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from straightjacket.engine.engine_loader import eng
 from straightjacket.engine.format_utils import describe_by_threshold
+from straightjacket.engine.game import BurnOffer, EndingQuestion, Question
 from straightjacket.engine.gamemaster.config import gm
 from straightjacket.engine.gamemaster.questions import answers
 from straightjacket.engine.models import GameState
@@ -290,6 +291,15 @@ def build_creation_options() -> CreationOptions:
         ),
         tones=[ToneChoice(id=tone, label=t(f"tone.{tone}")) for tone in gm().story.tones],
     )
+
+
+def question_message(question: Question) -> dict[str, object]:
+    if isinstance(question, EndingQuestion):
+        return {"type": "ending_question", "vow": question.vow}
+    current = question.turn.roll.result
+    if isinstance(question, BurnOffer):
+        return {"type": "burn_offer", "current": current, "upgrade": question.new_result, "cost": question.cost}
+    return {"type": "reroll_offer", "current": current, "asset": question.reroll.asset, "terms": question.reroll.terms}
 
 
 def build_succession_summary(game: GameState) -> SuccessionSummary:

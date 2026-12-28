@@ -7,6 +7,7 @@ from straightjacket.engine.models import (
     ClockFillResult,
     Consequence,
     GameState,
+    PlaceRecord,
     RandomEvent,
     ResolvedFact,
     Revelation,
@@ -16,6 +17,7 @@ from straightjacket.engine.models import (
     TurnSnapshot,
 )
 from straightjacket.engine.prompt_shared import PromptScene
+from straightjacket.engine.ruleset.abilities import PricedReroll
 from straightjacket.engine.ruleset.moves import Move
 
 
@@ -47,6 +49,8 @@ class RolledTurn:
     ds_move: Move | None
     random_events: list[RandomEvent]
     facts: list[ResolvedFact]
+    narrator_note: str
+    label: str
     resume_snapshot: TurnSnapshot
 
 
@@ -58,10 +62,36 @@ class BurnOffer:
 
 
 @dataclass
+class RerollOffer:
+    turn: RolledTurn
+    reroll: PricedReroll
+
+
+@dataclass
+class TurnToPlay:
+    player_words: str
+    scene_setup: SceneSetup
+    earlier: TurnSnapshot | None
+    earlier_places: list[PlaceRecord]
+    narrator_note: str
+    label: str
+
+
+@dataclass
+class EndingQuestion:
+    vow: str
+    brain: BrainResult
+    turn: TurnToPlay
+    snapshot: TurnSnapshot
+
+
+Question = BurnOffer | RerollOffer | EndingQuestion
+
+
+@dataclass
 class PlayedTurn:
     narration: str
-    roll: RollResult | None
-    question: BurnOffer | None
+    question: BurnOffer | RerollOffer | None
     director_call: DirectorCall | None
 
 

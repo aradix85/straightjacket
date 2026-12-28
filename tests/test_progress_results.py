@@ -37,7 +37,7 @@ def _play(setting_id: str, move: str, track: ProgressTrack, result: str) -> tupl
     if track.track_type == "combat":
         game.world.combat_position = "in_control"
     brain = make_brain_result(move=move, stat="none", target_track=track.id)
-    outcome = RollOutcome(roll=_roll(move, result), ds_move=get_moves(setting_id)[move], track=track)
+    outcome = RollOutcome(roll=_roll(move, result), ds_move=get_moves(setting_id)[move], track=track, reroll=None)
     resolution = resolve_action_phase(game, brain, outcome)
     return game, resolution.consequences
 

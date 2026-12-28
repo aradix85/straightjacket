@@ -121,6 +121,14 @@ def generate_opening(
     return narration, setup
 
 
+def clear_the_story_told(game: GameState) -> None:
+    game.narrative.session_log = []
+    game.narrative.narration_history = []
+    game.narrative.scene_intensity_history = []
+    game.narrative.waiting_scene = None
+    game.narrative.story_blueprint = None
+
+
 def record_opening(game: GameState, narration: str, history_summary: str, log_summary: str) -> None:
     record_scene_intensity(game, "action")
     game.narrative.narration_history.append(

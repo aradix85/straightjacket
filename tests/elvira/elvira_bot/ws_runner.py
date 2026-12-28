@@ -7,7 +7,7 @@ import logging
 import random as _random
 import re
 import time
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Protocol
 from unittest import mock
 
@@ -31,6 +31,7 @@ from tests.elvira.elvira_bot.ai_helpers import (
 from tests.elvira.elvira_bot.console import say
 from tests.elvira.elvira_bot.coverage import Coverage
 from tests.elvira.elvira_bot.creation import roll_character
+from tests.elvira.elvira_bot.decisions import decide_burn, decide_ending, decide_reroll
 from tests.elvira.elvira_bot.display import print_narration, print_state, print_summary
 from tests.elvira.elvira_bot.models import ChapterRecord, CorrectionTest, TurnRecord
 from tests.elvira.elvira_bot.recorder import record_turn
@@ -42,7 +43,6 @@ from tests.elvira.elvira_bot.runner import (
     _norm,
     burn_stats,
     check_turn,
-    decide_burn,
     is_correction_turn,
     new_session_log,
     session_settings,
@@ -72,12 +72,21 @@ class _BurnOffer:
     cost: int
 
 
+@dataclass(frozen=True)
+class _RerollOffer:
+    current: str
+    asset: str
+    terms: str
+
+
 @dataclass
 class _TurnMessages:
     narration: str | None
     stream_complete: bool | None
     replace_narration: str | None
     burn_offer: _BurnOffer | None
+    reroll_offer: _RerollOffer | None
+    ending_vow: str | None
     error: str | None
     epilogue: str | None
     chapter_narration: str | None
@@ -128,6 +137,8 @@ class WsClient:
             stream_complete=None,
             replace_narration=None,
             burn_offer=None,
+            reroll_offer=None,
+            ending_vow=None,
             error=None,
             epilogue=None,
             chapter_narration=None,
@@ -170,20 +181,28 @@ def _file_message(turn: _TurnMessages, msg: dict[str, object], started: float) -
         case "narration_sentence":
             turn.sentences.append((time.monotonic() - started, read_key(msg, "text", str, where)))
         case "narration":
-            turn.narration = read_key(msg, "text", str, where)
+            turn.narration = _plain(read_key(msg, "text", str, where))
             turn.stream_complete = read_optional_key(msg, "stream_complete", bool, where)
         case "replace_narration":
-            turn.replace_narration = read_key(msg, "text", str, where)
+            turn.replace_narration = _plain(read_key(msg, "text", str, where))
         case "burn_offer":
             turn.burn_offer = _BurnOffer(
                 current=read_key(msg, "current", str, where),
                 upgrade=read_key(msg, "upgrade", str, where),
                 cost=read_key(msg, "cost", int, where),
             )
+        case "reroll_offer":
+            turn.reroll_offer = _RerollOffer(
+                current=read_key(msg, "current", str, where),
+                asset=read_key(msg, "asset", str, where),
+                terms=read_key(msg, "terms", str, where),
+            )
+        case "ending_question":
+            turn.ending_vow = read_key(msg, "vow", str, where)
         case "epilogue":
-            turn.epilogue = read_key(msg, "text", str, where)
+            turn.epilogue = _plain(read_key(msg, "text", str, where))
         case "chapter_started":
-            turn.chapter_narration = read_key(msg, "narration", str, where)
+            turn.chapter_narration = _plain(read_key(msg, "narration", str, where))
         case _:
             pass
 
@@ -363,7 +382,7 @@ async def _play_next_turn(run: _WsRun) -> TurnRecord:
     turn = run.total_turns
     say(f"\n{SEPARATOR}\n  TURN {turn}/{run.settings.planned_turns}\n{SEPARATOR}")
     if is_correction_turn(turn, run.game):
-        run.narration, rec = await _play_correction(run.client, run.game, turn, run.slog)
+        run.narration, rec = await _play_correction(run, turn)
     else:
         run.narration, rec = await _play_turn(run, turn)
     return rec
@@ -385,6 +404,10 @@ async def _fetch_state(run: _WsRun, rec: TurnRecord) -> bool:
 
 async def _keep_turn(run: _WsRun, rec: TurnRecord) -> None:
     s, game, turn = run.settings, run.game, run.total_turns
+    if rec.taken_back:
+        rec.token_usage = run.provider.drain()
+        run.slog.turns.append(rec)
+        return
     full_rec = replace(
         record_turn(game, turn, rec.action, run.narration, None),
         token_usage=run.provider.drain(),
@@ -392,6 +415,8 @@ async def _keep_turn(run: _WsRun, rec: TurnRecord) -> None:
         burn_offered=rec.burn_offered,
         burn_taken=rec.burn_taken,
         burn_error=rec.burn_error,
+        question=rec.question,
+        question_error=rec.question_error,
         turn_secs=rec.turn_secs,
         stream_sentences=rec.stream_sentences,
         stream_first_sentence_secs=rec.stream_first_sentence_secs,
@@ -442,7 +467,11 @@ async def _play_turn(run: _WsRun, turn: int) -> tuple[str, TurnRecord]:
     say(f"\n  [PLAYER] {action}")
     started = time.monotonic()
     await client.send({"type": "player_input", "text": action})
-    td = await client.collect_turn("turn_complete")
+    td, asked = await _settle_ending(run, await client.collect_turn("turn_complete"))
+    if asked == "ending: no":
+        rec = TurnRecord(turn=turn, chapter=game.campaign.chapter_number, action=action, question=asked)
+        rec.taken_back = True
+        return narration, rec
 
     new_narration = td.narration
     if new_narration is None:
@@ -451,21 +480,28 @@ async def _play_turn(run: _WsRun, turn: int) -> tuple[str, TurnRecord]:
         return narration, TurnRecord(turn=turn, action=action, error=failure)
     print_narration(new_narration, full=run.settings.print_full)
 
-    rec = TurnRecord(turn=turn, chapter=game.campaign.chapter_number, action=action)
+    rec = TurnRecord(turn=turn, chapter=game.campaign.chapter_number, action=action, question=asked)
     rec.turn_secs = round(time.monotonic() - started, 1)
     sentences = td.sentences
     rec.stream_sentences = len(sentences)
     rec.stream_first_sentence_secs = round(sentences[0][0], 1) if sentences else None
     rec.stream_complete = td.stream_complete
-    rec.stream_matches = _norm(" ".join(text for _, text in sentences)) == _norm(_plain(new_narration))
+    rec.stream_matches = _norm(" ".join(text for _, text in sentences)) == _norm(new_narration)
 
-    if td.burn_offer:
-        await _handle_burn(run, td.burn_offer, rec)
-
-    return new_narration, rec
+    retold = await _answer_offer(run, td, rec)
+    return new_narration if retold is None else retold, rec
 
 
-async def _play_correction(client: WsClient, game: GameState, turn: int, slog: SessionLog) -> tuple[str, TurnRecord]:
+async def _settle_ending(run: _WsRun, td: _TurnMessages) -> tuple[_TurnMessages, str]:
+    if td.ending_vow is None:
+        return td, ""
+    accepted = decide_ending(run, td.ending_vow)
+    await run.client.send({"type": "answer", "accept": accepted})
+    return await run.client.collect_turn("turn_complete"), f"ending: {'yes' if accepted else 'no'}"
+
+
+async def _play_correction(run: _WsRun, turn: int) -> tuple[str, TurnRecord]:
+    client, game, slog = run.client, run.game, run.slog
     corrections = [
         "I didn't mean to do that — I wanted to just observe, not act",
         "That's not what I said — I was asking a question, not making a statement",
@@ -476,9 +512,13 @@ async def _play_correction(client: WsClient, game: GameState, turn: int, slog: S
     say(f"  [CORRECTION TEST] ## {text}")
 
     await client.send({"type": "correction", "text": text})
-    td = await client.collect_turn("turn_complete")
+    td, asked = await _settle_ending(run, await client.collect_turn("turn_complete"))
 
     rec = TurnRecord(turn=turn, chapter=game.campaign.chapter_number, action=f"## {text}", is_correction=True)
+    rec.question = asked
+    if asked == "ending: no":
+        rec.taken_back = True
+        return run.narration, rec
 
     narration = td.replace_narration
     if narration is None:
@@ -495,30 +535,37 @@ async def _play_correction(client: WsClient, game: GameState, turn: int, slog: S
         CorrectionTest(turn=turn, correction=text, success=True, error="", violations=[], quality_issues=[])
     )
     say("  [CORRECTION TEST] Completed")
-    return narration, rec
+    retold = await _answer_offer(run, td, rec)
+    return narration if retold is None else retold, rec
 
 
-async def _handle_burn(run: _WsRun, burn_offer: _BurnOffer, rec: TurnRecord) -> None:
+async def _answer_offer(run: _WsRun, td: _TurnMessages, rec: TurnRecord) -> str | None:
     client = run.client
-    current, upgrade, cost = burn_offer.current, burn_offer.upgrade, burn_offer.cost
+    if td.burn_offer is not None:
+        burn = td.burn_offer
+        offer, accepted = "burn_offer", decide_burn(run, burn.current, burn.upgrade)
+        rec.burn_offered, rec.burn_taken = burn.upgrade, accepted
+        say(f"  [BURN] {burn.current} → {burn.upgrade} (cost {burn.cost}) | {'BURN' if accepted else 'skip'}")
+    elif td.reroll_offer is not None:
+        offer, accepted = "reroll_offer", decide_reroll(run, **asdict(td.reroll_offer))
+        rec.question = f"reroll: {'yes' if accepted else 'no'}"
+        say(f"  [REROLL] {td.reroll_offer.current}, {td.reroll_offer.asset} | {'reroll' if accepted else 'keep'}")
+    else:
+        return None
 
-    should_burn = decide_burn(run.settings, run.game, current, upgrade)
-
-    rec.burn_offered = upgrade
-    rec.burn_taken = should_burn
-    say(f"  [BURN] {current} → {upgrade} (cost {cost}) | {'BURN' if should_burn else 'skip'}")
-
-    await client.send({"type": "answer", "accept": should_burn})
-    td = await client.collect_turn("turn_complete")
-    if td.error is not None:
-        rec.burn_error = td.error
-        say(f"  [BURN] Failed: {td.error}")
+    await client.send({"type": "answer", "accept": accepted})
+    after = await client.collect_turn("turn_complete")
+    if after.error is not None:
+        if td.burn_offer is not None:
+            rec.burn_error = after.error
+        else:
+            rec.question_error = after.error
+        say(f"  [OFFER] Failed: {after.error}")
         async with asyncio.timeout(120):
-            await client.recv_until("burn_offer")
+            await client.recv_until(offer)
         await client.send({"type": "answer", "accept": False})
         await client.collect_turn("turn_complete")
-    elif td.replace_narration is not None:
-        say("  [BURN] Re-narrated")
+    return after.replace_narration
 
 
 async def _chapter_transition(run: _WsRun, chapter_idx: int) -> bool:

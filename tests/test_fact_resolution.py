@@ -9,7 +9,7 @@ from straightjacket.engine.ai.brain import call_brain
 from straightjacket.engine.ai.provider_base import AIUnavailableError
 from straightjacket.engine.correction import process_correction
 from straightjacket.engine.correction.ops import apply_correction_ops
-from straightjacket.engine.game import process_momentum_burn, process_turn, turn
+from straightjacket.engine.game import process_turn, take_up, turn
 from straightjacket.engine.game.chapters import start_new_chapter
 from straightjacket.engine.game.succession import prepare_succession, start_succession_with_character
 from straightjacket.engine.gamemaster import config as gamemaster_config
@@ -33,7 +33,15 @@ from straightjacket.engine.models import (
 )
 from straightjacket.engine.prompt_loader import get_prompt
 from straightjacket.engine.ruleset.progress import new_track
-from tests._creation import OpeningProvider, TurnProvider, brain_answer, creation_data, force_result, library_game
+from tests._creation import (
+    OpeningProvider,
+    TurnProvider,
+    brain_answer,
+    creation_data,
+    force_result,
+    library_game,
+    told_turn,
+)
 from tests._helpers import brain_schema, change_config, fix_dice, json_at, json_list, json_object, make_state_op
 from tests._mocks import MockProvider
 
@@ -337,11 +345,11 @@ def test_a_burn_keeps_the_facts_and_clears_them_on_the_better_result(
     _force(monkeypatch, "MISS")
     provider = TurnProvider(_brain())
     game = _game()
-    offer = process_turn(provider, game, "I force the vault door", stream=None).question
+    offer = told_turn(process_turn(provider, game, "I force the vault door", stream=None)).question
     assert offer is not None
     assert [f.fact_type for f in game.world.facts] == ["locked"]
 
-    process_momentum_burn(provider, game, offer)
+    take_up(provider, game, offer, None)
 
     assert not game.world.facts
     assert "<facts>" in provider.prompts[-1]
@@ -372,10 +380,10 @@ def test_a_search_that_hits_is_not_told_that_nothing_useful_is_here(
 def test_a_burn_to_a_hit_overrules_nothing_useful(monkeypatch: pytest.MonkeyPatch) -> None:
     provider = _nothing_useful_search(monkeypatch, "MISS")
     game = _game()
-    offer = process_turn(provider, game, "I search the shelves", stream=None).question
+    offer = told_turn(process_turn(provider, game, "I search the shelves", stream=None)).question
     assert offer is not None
 
-    process_momentum_burn(provider, game, offer)
+    take_up(provider, game, offer, None)
 
     assert gm().fact_resolution.types["useful"].description not in provider.prompts[-1]
     assert not game.world.facts

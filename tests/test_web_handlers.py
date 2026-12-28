@@ -180,7 +180,7 @@ def test_handle_correction_processing_errors(session: Session, fake_ws: Recordin
 
 def test_handle_answer_no_pending_silent(session: Session, fake_ws: RecordingWebSocket) -> None:
     session.game = make_game_state(player_name="X", setting_id="starforged")
-    session.question = None
+    session.standing = None
     _run(handle_answer(session, fake_ws, AnswerMessage(accept=True)))
     assert fake_ws.sent == []
 
